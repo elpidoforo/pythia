@@ -5,13 +5,16 @@
 // Per finalist the pack shows (every item says where it came from; unknown stays unknown and is never zero):
 //   brief fit        filters met / failed / unknown, computed by evaluateFilters of 88_nominated (the same code the Nominated Players tool uses), counts only.
 //   deal cost        (1) the deal scenario of lib/deal.js dealScenario (purchase or loan), fed by the locked brief's own deal fields and the player's stored wage: first-year
-//                    cash, guaranteed wages and total commitment, each 'unknown' when an input is missing, and the brief ceilings are ceilings, not an asking price;
+//                    cash, guaranteed wages and total commitment, each 'unknown' when an input is missing. The brief's fee budget is a CEILING (affordability only); cash flows use the
+//                    brief's separate proposed fee (0 = free transfer, blank = unknown) or an explicit at-ceiling scenario, and the fee is assumed paid upfront in year one;
 //                    (2) a fee range from disclosed transfers for the same position and age band. 30_forecast.js exports no fee-range function (the /fees route computes
 //                    it inline, for CB only), so the same rule is mirrored in feeMarket for the player's own position.
 //   one strength     only a metric whose Evidence Profile verdict is "above average" counts (lib/evidenceprofile.js shrinkRate, same pool and prior as 90_evidenceprofile).
 //   one concern      a metric verdict "below average", a recorded rejection with its reason in the decision log, or missing film (no clips, or clips without a link).
 //                    With no qualifying item the pack says "none established". That is not a finding that there is no strength or no concern.
-//   playable film    clips linked to the player: how many, and how many have a link (clips.has_video, or a clip_url on a Clip Tagger tag). No video is opened.
+//   playable film    ONE film status per clip (lib/filmstatus.js, the same as Scouting, Tagged Playback and Clip Tagger): metadata_only, demonstration_placeholder, unverified_link,
+//                    playable_authorized, unavailable. Only playable_authorized (a current Tagged Playback grant allows it AND a link is stored) counts as playable. Restricted clips are
+//                    omitted. The pack never carries a stored link: a playable clip is opened through POST /api/playback/items/:id/open. Packs saved before 2 Dec 2026 keep their old shape.
 //   scouts           the latest opinion of each person in the decision log (recommended / rejected) and in the video verdicts (pass / watch / reject):
 //                    agree | disagree | one opinion | none (plus "partial" when someone only says watch while the others lean one way).
 //   next action      from the funnel stage and the Assignments tasks (open missing-film task, next due date). An unknown due date stays unknown.
@@ -21,6 +24,7 @@
 // The stored body keeps full names and values; what a viewer sees is masked at read time by their permissions (names, minors, fees, free text).
 const { q, migrate } = require('../lib/db'); const { uid, now, sha256, HttpError } = require('../lib/util'); const audit = require('../lib/audit'); const auth = require('../lib/auth');
 const N = require('./88_nominated'); const A = require('./87_assignments'); const EP = require('./90_evidenceprofile'); const E = require('../lib/evidenceprofile');
+const EL = require('../lib/eligibility'); const X = require('./97_eligibility');
 const { ageOn } = require('./71_succession'); const collectors = require('../lib/collectors'); const { dealScenario } = require('../lib/deal');
 
 migrate('decisionpack_001', `
@@ -35,11 +39,20 @@ CREATE TRIGGER decisionpack_calls_no_update BEFORE UPDATE ON decisionpack_calls 
 CREATE TRIGGER decisionpack_calls_no_delete BEFORE DELETE ON decisionpack_calls BEGIN SELECT RAISE(ABORT, 'decisionpack_calls is append-only'); END;
 `);
 
+// P2/P8: a meeting outcome typed by a person (append-only). 'return_to_search' = nobody is selected; the brief goes back to search. Never pre-filled by Pythia.
+migrate('decisionpack_002', `
+CREATE TABLE decisionpack_outcomes (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, pack_id TEXT NOT NULL, brief_id TEXT NOT NULL, seq INTEGER NOT NULL, outcome TEXT NOT NULL CHECK (outcome IN ('return_to_search')), reason TEXT NOT NULL, created_by TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(pack_id, seq));
+CREATE INDEX decisionpack_outcomes_t ON decisionpack_outcomes(tenant_id, pack_id);
+CREATE TRIGGER decisionpack_outcomes_no_update BEFORE UPDATE ON decisionpack_outcomes BEGIN SELECT RAISE(ABORT, 'decisionpack_outcomes is append-only'); END;
+CREATE TRIGGER decisionpack_outcomes_no_delete BEFORE DELETE ON decisionpack_outcomes BEGIN SELECT RAISE(ABORT, 'decisionpack_outcomes is append-only'); END;
+`);
+
+const PB = require('./96_playback');
 const PERMS = { sporting_director: ['decisionpack.view', 'decisionpack.write'], analyst: ['decisionpack.view', 'decisionpack.write'], admin: ['decisionpack.view'], head_coach: ['decisionpack.view'] };
 const SYN = 'Synthetic sample', SCHEMA = 'pythia.decision_pack.v1', DAY = 86400000;
-const ELIGIBLE_STAGES = ['shortlist', 'approached', 'negotiating'];
+const ELIGIBLE_STAGES = EL.ELIGIBLE_STAGES;
 const cap = (name, def) => { const v = parseInt(process.env['PYTHIA_CAP_' + name], 10); return Number.isInteger(v) && v >= 0 ? v : def; };
-const CAPS = { packs: () => cap('DECISIONPACK_PACKS', 2000), versions: () => cap('DECISIONPACK_VERSIONS', 50), calls: () => cap('DECISIONPACK_CALLS', 100), userDay: () => cap('DECISIONPACK_USER_DAY', 50),
+const CAPS = { packs: () => cap('DECISIONPACK_PACKS', 2000), versions: () => cap('DECISIONPACK_VERSIONS', 50), calls: () => cap('DECISIONPACK_CALLS', 100), outcomes: () => cap('DECISIONPACK_OUTCOMES', 20), userDay: () => cap('DECISIONPACK_USER_DAY', 50),
   finalists: () => Math.max(1, Math.min(3, cap('DECISIONPACK_FINALISTS', 3))), objections: () => cap('DECISIONPACK_OBJECTIONS', 10), clipRefs: () => cap('DECISIONPACK_CLIPS', 5), opinions: () => cap('DECISIONPACK_OPINIONS', 20), tasks: () => cap('DECISIONPACK_TASKS', 10), text: 1500 };
 const isSyn = (tenant) => !!q.get('SELECT 1 AS x FROM tenants WHERE id=? AND is_synthetic=1', tenant);
 const clean = (v) => String(v == null ? '' : v).normalize('NFC').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim();
@@ -49,9 +62,9 @@ const NOT_SHOWN = [
   'A strength counts only when the Evidence Profile verdict for a metric is "above average"; a metric concern only when it is "below average". "Cannot be told apart from average" and "insufficient minutes" count as neither.',
   'Unknown is shown as unknown. An unknown wage, fee, age or date is never treated as zero or as a pass.',
   'Fee range: disclosed transfers for the same position and an age band of plus or minus 3 years, only when at least 10 disclosed fees exist. Undisclosed fees are left out, so the range leans to disclosed deals. No asking fee is stored for a player, so the fee is not checked per player.',
-  'Deal cost is the scenario of lib/deal.js: the brief\'s own ceilings and deal terms plus the player\'s stored wage. It is arithmetic on those inputs, not a quote, an offer or an asking price. A missing input leaves the total as unknown, never zero. If the brief has no deal type, no scenario is shown.',
-  'Playable film: a clip counts as playable when it has a stored link. No video is opened or checked by Pythia, and a link may be out of date.',
-  'Scout disagreement compares the latest opinion of each person in the decision log (recommended or rejected) and the video verdicts (pass, watch or reject). Other decision states (shown, approached, signed) are actions, not opinions, and are left out.',
+  'Deal cost, proposed terms: the scenario of lib/deal.js from the brief\'s proposed transfer fee (0 means a free transfer, blank means unknown), its contract terms and the player\'s stored wage. The fee is assumed paid in full upfront in year one. The fee budget is a ceiling and only tests affordability; it never enters the cash figures unless the brief explicitly asks for the at-ceiling scenario, which is then labelled. The market fee range is an estimate shown apart. It is arithmetic, not a quote or an asking price. A missing input leaves the total as unknown, never zero. If the brief has no deal type, no scenario is shown.',
+  'Playable film: a clip counts as playable only when it has the status playable_authorized: a Tagged Playback grant allows it at the moment of the request AND a link is stored. A reserved or synthetic address (.invalid, example.com, localhost, a synthetic-sample marker) is a demonstration placeholder and never counts. A stored link with no grant is an unverified link and does not count. Clips with a withdrawn grant or a non-exportable source are omitted. Pythia never plays or checks a video, and a link may be out of date. Packs saved before 2 Dec 2026 counted any stored link as playable; they are not rewritten and carry a dated note.',
+  'Scout disagreement compares the latest opinion of each person in the decision log (recommended or rejected) and the video verdicts (pass, watch or reject). Other decision states (shown, approached, signed) are actions, not opinions, and are left out. A video verdict counts only when its clip is tied to that player; a verdict on a clip tied to another player or to nobody is listed as not counted and kept in the record.',
   'The three closing fields (who to watch, why, what would change the call) are typed by a person. Pythia does not suggest or fill them. Each entry is kept; a new entry is added beside the earlier ones.',
   'A saved pack never changes. Regenerating makes a new version from the records as they are then; the older version stays as it was, with its content hash.',
   'A player flagged as a minor is shown by initials only, and age, wage and fee figures for that player are withheld, unless your role may view minors (sporting director).',
@@ -124,7 +137,7 @@ function costOf(tenant, p, spec, onDate) {
   const wage = { eur_per_year: p.wage_eur == null ? null : Number(p.wage_eur), status: p.wage_status || 'unknown', known: p.wage_eur != null };
   let scenario = null, scenario_reason = null;
   if (!spec.deal_type) scenario_reason = 'deal_type_not_set';
-  else { try { scenario = dealScenario({ deal_type: spec.deal_type, fee_ceiling_eur: spec.budget_eur, wage_eur: wage.eur_per_year, years: spec.contract_years, wage_ceiling_eur: spec.wage_ceiling_eur, loan_fee_eur: spec.loan_fee_eur, loan_months: spec.loan_months, wage_share_pct: spec.wage_share_pct }); }
+  else { try { scenario = dealScenario({ deal_type: spec.deal_type, fee_ceiling_eur: spec.budget_eur, wage_eur: wage.eur_per_year, years: spec.contract_years, wage_ceiling_eur: spec.wage_ceiling_eur, proposed_fee_eur: spec.proposed_fee_eur, at_ceiling: spec.at_ceiling_scenario, loan_fee_eur: spec.loan_fee_eur, loan_months: spec.loan_months, wage_share_pct: spec.wage_share_pct }); }
     catch (e) { scenario_reason = 'brief_deal_fields_invalid'; } }
   return { scenario, scenario_reason, fee, within_budget: withinBudget(fee.range_eur, spec.budget_eur), wage, age_known: ageOk };
 }
@@ -141,49 +154,80 @@ function evidenceMetrics(tenant, ids) {
   }
   return out;
 }
+const FS = require('../lib/filmstatus'); const SC = require('./20_scoring');
+// One film status per clip, from the same function Scouting uses (20_scoring clipsFor -> 96_playback filmStatus). Restricted clips are omitted from refs and counted apart.
+// by_status is a list of { status, n }, so a status name is a value and never an object key.
 function clipsOf(tenant, playerId) {
-  const rows = q.all('SELECT id,clip_ref,tag,minute,has_video FROM clips WHERE tenant_id=? AND player_id=? ORDER BY id', tenant, playerId);
-  const linked = (c) => !!c.has_video || !!q.get("SELECT 1 AS x FROM cliptag_tags WHERE tenant_id=? AND clip_ref=? AND clip_url IS NOT NULL AND clip_url<>''", tenant, c.clip_ref);
-  const all = rows.map(c => ({ clip_ref: c.clip_ref, tag: c.tag, minute: c.minute, has_link: linked(c) }));
-  return { count: all.length, with_link: all.filter(c => c.has_link).length, any_link: all.some(c => c.has_link), refs: all.slice(0, CAPS.clipRefs()), refs_truncated: all.length > CAPS.clipRefs() };
+  const all = SC.clipsFor(tenant, playerId), sum = FS.summarise(all.map(c => ({ status: c.film_status, restricted: c.restricted }))), shown = all.filter(c => !c.restricted).sort((a, b) => FS.RANK[b.film_status] - FS.RANK[a.film_status]);
+  return { status_version: 1, count: sum.count, playable: sum.playable, by_status: FS.STATUSES.map(k => ({ status: k, n: sum.by_status[k] })), restricted_omitted: sum.restricted_omitted, player_status: sum.player_status,
+    refs: shown.slice(0, CAPS.clipRefs()).map(c => ({ clip_ref: c.clip_ref, tag: c.tag, minute: c.minute, film_status: c.film_status, playback_item_id: c.playback_item_id })), refs_truncated: shown.length > CAPS.clipRefs() };
 }
 function opinionsOf(tenant, briefId, playerId) {
   const d = q.all("SELECT id,state,reason,actor,ts FROM decisions WHERE tenant_id=? AND brief_id=? AND player_id=? AND state IN ('recommended','rejected') ORDER BY ts, id", tenant, briefId, playerId).map(x => ({ source: 'decision_log', by: x.actor, stance: STANCE.decision[x.state], raw: x.state, ts: x.ts, reason: x.reason || null, ref: x.id }));
-  const v = q.all('SELECT id,clip_ref,verdict,note,scout_id,ts FROM video_verdicts WHERE tenant_id=? AND player_id=? ORDER BY ts, id', tenant, playerId).filter(x => STANCE.verdict[x.verdict]).map(x => ({ source: 'video_verdict', by: x.scout_id, stance: STANCE.verdict[x.verdict], raw: x.verdict, ts: x.ts, reason: x.note || null, ref: x.id }));
+  const vAll = q.all('SELECT id,clip_ref,verdict,note,scout_id,ts FROM video_verdicts WHERE tenant_id=? AND player_id=? ORDER BY ts, id', tenant, playerId).filter(x => STANCE.verdict[x.verdict]).map(x => ({ source: 'video_verdict', by: x.scout_id, stance: STANCE.verdict[x.verdict], raw: x.verdict, ts: x.ts, reason: x.note || null, ref: x.id, clip_ref: x.clip_ref }));
+  // A verdict whose clip is not tied to this player is old evidence that cannot be verified as film of the player: it is excluded from the current summary, labelled, and kept in the record.
+  const sp = FS.splitVerdicts(vAll, SC.tiedRefs(tenant, playerId)), v = sp.counted;
   // Objections: every rejection (with its reason) and every decision that carries a typed objection, newest first. A rejection that a later reopening points at is marked superseded, not hidden.
   const objections = q.all("SELECT id,state,reason,objection,actor,ts FROM decisions WHERE tenant_id=? AND brief_id=? AND player_id=? AND (state='rejected' OR (objection IS NOT NULL AND objection<>'')) ORDER BY ts DESC, rowid DESC LIMIT ?", tenant, briefId, playerId, CAPS.objections())
     .map(x => ({ decision_id: x.id, state: x.state, by: x.actor, ts: x.ts, reason: x.reason || null, objection: x.objection || null, superseded: !!q.get('SELECT 1 AS x FROM decisions WHERE tenant_id=? AND reopens_id=?', tenant, x.id) }));
   const last = q.get('SELECT id,state,reason,actor,ts,review_date FROM decisions WHERE tenant_id=? AND brief_id=? AND player_id=? ORDER BY ts DESC, rowid DESC LIMIT 1', tenant, briefId, playerId);
-  return { agreement: scoutAgreement([...d, ...v].sort((a, b) => String(a.ts).localeCompare(String(b.ts)))), objections, latest_decision: last ? { decision_id: last.id, state: last.state, by: last.actor, ts: last.ts, reason: last.reason || null, review_date: A.validDate(last.review_date) ? last.review_date : null } : null };
+  return { agreement: scoutAgreement([...d, ...v].sort((a, b) => String(a.ts).localeCompare(String(b.ts)))), excluded: sp.excluded, objections, latest_decision: last ? { decision_id: last.id, state: last.state, by: last.actor, ts: last.ts, reason: last.reason || null, review_date: A.validDate(last.review_date) ? last.review_date : null } : null };
 }
 const tasksOf = (tenant, playerId) => q.all('SELECT id,kind,title,owner,due_date,status FROM assignment_tasks WHERE tenant_id=? AND player_id=? ORDER BY due_date IS NULL, due_date, id LIMIT ?', tenant, playerId, CAPS.tasks());
 
 // One finalist: every part from existing records. Called with the generation time so the whole pack is as of one moment.
-function finalistBlock(tenant, brief, p, ev, at) {
+function finalistBlock(tenant, brief, p, ev, at, comparators) {
   const f = funnelRow(tenant, brief.id, p.id), onDate = at, asOf = at.slice(0, 10);
   const filters = N.evaluateFilters(brief.spec, p, onDate, { hideWage: false }), clips = clipsOf(tenant, p.id), ops = opinionsOf(tenant, brief.id, p.id), tasks = tasksOf(tenant, p.id), j = judgeMetrics(ev.metrics);
   const club = p.club_id ? (q.get('SELECT name FROM clubs WHERE id=? AND tenant_id=?', p.club_id, tenant) || {}).name || null : null;
-  const concerns = [...ops.objections.map(o => ({ kind: 'objection', ...o })), ...j.concerns.map(m => ({ kind: 'metric', ...m })), ...(clips.count === 0 ? [{ kind: 'no_clips' }] : !clips.any_link ? [{ kind: 'no_playable_link' }] : [])];
-  return { player: { id: p.id, name: p.name, position: p.position || null, minor: Number(p.minor) === 1, club, age_on_pack_date: p.dob ? +ageOn(p.dob, onDate).toFixed(1) : null },
+  const concerns = [...ops.objections.map(o => ({ kind: 'objection', ...o })), ...j.concerns.map(m => ({ kind: 'metric', ...m })), ...(clips.count === 0 ? [{ kind: 'no_clips' }] : clips.playable === 0 ? [{ kind: 'no_playable_link', player_status: clips.player_status }] : [])];
+  const elig = X.eligibilityFor(tenant, brief.id, p.id), exc = X.activeExceptionsFor(tenant, brief.id, p.id), role = comparators && comparators.has(p.id) ? 'comparator' : 'active';
+  const block = { player: { id: p.id, name: p.name, position: p.position || null, minor: Number(p.minor) === 1, club, age_on_pack_date: p.dob ? +ageOn(p.dob, onDate).toFixed(1) : null },
     funnel: { stage: f ? f.stage : null, owner: f ? f.owner : null, updated_at: f ? f.updated_at : null, latest_decision: ops.latest_decision },
     fit: { filters, counts: countFilters(filters) }, cost: costOf(tenant, p, brief.spec, onDate),
     evidence: { status: ev.status, reason_code: ev.reason_code, group: ev.group || null, mixed_tiers: !!ev.mixed_tiers, pool_truncated: !!ev.pool_truncated, metrics: ev.metrics },
     strength: { code: j.strengths.length ? 'established' : 'none_established', headline: j.strengths[0] || null, items: j.strengths, source: 'evidence_profile_verdict_above_average' },
     concern: { code: concerns.length ? 'recorded' : 'none_established', headline: concerns[0] || null, items: concerns },
-    clips, scouts: { ...ops.agreement, opinions: ops.agreement.opinions.slice(0, CAPS.opinions()), sources: ['decision_log', 'video_verdict'] },
-    next_action: { ...nextAction({ stage: f ? f.stage : null, owner: f ? f.owner : null, tasks, clips, asOf, decisionReview: ops.latest_decision && ops.latest_decision.review_date ? ops.latest_decision.review_date : null }), tasks: tasks.map(t => ({ id: t.id, kind: t.kind, title: t.title, owner: t.owner, due_date: t.due_date, status: t.status })) } };
+    clips, scouts: { ...ops.agreement, opinions: ops.agreement.opinions.slice(0, CAPS.opinions()), excluded: ops.excluded.slice(0, CAPS.opinions()), excluded_count: ops.excluded.length, sources: ['decision_log', 'video_verdict'] },
+    next_action: { ...nextAction({ stage: f ? f.stage : null, owner: f ? f.owner : null, tasks, clips: { count: clips.count, with_link: clips.playable }, asOf, decisionReview: ops.latest_decision && ops.latest_decision.review_date ? ops.latest_decision.review_date : null }), tasks: tasks.map(t => ({ id: t.id, kind: t.kind, title: t.title, owner: t.owner, due_date: t.due_date, status: t.status })) } };
+  block.pack_role = role; block.eligibility = elig; block.exceptions = exc.map(e => ({ criterion: e.criterion, approved_by: e.approved_by, reason: e.reason, recorded_by: e.created_by, ts: e.created_at }));
+  block.summary = summaryOf(block, tasks);
+  return block;
 }
-function buildBody(tenant, brief, playerIds, at, syn) {
+// P8: per-finalist summary row. Cost basis comes from the cost row's own field (lib/deal.js fee_basis); no cost maths here. Film status comes from the film-status owner's field when present, else it is unavailable.
+function filmCodeOf(b) { const x = b.clips || {}; return x.player_status || null; } // lib/filmstatus.js owns film status; absent means unavailable here, never playable
+function summaryOf(b, tasks) {
+  const open = (tasks || []).filter(t => ACTIVE.includes(t.status) && t.kind === 'missing_film');
+  return EL.summarise({ pack_role: b.pack_role, eligibility: b.eligibility, counts: b.fit.counts, exceptions: EL.activeExceptions(b.exceptions.map(e => ({ criterion: e.criterion, status: 'granted', approved_by: e.approved_by, reason: e.reason, created_by: e.recorded_by, created_at: e.ts }))), cost: b.cost,
+    film_status: filmCodeOf(b), clips: b.clips, funnel_owner: b.funnel.owner, task_owners: { film: open.length ? open[0].owner : null }, tasks_open_film: open.length });
+}
+function buildBody(tenant, brief, playerIds, at, syn, comparators) {
   const ids = [...playerIds].sort(), players = ids.map(id => q.get('SELECT * FROM players WHERE id=? AND tenant_id=?', id, tenant)), ev = evidenceMetrics(tenant, ids);
   return { schema: SCHEMA, is_synthetic: !!syn, label: syn ? SYN + ': invented players, clubs and records, not real people' : 'Real workspace records as held at generation time', generated_at: at,
     brief: { id: brief.id, title: brief.title, version: brief.version, lock_hash: brief.lock_hash, locked_at: brief.locked_at, spec: brief.spec },
-    order_note: 'Listed by player id. The order carries no meaning and there is no ranking.', finalists: players.map((p, i) => finalistBlock(tenant, brief, p, ev.get(ids[i]), at)) };
+    order_note: 'Listed by player id. The order carries no meaning and there is no ranking.', eligibility_rule: 'pythia.eligibility.v1', comparators: [...(comparators || [])].sort(), finalists: players.map((p, i) => finalistBlock(tenant, brief, p, ev.get(ids[i]), at, comparators)) };
 }
 
 // ---------------------------------------------------------------- presentation: what THIS viewer may see (the stored body is never changed)
+// Film cell as the viewer sees it. A pack saved after the film status existed has clips.status_version 1: restricted clips are omitted again at read time (a grant may have
+// been withdrawn since), and the refs never carry a link. A pack saved before has the old shape (any stored link counted as playable): it is shown as it was, with a dated
+// read-time clarification, and is never rewritten.
+const FILM_STATUS_DATE = '2026-12-02';
+function presentClips(tenant, c, seePlayers, savedAt) {
+  if (c.status_version !== 1) return { ...c, legacy: true, refs: seePlayers ? c.refs : [], refs_withheld: !seePlayers, clarification: { code: 'legacy_link_not_verified', dated: FILM_STATUS_DATE, saved_at: savedAt, note: 'This pack was saved before film statuses existed. Its "with a link" count meant any stored link, including reserved or synthetic placeholder addresses, and does not mean playable footage. The saved record is unchanged.' } };
+  const ctx = { at: now(), grants: PB.grantsOf(tenant) }; let omitted = 0;
+  const refs = (c.refs || []).filter(r => { const f = PB.filmStatus(tenant, r.clip_ref, ctx); if (f.restricted) { omitted++; return false; } return true; });
+  return { ...c, refs: seePlayers ? refs : [], refs_withheld: !seePlayers, restricted_omitted_now: omitted };
+}
+// A legacy pack counted video verdicts without checking the clip: mark, at read time, those whose clip is not tied to the player.
+function legacyVerdictNote(tenant, f, o) {
+  if (f.clips && f.clips.status_version === 1) return {}; if (o.source !== 'video_verdict') return {};
+  const v = q.get('SELECT clip_ref FROM video_verdicts WHERE id=? AND tenant_id=?', o.ref, tenant); if (!v) return {};
+  return SC.tiedRefs(tenant, f.player.id).includes(v.clip_ref) ? {} : { legacy_not_tied: true, legacy_note: 'The clip of this verdict is not tied to this player. It was counted when the pack was saved; a new pack does not count it.', legacy_note_dated: FILM_STATUS_DATE };
+}
 function present(row, user, full) {
   const body = JSON.parse(row.body), tenant = row.tenant_id, seePlayers = auth.can(user, 'player.view'), fees = auth.can(user, 'fees.view'), seeTasks = auth.can(user, 'assignments.view') && seePlayers, seeMinors = auth.can(user, 'minor.view');
-  const verified = sha256(row.body) === row.content_hash, calls = q.all('SELECT * FROM decisionpack_calls WHERE tenant_id=? AND pack_id=? ORDER BY seq', tenant, row.id);
+  const verified = sha256(row.body) === row.content_hash, calls = q.all('SELECT * FROM decisionpack_calls WHERE tenant_id=? AND pack_id=? ORDER BY seq', tenant, row.id), outs = q.all('SELECT * FROM decisionpack_outcomes WHERE tenant_id=? AND pack_id=? ORDER BY seq', tenant, row.id);
   const mask = {};
   const finalists = body.finalists.map(f => {
     const live = q.get('SELECT name,minor FROM players WHERE id=? AND tenant_id=?', f.player.id, tenant), minor = !!(f.player.minor || (live && auth.isMinor(live))), minorMasked = minor && !seeMinors, name = f.player.name;
@@ -201,20 +245,24 @@ function present(row, user, full) {
     const evMetrics = f.evidence.metrics.map(hideNum);
     const strengthItems = f.strength.items.map(hideNum);
     const concernItems = f.concern.items.map(c => (c.kind === 'objection' ? { ...c, reason: seeText ? c.reason : null, objection: seeText ? c.objection : null, reason_withheld: !seeText && (c.reason != null || c.objection != null) } : c.kind === 'metric' ? hideNum(c) : c));
-    const scouts = { ...f.scouts, opinions: f.scouts.opinions.map(o => ({ ...o, reason: seeText ? o.reason : null, reason_withheld: !seeText && o.reason != null })) };
-    const clips = { ...f.clips, refs: seePlayers ? f.clips.refs : [], refs_withheld: !seePlayers };
+    const scouts = { ...f.scouts, opinions: f.scouts.opinions.map(o => ({ ...o, reason: seeText ? o.reason : null, reason_withheld: !seeText && o.reason != null, ...legacyVerdictNote(tenant, f, o) })),
+      excluded: (f.scouts.excluded || []).map(o => ({ ...o, reason: seeText ? o.reason : null, reason_withheld: !seeText && o.reason != null })) };
+    const clips = presentClips(tenant, f.clips, seePlayers, row.created_at);
     const next = { ...f.next_action, tasks: seeTasks && !minorMasked ? f.next_action.tasks : f.next_action.tasks.map(t => ({ ...t, title: null, title_withheld: true })) };
-    return { player: { id: pid, name: shownName, name_hidden: !seePlayers, name_initials_only: seePlayers && minorMasked, position: seePlayers ? f.player.position : null, club: seePlayers && !minorMasked ? f.player.club : null, age_on_pack_date: seePlayers && !minorMasked ? f.player.age_on_pack_date : null },
+    const liveEl = X.eligibilityFor(tenant, row.brief_id, f.player.id), mEl = (e) => (e ? { ...e, reason: seeText ? e.reason : null, reason_withheld: !seeText && !!e.reason, rejection: e.rejection ? { ...e.rejection, reason: seeText ? e.rejection.reason : null } : null, reopening: e.reopening ? { ...e.reopening, reason: seeText ? e.reopening.reason : null, owner: seeText ? e.reopening.owner : null } : null } : null);
+    const excs = (f.exceptions || []).map(e => ({ ...e, approved_by: seeText ? e.approved_by : null, reason: seeText ? e.reason : null, text_withheld: !seeText }));
+    const summary = f.summary ? { ...f.summary, excepted: f.summary.excepted.map(e => ({ ...e, approved_by: seeText ? e.approved_by : null, reason: seeText ? e.reason : null, text_withheld: !seeText })) } : null;
+    return { pack_role: f.pack_role || null, eligibility: mEl(f.eligibility), live_eligibility: mEl(liveEl), exceptions: excs, summary, player: { id: pid, name: shownName, name_hidden: !seePlayers, name_initials_only: seePlayers && minorMasked, position: seePlayers ? f.player.position : null, club: seePlayers && !minorMasked ? f.player.club : null, age_on_pack_date: seePlayers && !minorMasked ? f.player.age_on_pack_date : null },
       funnel: { ...f.funnel, latest_decision: f.funnel.latest_decision ? { ...f.funnel.latest_decision, reason: seeText ? f.funnel.latest_decision.reason : null } : null }, fit: { filters, counts: countFilters(filters) }, cost, evidence: { ...f.evidence, metrics: evMetrics }, strength: { ...f.strength, headline: f.strength.headline ? hideNum(f.strength.headline) : null, items: strengthItems },
       concern: { ...f.concern, headline: f.concern.headline ? concernItems[0] : null, items: concernItems }, clips, scouts, next_action: next };
   });
   const spec = body.brief.spec, briefOut = { ...body.brief, spec: { ...spec, budget_eur: fees ? spec.budget_eur : null, wage_ceiling_eur: fees ? spec.wage_ceiling_eur : null, notes: seePlayers ? spec.notes : null } };
   const callRows = calls.map(c => { const callText = seePlayers && !(mask[c.watch_player_id] || {}).initials; return ({ id: c.id, seq: c.seq, watch_player_id: (mask[c.watch_player_id] || { pid: auth.aliasId(tenant, c.watch_player_id) }).pid, watch_player_name: (mask[c.watch_player_id] || {}).name || null, why: callText ? c.why : null, evidence_change: callText ? c.evidence_change : null, text_withheld: !callText, created_by: c.created_by, created_at: c.created_at }); });
-  const out = { id: row.id, is_synthetic: !!row.is_synthetic, label: row.is_synthetic ? SYN : null, version: row.version, brief: { id: briefOut.id, title: briefOut.title, version: briefOut.version }, created_by: row.created_by, created_at: row.created_at, content_hash: row.content_hash, hash_verified: verified,
-    finalists: full ? finalists : finalists.map(f => ({ player: f.player })), calls_total: calls.length, latest_call: callRows.length ? callRows[callRows.length - 1] : null };
+  const out = { id: row.id, is_synthetic: !!row.is_synthetic, label: row.is_synthetic ? SYN : null, version: row.version, can_request_film: seePlayers && auth.can(user, 'video.clip'), can_open_film: seePlayers && auth.can(user, 'video.view'), brief: { id: briefOut.id, title: briefOut.title, version: briefOut.version }, created_by: row.created_by, created_at: row.created_at, content_hash: row.content_hash, hash_verified: verified,
+    finalists: full ? finalists : finalists.map(f => ({ player: f.player, pack_role: f.pack_role })), calls_total: calls.length, outcome_total: outs.length, latest_outcome: outs.length ? outs[outs.length - 1].outcome : null, latest_call: callRows.length ? callRows[callRows.length - 1] : null };
   if (!full) return out;
   const sib = q.all('SELECT id,version,created_at FROM decisionpack_packs WHERE tenant_id=? AND brief_id=? ORDER BY version', tenant, row.brief_id);
-  return { ...out, schema: body.schema, generated_at: body.generated_at, brief: briefOut, order_note: body.order_note, calls: callRows, versions: sib.map(s => ({ id: s.id, version: s.version, created_at: s.created_at, current: s.id === row.id })), latest_version: sib.length ? sib[sib.length - 1].version : row.version, not_shown: NOT_SHOWN };
+  return { ...out, schema: body.schema, generated_at: body.generated_at, brief: briefOut, order_note: body.order_note, eligibility_rule: body.eligibility_rule || null, recorded_before_shared_rule: !body.eligibility_rule, outcomes: outs.map(o => ({ id: o.id, seq: o.seq, outcome: o.outcome, reason: seePlayers ? o.reason : null, text_withheld: !seePlayers, created_by: o.created_by, created_at: o.created_at })), reopen_brief: { brief_id: row.brief_id, route: '#/brief', how: 'Editing a locked brief makes a new draft version; the locked version this pack used is never changed.' }, calls: callRows, versions: sib.map(s => ({ id: s.id, version: s.version, created_at: s.created_at, current: s.id === row.id })), latest_version: sib.length ? sib[sib.length - 1].version : row.version, not_shown: NOT_SHOWN };
 }
 const getPack = (tenant, id) => { const r = q.get('SELECT * FROM decisionpack_packs WHERE id=? AND tenant_id=?', id, tenant); if (!r) throw new HttpError(404, 'Pack not found'); return r; };
 const pageParams = (query) => {
@@ -223,8 +271,8 @@ const pageParams = (query) => {
 };
 
 // ---------------------------------------------------------------- generate (shared by the API and the synthetic seed)
-function insertPack(tenant, brief, playerIds, by, at, syn) {
-  const body = buildBody(tenant, brief, playerIds, at, syn), text = JSON.stringify(body), hash = sha256(text), id = uid('dp');
+function insertPack(tenant, brief, playerIds, by, at, syn, comparators) {
+  const body = buildBody(tenant, brief, playerIds, at, syn, comparators), text = JSON.stringify(body), hash = sha256(text), id = uid('dp');
   const version = q.get('SELECT COALESCE(MAX(version),0)+1 AS n FROM decisionpack_packs WHERE tenant_id=? AND brief_id=?', tenant, brief.id).n;
   q.run('INSERT INTO decisionpack_packs VALUES(?,?,?,?,?,?,?,?,?,?)', id, tenant, brief.id, brief.version, version, by, at, hash, text, syn ? 1 : 0);
   return { id, version, hash, body };
@@ -253,7 +301,7 @@ function ensure(tenant) {
     const c1 = clipOf(ids[0]); if (c1) q.run("INSERT INTO cliptag_tags(id,tenant_id,clip_ref,clip_url,minute,tag,player_id,label,tagged_by,created_at,is_synthetic) VALUES(?,?,?,?,?,?,?,'club-tagged',?,?,1)", 'ct_dpsyn_1_' + tenant, tenant, c1.clip_ref, 'https://example.invalid/synthetic-sample-clip', 12, 'pass', ids[0], 'u_an', '2026-11-26T09:00:00.000Z');
     q.run('INSERT OR IGNORE INTO assignment_tasks VALUES(?,?,?,?,?,?,?,?,NULL,?,?,?,1,?)', 'asg_dpsyn_1_' + tenant, tenant, 'missing_film', SYN + ': find full-match film for this player', ids[1], 'u_an', '2026-12-10', 'open', 'u_an', '2026-11-28T09:00:00.000Z', '2026-11-28T09:00:00.000Z', SYN);
     const brief = { id: bid, title: SYN + ': decision pack brief', version: 1, lock_hash: q.get('SELECT lock_hash h FROM brief_versions WHERE brief_id=? AND tenant_id=? AND version=1', bid, tenant).h, locked_at: '2026-11-20T09:00:00.000Z', spec };
-    const made = insertPack(tenant, brief, ids, 'system', at, true);
+    const made = insertPack(tenant, brief, ids, 'system', at, true, new Set([ids[1]])); // ids[1] carries the sample rejection: it enters as a labelled comparator, not as a live target
     audit.log(tenant, 'system', 'decisionpack.sample_seeded', 'brief', bid, { pack: made.id, version: made.version, players: ids, content_hash: made.hash, label: SYN });
   });
   return { skipped: false, seeded: true };
@@ -269,9 +317,11 @@ function register(router) {
     const where = query.brief_id ? 'tenant_id=? AND brief_id=?' : 'tenant_id=?', args = query.brief_id ? [tenant, String(query.brief_id)] : [tenant];
     const total = q.get(`SELECT COUNT(*) AS n FROM decisionpack_packs WHERE ${where}`, ...args).n, rows = q.all(`SELECT * FROM decisionpack_packs WHERE ${where} ORDER BY created_at DESC, id LIMIT ? OFFSET ?`, ...args, limit, offset);
     const briefs = q.all("SELECT b.id,b.title,MAX(v.version) AS version FROM briefs b JOIN brief_versions v ON v.brief_id=b.id AND v.tenant_id=b.tenant_id AND v.status='locked' WHERE b.tenant_id=? GROUP BY b.id ORDER BY b.created_at DESC LIMIT 200", tenant);
-    const candidates = canWrite ? briefs.flatMap(b => q.all(`SELECT f.brief_id,f.player_id,f.stage,p.name,p.minor,p.position FROM funnel f JOIN players p ON p.id=f.player_id AND p.tenant_id=f.tenant_id WHERE f.tenant_id=? AND f.brief_id=? AND f.stage IN (${ELIGIBLE_STAGES.map(() => '?').join(',')}) ORDER BY f.player_id LIMIT 200`, tenant, b.id, ...ELIGIBLE_STAGES)
-      .map(r => ({ brief_id: r.brief_id, player_id: r.player_id, name: auth.playerName(user, r), position: r.position, stage: r.stage }))) : [];
-    return { is_synthetic: syn, label: syn ? SYN + ': invented players, clubs and records, not real people' : null, can_write: canWrite, can_see_players: seePlayers, max_finalists: CAPS.finalists(), eligible_stages: ELIGIBLE_STAGES, not_shown: NOT_SHOWN,
+    const candidates = canWrite ? briefs.flatMap(b => q.all(`SELECT f.brief_id,f.player_id,f.stage,p.name,p.minor,p.position FROM funnel f JOIN players p ON p.id=f.player_id AND p.tenant_id=f.tenant_id WHERE f.tenant_id=? AND f.brief_id=? AND f.stage IN (${[...ELIGIBLE_STAGES, 'rejected'].map(() => '?').join(',')}) ORDER BY f.player_id LIMIT 200`, tenant, b.id, ...ELIGIBLE_STAGES, 'rejected')
+      .map(r => { const el = X.eligibilityFor(tenant, r.brief_id, r.player_id), entry = EL.packEntry(el), cmp = EL.packEntry(el, { asComparator: true });
+        return { brief_id: r.brief_id, player_id: r.player_id, name: auth.playerName(user, r), position: r.position, stage: r.stage, eligibility: { state: el.state, active: el.active, reason_code: el.reason_code, since: el.since, reason: seePlayers ? el.reason : null, stage_conflict: el.stage_conflict }, can_be_active: entry.ok, can_be_comparator: cmp.ok }; })
+      .filter(c => c.can_be_active || c.can_be_comparator)) : [];
+    return { is_synthetic: syn, label: syn ? SYN + ': invented players, clubs and records, not real people' : null, can_write: canWrite, can_record_exception: auth.can(user, 'decision.write'), can_see_players: seePlayers, max_finalists: CAPS.finalists(), eligible_stages: ELIGIBLE_STAGES, not_shown: NOT_SHOWN,
       empty: total === 0, empty_note: total ? null : 'No decision pack has been made in this workspace. A pack needs a locked brief and up to three finalists from its shortlist. Nothing is invented to fill the gap.',
       packs: rows.map(r => present(r, user, false)), total, limit, offset, truncated: offset + rows.length < total, briefs: canWrite ? briefs : [], candidates };
   });
@@ -284,19 +334,42 @@ function register(router) {
     if (body.player_ids.length > max) throw new HttpError(422, `player_ids must have at most ${max} entries`);
     if (body.player_ids.some(x => typeof x !== 'string' || !x)) throw new HttpError(422, 'player_ids must be strings');
     if (new Set(body.player_ids).size !== body.player_ids.length) throw new HttpError(422, 'player_ids must be different players');
+    const cmpIds = body.comparator_ids == null ? [] : body.comparator_ids;
+    if (!Array.isArray(cmpIds) || cmpIds.some(x => typeof x !== 'string' || !x)) throw new HttpError(422, 'comparator_ids must be a list of player ids');
+    if (cmpIds.some(x => !body.player_ids.includes(x))) throw new HttpError(422, 'every comparator must also be listed in player_ids');
+    const comparators = new Set(cmpIds), roles = [];
     for (const id of body.player_ids) {
       if (!q.get('SELECT 1 AS x FROM players WHERE id=? AND tenant_id=?', id, tenant)) throw new HttpError(404, 'Player not found');
-      const f = funnelRow(tenant, brief.id, id); if (!f || !ELIGIBLE_STAGES.includes(f.stage)) throw new HttpError(422, `Every finalist must be on this brief's funnel shortlist (stage ${ELIGIBLE_STAGES.join(', ')}); ${id} is not`, { player_id: id, stage: f ? f.stage : null });
+      const f = funnelRow(tenant, brief.id, id), asCmp = comparators.has(id);
+      if (!f || !(ELIGIBLE_STAGES.includes(f.stage) || f.stage === 'rejected')) throw new HttpError(422, `Every finalist must be on this brief's funnel shortlist (stage ${ELIGIBLE_STAGES.join(', ')}); ${id} is not`, { player_id: id, stage: f ? f.stage : null });
+      // The shared rule decides next, so a rejected player never enters as an active finalist (and the reason given is the rejection, not the stage).
+      const el = X.eligibilityFor(tenant, brief.id, id), entry = EL.packEntry(el, { asComparator: asCmp });
+      if (!entry.ok) throw new HttpError(entry.status, entry.message, { code: entry.code, player_id: id, eligibility: el.state, reason_code: el.reason_code, rejection: el.rejection });
+      roles.push(entry.pack_role);
     }
+    if (!roles.includes('active')) throw new HttpError(422, 'A pack needs at least one active finalist. A comparator is a reference, not a candidate. If nobody is a candidate, return to search instead of making a pack.', { code: 'no_active_finalist' });
     const ts = now(); let made;
     q.tx(() => {
       if (q.get('SELECT COUNT(*) AS n FROM decisionpack_packs WHERE tenant_id=? AND created_by=? AND created_at>=?', tenant, user.id, ts.slice(0, 10) + 'T00:00:00.000Z').n >= CAPS.userDay()) throw new HttpError(429, `You have reached your daily limit of new packs (${CAPS.userDay()}). Try again tomorrow (UTC).`);
       if (q.get('SELECT COUNT(*) AS n FROM decisionpack_packs WHERE tenant_id=? AND is_synthetic=0', tenant).n >= CAPS.packs()) throw new HttpError(429, `This workspace has reached its limit of packs (${CAPS.packs()}).`);
       if (q.get('SELECT COUNT(*) AS n FROM decisionpack_packs WHERE tenant_id=? AND brief_id=?', tenant, brief.id).n >= CAPS.versions()) throw new HttpError(429, `This brief has reached its limit of pack versions (${CAPS.versions()}).`);
-      made = insertPack(tenant, brief, body.player_ids, user.id, ts, false);
-      audit.log(tenant, user.id, 'decisionpack.create', 'brief', brief.id, { pack: made.id, version: made.version, brief_version: brief.version, players: [...body.player_ids].sort(), content_hash: made.hash });
+      made = insertPack(tenant, brief, body.player_ids, user.id, ts, false, comparators);
+      audit.log(tenant, user.id, 'decisionpack.create', 'brief', brief.id, { pack: made.id, version: made.version, brief_version: brief.version, players: [...body.player_ids].sort(), comparators: [...comparators].sort(), content_hash: made.hash });
     });
     return present(getPack(tenant, made.id), user, true);
+  });
+  // P2/P8: record that the meeting selected nobody. A person types the reason; Pythia never fills it. Append-only, audited in the same transaction, capped.
+  router.post('/decisionpack/:id/outcome', W, ({ tenant, user, params, body }) => {
+    body = body || {}; const row = getPack(tenant, params.id);
+    if (body.outcome !== 'return_to_search') throw new HttpError(422, 'outcome must be return_to_search');
+    const reason = text(body.reason, 'reason'), ts = now();
+    q.tx(() => {
+      const n = q.get('SELECT COUNT(*) AS n, COALESCE(MAX(seq),0) AS m FROM decisionpack_outcomes WHERE tenant_id=? AND pack_id=?', tenant, row.id);
+      if (n.n >= CAPS.outcomes()) throw new HttpError(429, `This pack has reached its limit of recorded outcomes (${CAPS.outcomes()}).`);
+      q.run('INSERT INTO decisionpack_outcomes VALUES(?,?,?,?,?,?,?,?,?)', uid('dpo'), tenant, row.id, row.brief_id, n.m + 1, 'return_to_search', reason, user.id, ts);
+      audit.log(tenant, user.id, 'decisionpack.outcome', 'brief', row.brief_id, { pack: row.id, version: row.version, seq: n.m + 1, outcome: 'return_to_search', reason_sha256: sha256(reason) });
+    });
+    return present(row, user, true);
   });
   router.post('/decisionpack/:id/call', W, ({ tenant, user, params, body }) => {
     body = body || {}; const row = getPack(tenant, params.id), pb = JSON.parse(row.body);

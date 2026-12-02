@@ -93,4 +93,55 @@ function cutoffCheck({ frozen_at, brief_locked_at, trained_on, eligible_at_freez
       : 'Violated: the stored input manifest does not support the claim that only information known at the freeze time was used.' };
 }
 const brierOf = (rows, key) => rows.length ? mean(rows.map(r => (r[key] - (r.outcome_minutes >= r.target_minutes ? 1 : 0)) ** 2)) : null;
-module.exports = { ridge, dot, conformalHalfWidth, mean, quantile, intervalScore, baselineInterval, median, leavesQuestionOpen, summariseIntervals, cutoffCheck, outcomeKnownAt, seasonEnd, manifestHash, brierOf, INTERVAL_MIN_ROWS };
+// ---- Validation Ledger evidence classes, real-pilot eligibility and the real-world release gate (P4) ----
+// Three classes, never pooled: synthetic_replay (generated demo rows), real_pilot (rows frozen in a non-synthetic workspace) and
+// unknown (legacy rows with no provenance record; shown as unknown, never guessed). Only real_pilot rows that meet every requirement
+// below count, and only inside their own cohort (target, horizon). Synthetic and unknown rows contribute zero to the release gate.
+const EVIDENCE_CLASSES = ['synthetic_replay', 'real_pilot', 'unknown'];
+const cohortKey = (target, horizonDays) => (target && Number.isFinite(horizonDays) ? `${target}|${horizonDays}` : null);
+const REQ = ['provenance', 'cohort', 'brief_version', 'cutoff', 'attribution', 'outcome', 'outcome_source'];
+// rec: { origin, target, horizon_days, frozen_at, brief_ctx: {version, locked_at}|null, cutoff_status: 'proven'|'unproven'|'violated'|null (null = not evaluated),
+//        frozen_by, outcome_minutes, outcome_source }. Returns every requirement with met true/false and a reason code plus an English reason.
+function realEligibility(rec) {
+  const f = Date.parse(rec.frozen_at), bc = rec.brief_ctx, R = (key, met, code, reason) => ({ key, met, code: met ? null : code, reason: met ? null : reason });
+  const bv = bc && Number.isFinite(bc.version) && bc.locked_at && Date.parse(bc.locked_at) <= f;
+  const reqs = [
+    R('provenance', rec.origin === 'real_pilot', rec.origin === 'synthetic_replay' ? 'synthetic' : 'origin_unknown', rec.origin === 'synthetic_replay' ? 'Synthetic replay row: it never counts toward the real-world release.' : 'Unknown provenance (legacy row with no provenance record): it is not counted.'),
+    R('cohort', cohortKey(rec.target, rec.horizon_days) !== null, 'cohort_unknown', 'Target or horizon is unknown, so no matching cohort exists.'),
+    R('brief_version', !!bv, !bc ? 'brief_version_missing' : 'brief_version_after_freeze', !bc ? 'No locked brief version is linked to this forecast.' : 'The linked brief version was not locked at or before the freeze time.'),
+    R('cutoff', rec.cutoff_status === 'proven', rec.cutoff_status == null ? 'cutoff_not_evaluated' : 'cutoff_' + rec.cutoff_status, rec.cutoff_status == null ? 'The information cutoff check has not been evaluated.' : rec.cutoff_status === 'unproven' ? 'Information cutoff is unproven (no input manifest).' : 'Information cutoff check failed: stored inputs do not support the freeze date.'),
+    R('attribution', !!rec.frozen_by, 'author_unknown', 'The author who froze the forecast is not recorded (unknown, not guessed).'),
+    R('outcome', Number.isFinite(rec.outcome_minutes), 'outcome_pending', 'No observed outcome has been recorded yet.'),
+    R('outcome_source', typeof rec.outcome_source === 'string' && rec.outcome_source.trim().length > 0, 'outcome_source_missing', 'No observed-outcome source is recorded.'),
+  ];
+  return { eligible: reqs.every(r => r.met), requirements: reqs, cohort: cohortKey(rec.target, rec.horizon_days) };
+}
+// rows use the ledger row shape: { interval:[lo,hi], outcome_minutes, target_minutes, p_model, p_baseline, baseline_interval, dest_club_id }.
+// Scores are relative to the applicable baseline (same rows, same cohort); below minRows every figure abstains with a reason, never a fake 0.
+function scoreRows(rows, { alpha = 0.1, minRows = INTERVAL_MIN_ROWS } = {}) {
+  const done = rows.filter(r => Number.isFinite(r.outcome_minutes)), n = done.length;
+  if (n < minRows) return { n, abstain: true, reason: `only ${n} matured outcomes (need ${minRows})` };
+  const iq = summariseIntervals(done.map(r => ({ lo: r.interval[0], hi: r.interval[1], y: r.outcome_minutes, target: r.target_minutes, p: r.p_model, base: r.baseline_interval })), { alpha, minRows });
+  const bm = brierOf(done, 'p_model'), bb = brierOf(done, 'p_baseline'), covered = done.filter(r => r.outcome_minutes >= r.interval[0] && r.outcome_minutes <= r.interval[1]).length;
+  const is = iq.interval_score && !iq.interval_score.abstain ? iq.interval_score : null;
+  return { n, abstain: false, reached_target: done.filter(r => r.outcome_minutes >= r.target_minutes).length, coverage_count: covered, coverage: +(covered / n).toFixed(3),
+    crossing_count: iq.crossing.abstain ? null : iq.crossing.crossing, median_width: iq.width.abstain ? null : iq.width.median,
+    brier_model: +bm.toFixed(4), brier_baseline: +bb.toFixed(4), brier_vs_baseline: +(bm - bb).toFixed(4), brier_beats_baseline: bm < bb,
+    interval_score_model: is ? is.model_mean : null, interval_score_baseline: is ? is.baseline_mean : null, interval_score_vs_baseline: is ? +(is.model_mean - is.baseline_mean).toFixed(1) : null, interval_beats_baseline: is ? is.better_than_baseline : null,
+    lower_is_better: true, baseline: iq.baseline };
+}
+// rows: ledger rows with { evidence_class, eligible, cohort, ... }; cohorts: [{ target, horizon_days, label }] always listed, even with zero cases.
+// Only eligible real_pilot rows are used. A cohort's gate is its own: nothing is pooled across cohorts and synthetic rows add nothing.
+function realReleaseGate(rows, cohorts, G, alpha = 0.1) {
+  const out = cohorts.map(c => {
+    const key = cohortKey(c.target, c.horizon_days), real = rows.filter(r => r.evidence_class === 'real_pilot' && r.cohort === key), el = real.filter(r => r.eligible);
+    const clubs = new Set(el.map(r => r.dest_club_id)).size, gateOk = el.length >= G.min_matured && clubs >= G.min_dest_clubs, sc = scoreRows(el, { alpha, minRows: G.min_matured });
+    const covOk = !sc.abstain && sc.coverage >= G.coverage_lo && sc.coverage <= G.coverage_hi, releasable = !!(gateOk && !sc.abstain && covOk && sc.brier_model < sc.brier_baseline);
+    return { target: c.target, horizon_days: c.horizon_days, label: c.label || null, cohort: key, real_records: real.length, eligible_real_cases: el.length, ineligible_real_records: real.length - el.length, destination_clubs: clubs,
+      gate_met: gateOk, releasable, scores: gateOk ? sc : null, scores_note: gateOk ? null : `Withheld: need ${G.min_matured} eligible real matured outcomes across ${G.min_dest_clubs} destination clubs in this cohort (have ${el.length} / ${clubs}).` };
+  });
+  const rel = out.filter(c => c.releasable);
+  return { cohorts: out, releasable: rel.length > 0, released_cohorts: rel.map(c => c.cohort), eligible_real_cases: out.reduce((a, c) => a + c.eligible_real_cases, 0),
+    synthetic_contribution: 0, note: 'Only eligible real pilot records count, each in its own target and horizon cohort. Synthetic replay and unknown-provenance rows contribute zero.' };
+}
+module.exports = { EVIDENCE_CLASSES, cohortKey, realEligibility, scoreRows, realReleaseGate, ridge, dot, conformalHalfWidth, mean, quantile, intervalScore, baselineInterval, median, leavesQuestionOpen, summariseIntervals, cutoffCheck, outcomeKnownAt, seasonEnd, manifestHash, brierOf, INTERVAL_MIN_ROWS };

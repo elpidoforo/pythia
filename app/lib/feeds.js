@@ -239,6 +239,7 @@ const openfootballTxt = {
     const pm = /^([a-z0-9_-]+)\/(\d{4})-(\d{2})_([a-z0-9_]+)\.txt$/i.exec(p); if (!pm) throw new Error('Invalid path');
     const j = this.parse(await this.fetchText(OFT_BASE + p, { fetch: f }), +pm[2]); const c = counter(); const season = `${pm[2]}-${pm[3]}`;
     if (!j.matches.length) throw new Error('openfootball_txt: no matches parsed; the file format may have changed');
+    const parseDup = {}, seenKeys = new Set(); for (const m of j.matches) { const k = `${m.date}|${m.home}|${m.away}`; if (seenKeys.has(k)) { const st = require('./reconcile').stageOf(m.round); parseDup[st] = (parseDup[st] || 0) + 1; } else seenKeys.add(k); }
     q.tx(() => {
       // Reconcile: a fixture re-dated in the source (same dataset, round, home, away) keeps its row instead of becoming a second one.
       const keep = new Set(j.matches.map(m => `${p}|${m.date}|${m.home}|${m.away}`));
@@ -252,7 +253,7 @@ const openfootballTxt = {
       }
       q.run('INSERT INTO open_datasets(tenant_id,source,dataset,declared_matches,parsed_matches,last_ok_at) VALUES(?,?,?,?,?,?) ON CONFLICT(tenant_id,source,dataset) DO UPDATE SET declared_matches=excluded.declared_matches,parsed_matches=excluded.parsed_matches,last_ok_at=excluded.last_ok_at', tenant, this.id, p, j.declared ?? null, j.matches.length, now());
     });
-    return { ...pick(c), detail: `${j.competition || p}: ${c.rows} fixtures${j.declared != null && j.declared !== j.matches.length ? `. WARNING: file header declares ${j.declared} matches but ${j.matches.length} were read; check the parser` : j.declared != null ? ' (matches the file header count)' : ''}` };
+    return { ...pick(c), parse_duplicates: parseDup, detail: `${j.competition || p}: ${c.rows} fixtures${j.declared != null && j.declared !== j.matches.length ? `. WARNING: file header declares ${j.declared} matches but ${j.matches.length} were read; check the parser` : j.declared != null ? ' (matches the file header count)' : ''}` };
   },
 };
 
@@ -394,7 +395,9 @@ async function runFeed(feedId, { actor = 'system', params = {}, fetch: f, tenant
   running.add(a.id);
   try {
     const r = await a.ingest(tenant, { fetch: f || fetchImpl || globalThis.fetch, params });
-    q.run('UPDATE feed_runs SET finished=?,status=?,rows=?,rows_new=?,rows_updated=? WHERE id=?', now(), 'ok', r.rows, r.rows_new, r.rows_updated, id);
+    const fin = now();
+    q.run('UPDATE feed_runs SET finished=?,status=?,rows=?,rows_new=?,rows_updated=? WHERE id=?', fin, 'ok', r.rows, r.rows_new, r.rows_updated, id);
+    try { q.tx(() => require('./reconcile').recordSnapshots(tenant, a.id, id, started, fin, r.parse_duplicates)); } catch (e) { audit.log(tenant, actor, 'feed.reconcile_failed', 'feed', a.id, { run: id, error: String(e.message).slice(0, 200) }); }
     audit.log(tenant, actor, 'feed.run', 'feed', a.id, { run: id, rows: r.rows, new: r.rows_new, updated: r.rows_updated, detail: r.detail });
     return { id, feed_id: a.id, status: 'ok', ...r };
   } catch (e) {

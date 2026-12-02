@@ -1,6 +1,6 @@
 'use strict';
 // Rights Register (restricted data not exportable), Identity Resolver (unmatched held), Coverage Auditor, Club-Owned Export, Vortex data.
-const auth = require('../lib/auth'); const { q, migrate } = require('../lib/db'); const { uid, now, HttpError } = require('../lib/util'); const audit = require('../lib/audit');
+const auth = require('../lib/auth'); const { q, migrate } = require('../lib/db'); const { uid, now, HttpError } = require('../lib/util'); const audit = require('../lib/audit'); const ELIG = require('./97_eligibility');
 migrate('rights_001', `CREATE TABLE identity_queue (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, source_id TEXT NOT NULL, raw_name TEXT NOT NULL, raw_dob TEXT, candidate_player_id TEXT, status TEXT NOT NULL, ts TEXT NOT NULL);`);
 function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, ''); }
 const fs = require('node:fs'), path = require('node:path');
@@ -11,19 +11,21 @@ function vortexView(tenant, user, briefId) {
   if (briefId) { brief = q.get('SELECT id,title FROM briefs WHERE id=? AND tenant_id=?', String(briefId), tenant); if (!brief) throw new HttpError(404, 'Brief not found'); }
   const see = auth.can(user, 'player.view');
   const players = q.all("SELECT p.id,p.name,p.position,p.minor,c.name AS club FROM players p LEFT JOIN clubs c ON c.id=p.club_id WHERE p.tenant_id=? AND p.position='CB' AND p.id NOT LIKE 'sq\\_%' ESCAPE '\\' ORDER BY p.id", tenant);
-  const fr = brief ? q.all('SELECT player_id,stage,owner FROM funnel WHERE tenant_id=? AND brief_id=?', tenant, brief.id) : q.all('SELECT player_id,stage,owner FROM funnel WHERE tenant_id=?', tenant);
+  const fr = brief ? q.all('SELECT player_id,stage,owner,brief_id FROM funnel WHERE tenant_id=? AND brief_id=?', tenant, brief.id) : q.all('SELECT player_id,stage,owner,brief_id FROM funnel WHERE tenant_id=?', tenant);
   const fun = Object.fromEntries(fr.map(f => [f.player_id, f]));
   const cols = q.all('PRAGMA table_info(decisions)').map(c => c.name), hasReview = cols.includes('review_date');
   const dots = players.map(p => ({ id: see ? p.id : auth.aliasId(tenant, p.id), name: see ? auth.playerName(user, p) : null, stage: fun[p.id] ? fun[p.id].stage : 'unassigned' }));
   const short = players.filter(p => fun[p.id] && fun[p.id].stage === 'shortlist');
   const rows = !see ? [] : short.map(p => {
     const d = q.get(`SELECT state,ts,reason${hasReview ? ',review_date' : ''} FROM decisions WHERE tenant_id=?${brief ? ' AND brief_id=?' : ''} AND player_id=? ORDER BY ts DESC, rowid DESC LIMIT 1`, ...[tenant, ...(brief ? [brief.id] : []), p.id]);
+    const el = ELIG.eligibilityFor(tenant, fun[p.id].brief_id, p.id); // the shared eligibility rule: a stage of shortlist is not the same as an active target
     return { id: p.id, name: auth.playerName(user, p), initials_only: auth.isMinor(p) && !auth.can(user, 'minor.view'), club: p.club || null, position: p.position || null, stage: 'shortlist', owner: fun[p.id].owner || null,
+      eligibility: { state: el.state, active: el.active, reason_code: el.reason_code, since: el.since, stage_conflict: el.stage_conflict },
       next_action: d && d.review_date ? { kind: 'review', date: d.review_date } : null, last_decision: d ? { state: d.state, ts: d.ts, reason: d.reason || null } : null };
   });
   return { is_synthetic: true, stages: STAGES_V, dots,
     scope: { position: 'CB', own_squad_excluded: true, brief: brief ? { id: brief.id, title: brief.title } : null },
-    shortlist: { count: short.length, names_hidden: !see, rows } };
+    shortlist: { count: short.length, names_hidden: !see, rows, not_active_count: short.filter(p => !ELIG.eligibilityFor(tenant, fun[p.id].brief_id, p.id).active).length } };
 }
 function register(router) {
   // Reference registry of REAL data sources researched on 2 Dec 2026 (not workspace data, not synthetic). Read-only.
@@ -53,7 +55,7 @@ function register(router) {
   router.get('/identity/held', 'pool.view', ({ tenant }) => q.all("SELECT * FROM identity_queue WHERE tenant_id=? AND status='held'", tenant));
   router.get('/coverage', 'pool.view', ({ tenant }) => {
     const rows = q.all("SELECT k.id, k.name, COUNT(DISTINCT p.id) AS players, SUM(CASE WHEN ps.minutes>=900 THEN 1 ELSE 0 END) AS with_900 FROM competitions k LEFT JOIN player_seasons ps ON ps.competition_id=k.id AND ps.tenant_id=k.tenant_id LEFT JOIN players p ON p.id=ps.player_id WHERE k.tenant_id=? GROUP BY k.id", tenant);
-    return { is_synthetic: true, note: 'Coverage of the synthetic dataset only. Real Cyprus event-level coverage is unconfirmed.', rows };
+    return { is_synthetic: true, note: 'Coverage of the synthetic dataset only. Real Cyprus event-level coverage is unconfirmed.', not_coverage: 'A listed supplier, a source in the register or an enabled connector is neither verified coverage nor permission for footage. Imported fixtures per season and stage, and the availability of result, lineup, minutes, events and film, are on the Data Feeds page (GET /api/open/reconciliation).', rows };
   });
   router.get('/export/players', 'export', ({ tenant, user }) => {
     const restricted = q.all('SELECT name FROM sources WHERE tenant_id=? AND export_allowed=0', tenant).map(s => s.name);

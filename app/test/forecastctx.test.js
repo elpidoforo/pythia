@@ -34,7 +34,11 @@ test('freezing against the brief records the brief version in the frozen payload
 });
 test('fees: deal scenario from the locked brief, loan fields, blank wage unknown, no silent age', async () => {
   const id = await lockedBrief({ success_target: 'A', budget_eur: 0, age_max: 30, deal_type: 'purchase', contract_years: 3, wage_ceiling_eur: 120000 });
-  const a = (await call(`/fees?brief_id=${id}&wage_eur=100000`)).body.scenario; assert.strictEqual(a.guaranteed_wages_eur, 300000); assert.strictEqual(a.total_commitment_eur, 300000); assert.strictEqual(a.annual_gross_wage_ceiling_eur, 120000);
+  const a = (await call(`/fees?brief_id=${id}&wage_eur=100000&proposed_fee_eur=0`)).body.scenario; assert.strictEqual(a.guaranteed_wages_eur, 300000); assert.strictEqual(a.total_commitment_eur, 300000);
+  const m = (await call(`/fees?brief_id=${id}&wage_eur=100000`)).body.scenario; assert.strictEqual(m.total_commitment_eur, 'unknown'); assert.strictEqual(m.fee_basis, 'unknown');
+  for (const ceil of [1500000, 250000]) { const p = (await call(`/fees?brief_id=${id}&wage_eur=100000&proposed_fee_eur=200000&ceiling_eur=${ceil}`)).body.scenario; assert.strictEqual(p.total_commitment_eur, 500000); assert.strictEqual(p.first_year_cash_eur, 300000); }
+  const ac = (await call(`/fees?brief_id=${id}&wage_eur=100000&ceiling_eur=250000&at_ceiling=true`)).body.scenario; assert.strictEqual(ac.fee_basis, 'at_ceiling_scenario'); assert.strictEqual(ac.total_commitment_eur, 550000);
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public/js/pages/forecast.js'), 'utf8'); assert.ok(/AT-CEILING SCENARIO/.test(src) && /ΣΕΝΑΡΙΟ ΣΤΟ ΟΡΙΟ/.test(src) && /paid upfront in year one/.test(src)); assert.strictEqual(a.annual_gross_wage_ceiling_eur, 120000);
   const b = (await call(`/fees?brief_id=${id}&wage_eur=`)).body.scenario; assert.strictEqual(b.total_commitment_eur, 'unknown');
   const c = (await call(`/fees?deal_type=loan&wage_eur=100000&loan_months=6&wage_share_pct=50&loan_fee_eur=40000`)).body.scenario; assert.strictEqual(c.guaranteed_wages_eur, 25000); assert.strictEqual(c.total_commitment_eur, 65000);
   const n = (await call('/fees')).body; assert.strictEqual(n.scenario, null); assert.strictEqual(n.market_range_eur, null); assert.ok(n.scenario_note);

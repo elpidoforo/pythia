@@ -2,7 +2,7 @@
 // Clip Tagger and Pitch Calibrator. Manual only: humans tag clips and click landmarks; nothing is detected or tracked.
 // No video is stored or fetched. A clip is metadata plus a reference string the user supplies (never requested by the server).
 const { q, migrate } = require('../lib/db'); const { uid, now, HttpError } = require('../lib/util'); const audit = require('../lib/audit');
-const H = require('../lib/homography'); const collectors = require('../lib/collectors');
+const H = require('../lib/homography'); const collectors = require('../lib/collectors'); const PB = require('./96_playback');
 migrate('cliptag_001', `
 CREATE TABLE cliptag_tags (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, clip_ref TEXT NOT NULL, clip_url TEXT, minute INTEGER NOT NULL, tag TEXT NOT NULL, player_id TEXT, pitch_x REAL, pitch_y REAL, in_bounds INTEGER, calibration_id TEXT, label TEXT NOT NULL DEFAULT 'club-tagged', tagged_by TEXT NOT NULL, created_at TEXT NOT NULL, is_synthetic INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX cliptag_tags_c ON cliptag_tags(tenant_id, clip_ref);
@@ -30,6 +30,9 @@ const calSize = (c) => (c && c.pitch_length && c.pitch_width ? H.pitchSize(c.pit
 const sizeOf = (body) => { const z = H.pitchSize(body.pitch_length_m, body.pitch_width_m); if (z.error) throw new HttpError(422, z.error); return z; };
 const calView = (c) => c && ({ pitch: calSize(c), id: c.id, clip_ref: c.clip_ref, pairs: JSON.parse(c.pairs), homography: JSON.parse(c.homography), rms_m: c.rms_m, n_pairs: c.n_pairs, error_informative: !!c.error_informative, created_by: c.created_by, created_at: c.created_at, is_synthetic: !!c.is_synthetic });
 const tagView = (t) => ({ id: t.id, clip_ref: t.clip_ref, clip_url: t.clip_url, minute: t.minute, tag: t.tag, player_id: t.player_id, pitch_point: t.pitch_x == null ? null : { x: t.pitch_x, y: t.pitch_y, in_bounds: !!t.in_bounds, calibration_id: t.calibration_id, pitch_size: calSize(t.calibration_id ? q.get('SELECT pitch_length, pitch_width FROM cliptag_calibrations WHERE id=?', t.calibration_id) : null) }, label: t.label, tagged_by: t.tagged_by, created_at: t.created_at, is_synthetic: !!t.is_synthetic });
+// Listings and exports never carry the stored link: they carry the ONE film status (lib/filmstatus.js) and whether a link is stored. The link is returned only by the
+// open route of Tagged Playback, and only when a current grant allows it.
+const tagListing = (t, ctx) => { const v = tagView(t), f = PB.filmStatus(t.tenant_id, t.clip_ref, ctx); return { ...v, clip_url: null, has_stored_link: !!v.clip_url, film_status: f.status, restricted: f.restricted }; };
 // Parse image points from the body: [{landmark, image:[x,y]}]
 function parsePairs(body, size = H.PITCH) {
   const byId = Object.fromEntries(H.landmarksFor(size.length, size.width).map(l => [l.id, l]));
@@ -51,10 +54,11 @@ function register(router) {
     const base = q.all('SELECT clip_ref, player_id, minute, tag, length_s, is_synthetic FROM clips WHERE tenant_id=? ORDER BY clip_ref LIMIT 2000', tenant);
     const tagN = Object.fromEntries(q.all('SELECT clip_ref, COUNT(*) n FROM cliptag_tags WHERE tenant_id=? GROUP BY clip_ref', tenant).map(r => [r.clip_ref, r.n]));
     const cal = {}; for (const c of q.all('SELECT clip_ref, id, rms_m, n_pairs, error_informative FROM cliptag_calibrations WHERE tenant_id=? ORDER BY rowid', tenant)) cal[c.clip_ref] = c;
-    const clips = base.map(c => ({ ...c, is_synthetic: !!c.is_synthetic, source: 'clip index', tags: tagN[c.clip_ref] || 0, calibration: cal[c.clip_ref] || null }));
+    const fctx = { at: now(), grants: PB.grantsOf(tenant) }, fs = (ref) => { const f = PB.filmStatus(tenant, ref, fctx); return { film_status: f.status, film_reason: f.reason, restricted: f.restricted }; };
+    const clips = base.map(c => ({ ...c, is_synthetic: !!c.is_synthetic, source: 'clip index', tags: tagN[c.clip_ref] || 0, calibration: cal[c.clip_ref] || null, ...fs(c.clip_ref) }));
     const known = new Set(base.map(c => c.clip_ref));
-    for (const ref of new Set([...Object.keys(tagN), ...Object.keys(cal)])) if (!known.has(ref)) clips.push({ clip_ref: ref, player_id: null, minute: null, tag: null, length_s: null, is_synthetic: false, source: 'user-supplied', tags: tagN[ref] || 0, calibration: cal[ref] || null });
-    const recent = q.all('SELECT * FROM cliptag_tags WHERE tenant_id=? ORDER BY rowid DESC LIMIT 30', tenant).map(tagView);
+    for (const ref of new Set([...Object.keys(tagN), ...Object.keys(cal)])) if (!known.has(ref)) clips.push({ clip_ref: ref, player_id: null, minute: null, tag: null, length_s: null, is_synthetic: false, source: 'user-supplied', tags: tagN[ref] || 0, calibration: cal[ref] || null, ...fs(ref) });
+    const recent = q.all('SELECT * FROM cliptag_tags WHERE tenant_id=? ORDER BY rowid DESC LIMIT 30', tenant).map(t => tagListing(t, fctx));
     return { label: LABEL, vocabulary: VOCAB, landmarks: H.landmarksFor(size.length, size.width), pitch: size, pitch_note: size.assumed ? 'Pitch size assumed: 105 x 68 m. Enter the real size of the ground if you know it; a wrong size shifts every mapped point and the calibration error cannot show it.' : `Pitch size set by the user: ${size.length} x ${size.width} m.`, max_rms_m: 1.0, clips, recent_tags: recent, totals: { tags: q.get('SELECT COUNT(*) n FROM cliptag_tags WHERE tenant_id=?', tenant).n, calibrations: q.get('SELECT COUNT(*) n FROM cliptag_calibrations WHERE tenant_id=?', tenant).n },
       players: q.all("SELECT id, name FROM players WHERE tenant_id=? ORDER BY id LIMIT 200", tenant), notes: NOTES, evidence_label: 'proposed for our product' };
   });
@@ -99,9 +103,10 @@ function register(router) {
   });
   router.get('/cliptag/calibration', 'video.view', ({ tenant, query }) => { const c = calView(latestCal(tenant, String(query.clip_ref || ''))); if (!c) throw new HttpError(404, 'No calibration for this clip'); return c; });
   router.get('/cliptag/export', 'export', ({ tenant, user }) => {
-    const tags = q.all('SELECT * FROM cliptag_tags WHERE tenant_id=? ORDER BY rowid LIMIT 50000', tenant).map(t => ({ ...tagView(t), is_synthetic: !!t.is_synthetic }));
-    audit.log(tenant, user.id, 'cliptag.export', 'tenant', tenant, { tags: tags.length });
-    return { format: 'pythia-cliptag-events/1', tenant_id: tenant, exported_at: now(), label: LABEL, pitch_m: H.PITCH, pitch_note: 'Default pitch size 105 x 68 m is an assumption. Each calibration stores the size used; see pitch_size on each event.', coordinate_note: 'pitch_point x runs along the pitch length, y across its width (see pitch_size per event), origin at the top-left corner of the drawn pitch; unknown points are null, never 0,0.', contains_synthetic: tags.some(t => t.is_synthetic), count: tags.length, events: tags, notes: ['No video is included.', ...NOTES.slice(1, 2)] };
+    const fctx = { at: now(), grants: PB.grantsOf(tenant) }, all = q.all('SELECT * FROM cliptag_tags WHERE tenant_id=? ORDER BY rowid LIMIT 50000', tenant).map(t => ({ ...tagListing(t, fctx), is_synthetic: !!t.is_synthetic }));
+    const tags = all.filter(t => !t.restricted), omitted = all.length - tags.length; // restricted clips (withdrawn grant, or a source that is not exportable) are omitted
+    audit.log(tenant, user.id, 'cliptag.export', 'tenant', tenant, { tags: tags.length, omitted_restricted: omitted });
+    return { format: 'pythia-cliptag-events/1', tenant_id: tenant, exported_at: now(), label: LABEL, pitch_m: H.PITCH, pitch_note: 'Default pitch size 105 x 68 m is an assumption. Each calibration stores the size used; see pitch_size on each event.', coordinate_note: 'pitch_point x runs along the pitch length, y across its width (see pitch_size per event), origin at the top-left corner of the drawn pitch; unknown points are null, never 0,0.', contains_synthetic: tags.some(t => t.is_synthetic), count: tags.length, omitted_restricted: omitted, events: tags, notes: ['No video is included and no stored link is exported: each event carries its film status (metadata_only, demonstration_placeholder, unverified_link, playable_authorized, unavailable).', 'Events of restricted clips (a withdrawn grant, or a Rights Register source that is not exportable) are omitted.', ...NOTES.slice(1, 2)] };
   });
 }
 module.exports = { register, VOCAB, TAGS };

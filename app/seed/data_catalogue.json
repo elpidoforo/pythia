@@ -20,7 +20,8 @@
         "ratings",
         "similar",
         "scoutai",
-        "uncertainty"
+        "uncertainty",
+        "sealedplayers"
       ],
       "synthetic": "Seeded: 132 players, 264 player-seasons with role metrics (deterministic).",
       "real": {
@@ -143,7 +144,8 @@
         "decisions",
         "vortex",
         "ledger",
-        "decisionroom"
+        "decisionroom",
+        "sealedplayers"
       ],
       "synthetic": "Seeded and showcase: funnel stages, decisions with reasons, 36 frozen forecasts.",
       "real": {
@@ -489,6 +491,24 @@
         "source": "Created by the club's own use: an analyst types, for each clip they hold, the match-clock minutes it shows, the match length and optionally the half-time minute, and may count actions per half. Only a text reference to the clip is stored; no video is opened or stored.",
         "blocked_by": "Nothing to collect from outside. The tool cannot know a clip's clock offset or what the camera covered: those are entered by a person and never assumed. Real matches also need rights to the footage (see Sources and Rights)."
       }
+    },
+    {
+      "key": "sealedplayers_synth",
+      "name": "Sealed Players: the buying club's pre-existing player candidates per locked brief (versioned snapshots), the unresolved entries, and the recorded viewings of introduced names",
+      "tables": [
+        "sealed_player_lists",
+        "sealed_player_entries",
+        "sealed_player_viewings"
+      ],
+      "tools": [
+        "sealedplayers"
+      ],
+      "synthetic": "Seeded on first visit by modules/98_sealedplayers.js, deterministic, demo tenant only (is_synthetic=1, labelled 'Synthetic sample'): one sealed version for the Decision Pack sample brief with two entries that are on the final shortlist, one invented-list player who is not, and one name that matches no player (unresolved). The third shortlisted player is therefore an introduced name with a candidate video verdict dated after the seal; no viewing is recorded for it, so it reads 'not recorded'.",
+      "real": {
+        "status": "club-owned",
+        "source": "Typed by the club's own staff at the start of a pilot: the club's existing candidates for a locked brief, with where the list came from. Each seal is a new version with a timestamp and a chained hash; nothing is edited or deleted. Names are matched exactly to the workspace's players; unmatched or ambiguous names stay unresolved. A person records whether a new name prompted a viewing and links existing video verdicts or decision-log entries.",
+        "blocked_by": "Nothing to collect from outside. Pre-existing status rests on the club's statement, so the page cannot prove the club had these names before Pythia was used. There is no fuzzy matching: a misspelt name stays unresolved until someone corrects it in a new version."
+      }
     }
   ],
   "tools": {
@@ -752,6 +772,14 @@
         "observation_synth"
       ],
       "reason": "Observation Coverage. For one player in one match: which minutes were actually watched, as the union of the clips a person typed in (0-20 and 15-30 give 30 minutes, not 35), per half when the half-time minute is entered, and the rest shown as unknown, never zero. Action counts are only ever counts over minutes watched; a half with no footage, or watched only in part, has an unknown total and nothing is extrapolated. No score. Records are append-only; a correction retracts the old record with a reason."
+    },
+    "sealedplayers": {
+      "datasets": [
+        "sealedplayers_synth",
+        "players_stats",
+        "decision_log"
+      ],
+      "reason": "Sealed Players. A separate, append-only, versioned snapshot of the buying club's pre-existing player candidates for one locked brief, kept apart from the Sealed club list (supplier clubs, for nominations). Compared with the final shortlist it reports existing (overlap), introduced, dropped and unresolved identities; prelist A, B and final B, C gives one overlapping name and one new name, C. Unmatched entries are recorded separately and never counted. Whether a new name prompted a viewing is recorded by a person with links to existing video verdicts or decision-log entries; with nothing recorded it reads 'not recorded'. Exportable as CSV or JSON."
     }
   }
 }

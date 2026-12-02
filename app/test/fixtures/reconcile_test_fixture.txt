@@ -1,0 +1,32 @@
+= TEST FIXTURE ONLY: this is NOT the real Cyprus First Division 2024/25 file
+
+# TEST FIXTURE for the reconciliation code, written by hand in the openfootball Football.TXT format. It is NOT the real 240-match file.
+# Every score is an invented test value except the Apollon Limassol v AEL Limassol line (3-0 awarded, 15 Sep 2024), which the research note of 2 Dec 2026 states.
+# Test Club names are placeholders. The last line of the championship round repeats the line above it on purpose (a duplicate).
+# Matches 8
+
+▪ Matchday 1
+  Fri Aug 23 2024
+    20:00  Test Club A        v Test Club B        1-0 (0-0)
+    20:00  Test Club C        v Test Club D        2-2 (1-1)
+
+▪ Matchday 2
+  Sat Aug 31
+    19:00  Test Club B        v Test Club C        0-1
+
+▪ Matchday 3
+  Sun Sep 15
+           Apollon Limassol   v AEL Limassol        3-0    [awarded]
+
+▪ Matchday 4
+  Sat Sep 21
+    19:00  Test Club D        v Test Club A
+
+▪ Championship round 1
+  Sat Mar 1
+    19:00  Test Club A        v Test Club C        1-1
+    19:00  Test Club A        v Test Club C        1-1
+
+▪ Relegation round 1
+  Sat Mar 8
+    19:00  Test Club B        v Test Club D        0-2

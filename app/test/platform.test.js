@@ -48,7 +48,7 @@ test('unknown wage is not zero; ceiling kept separate from market range', async 
 test('ledger withholds scores below gate (no fake zeros)', async () => {
   const fz = await call('/ledger/freeze', { body: { target: 'A', player_id: 'p_001', club_id: 'c_gr_k1' } }, 'u_an'); assert.strictEqual(fz.status, 200);
   await call(`/ledger/${fz.body.id}/outcome`, { body: { minutes: 300 } }, 'u_an');
-  const l = (await call('/ledger')).body; assert.strictEqual(l.scores, null); assert.strictEqual(l.releasable, false); assert.match(l.scores_note, /Withheld/);
+  const l = (await call('/ledger')).body; assert.strictEqual(l.releasable, false); assert.strictEqual(l.release.cohorts[0].scores, null); assert.match(l.release.cohorts[0].scores_note, /Withheld/);
   assert.strictEqual((await call(`/ledger/${fz.body.id}/outcome`, { body: { minutes: 1 } }, 'u_an')).status, 409);
 });
 test('unknown-licence sources are not exportable; export withholds them', async () => {

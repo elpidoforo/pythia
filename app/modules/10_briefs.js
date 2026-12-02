@@ -1,6 +1,6 @@
 'use strict';
 // Brief Builder (lock + versioning), Sealed Club List, Funnel Tracker, Decision Log.
-const { checkDealSpec } = require('../lib/deal'); const auth = require('../lib/auth'); const A = require('./87_assignments'); const { q, migrate } = require('../lib/db'); const { uid, now, sha256, HttpError } = require('../lib/util'); const audit = require('../lib/audit');
+const { checkDealSpec } = require('../lib/deal'); const ELIG = require('./97_eligibility'); const auth = require('../lib/auth'); const A = require('./87_assignments'); const { q, migrate } = require('../lib/db'); const { uid, now, sha256, HttpError } = require('../lib/util'); const audit = require('../lib/audit');
 migrate('briefs_001', `
 CREATE TABLE briefs (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, title TEXT NOT NULL, role TEXT NOT NULL, created_by TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE brief_versions (id TEXT PRIMARY KEY, brief_id TEXT NOT NULL, tenant_id TEXT NOT NULL, version INTEGER NOT NULL, spec TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft', locked_at TEXT, lock_hash TEXT, created_at TEXT NOT NULL);
@@ -87,7 +87,7 @@ function register(router) {
   router.get('/briefs/:id', 'pool.view', ({ tenant, params }) => view(must(params.id, tenant), tenant));
   router.post('/briefs', 'brief.write', ({ tenant, user, body }) => {
     if (!body.title) throw new HttpError(400, 'title required');
-    const id = uid('b'), spec = { role: body.role || 'CB', style: body.style || null, age_min: body.age_min ?? null, age_max: body.age_max ?? null, budget_eur: body.budget_eur ?? null, wage_ceiling_eur: body.wage_ceiling_eur ?? null, deal_type: body.deal_type ?? null, loan_fee_eur: body.loan_fee_eur ?? null, loan_months: body.loan_months ?? null, wage_share_pct: body.wage_share_pct ?? null, contract_years: body.contract_years ?? null, success_target: body.success_target || null, notes: body.notes || '' };
+    const id = uid('b'), spec = { role: body.role || 'CB', style: body.style || null, age_min: body.age_min ?? null, age_max: body.age_max ?? null, budget_eur: body.budget_eur ?? null, wage_ceiling_eur: body.wage_ceiling_eur ?? null, deal_type: body.deal_type ?? null, proposed_fee_eur: body.proposed_fee_eur ?? null, at_ceiling_scenario: body.at_ceiling_scenario ?? null, loan_fee_eur: body.loan_fee_eur ?? null, loan_months: body.loan_months ?? null, wage_share_pct: body.wage_share_pct ?? null, contract_years: body.contract_years ?? null, success_target: body.success_target || null, notes: body.notes || '' };
     checkSpec(spec);
     q.tx(() => { q.run('INSERT INTO briefs VALUES(?,?,?,?,?,?)', id, tenant, body.title, spec.role, user.id, now()); q.run('INSERT INTO brief_versions VALUES(?,?,?,?,?,?,?,?,?)', uid('bv'), id, tenant, 1, JSON.stringify(spec), 'draft', null, null, now()); audit.log(tenant, user.id, 'brief.create', 'brief', id, { title: body.title }); });
     return view(must(id, tenant), tenant);
@@ -125,16 +125,17 @@ function register(router) {
     must(params.id, tenant);
     const rows = q.all('SELECT f.*, p.name, p.minor FROM funnel f JOIN players p ON p.id=f.player_id WHERE f.brief_id=? AND f.tenant_id=?', params.id, tenant).map(r => {
       const d = lastDecision(params.id, tenant, r.player_id), ld = d && decisionView(tenant, d);
-      return { ...r, name: auth.playerName(user, r), minor: undefined, latest_decision: ld, reconciliation: reconcile(r.stage, d) };
+      const el = ELIG.eligibilityFor(tenant, params.id, r.player_id); // the shared eligibility rule (lib/eligibility.js)
+      return { ...r, name: auth.playerName(user, r), minor: undefined, latest_decision: ld, reconciliation: reconcile(r.stage, d), eligibility: { state: el.state, active: el.active, reason_code: el.reason_code, since: el.since, stage_conflict: el.stage_conflict, reopening: el.reopening, rejection: el.rejection } };
     });
-    return { stages: STAGES, can: { move: auth.can(user, 'pool.edit'), decide: auth.can(user, 'decision.write'), view_decisions: auth.can(user, 'decision.view') }, rows, counts: Object.fromEntries(STAGES.map(s => [s, rows.filter(r => r.stage === s).length])) };
+    return { stages: STAGES, can: { move: auth.can(user, 'pool.edit'), decide: auth.can(user, 'decision.write'), view_decisions: auth.can(user, 'decision.view') }, rows, counts: Object.fromEntries(STAGES.map(s => [s, rows.filter(r => r.stage === s).length])), eligibility_counts: Object.fromEntries(['active_target', 'reopened', 'rejected', 'unknown'].map(k => [k, rows.filter(r => r.eligibility.state === k).length])) };
   });
   router.post('/briefs/:id/funnel', 'pool.edit', ({ tenant, user, params, body }) => {
     must(params.id, tenant);
     if (!STAGES.includes(body.stage)) throw new HttpError(400, 'bad stage');
     if (!body.owner) throw new HttpError(422, 'Every stage needs a named owner');
     if (!q.get('SELECT 1 AS x FROM players WHERE id=? AND tenant_id=?', body.player_id, tenant)) throw new HttpError(404, 'player not found');
-    const last = lastDecision(params.id, tenant, body.player_id);
+    const last = ELIG.eligibilityFor(tenant, params.id, body.player_id).reason_code === 'rejected_not_reopened' ? { state: 'rejected' } : null; // shared rule: the latest rejection or reopening decides
     if (last && last.state === 'rejected' && body.stage !== 'rejected') throw new HttpError(409, 'This player was rejected. Record a reopening (owner and reason) in the decision log before moving the player out of rejected.', { code: 'reopen_required' });
     q.tx(() => { setStage(params.id, tenant, body.player_id, body.stage, body.owner);
       audit.log(tenant, user.id, 'funnel.move', 'player', body.player_id, { brief: params.id, stage: body.stage, owner: body.owner }); });

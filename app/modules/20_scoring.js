@@ -7,22 +7,28 @@ CREATE TABLE arbitration (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, brief_id
 CREATE TABLE flags (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, player_id TEXT NOT NULL, kind TEXT NOT NULL, detail TEXT NOT NULL, evidence_label TEXT NOT NULL, raised_by TEXT NOT NULL, ts TEXT NOT NULL);
 CREATE TABLE video_verdicts (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, player_id TEXT NOT NULL, clip_ref TEXT NOT NULL, verdict TEXT NOT NULL, note TEXT, scout_id TEXT NOT NULL, ts TEXT NOT NULL);
 `);
-const A = require('./87_assignments');
+const A = require('./87_assignments'); const PB = require('./96_playback');
 function playerOrThrow(tenant, id) { const p = q.get('SELECT id FROM players WHERE id=? AND tenant_id=?', id, tenant); if (!p) throw new HttpError(404, 'Player not found'); return p; }
-const httpUrl = (u) => (typeof u === 'string' && /^https?:\/\//i.test(u) ? u : null);
 // Fixture is the match id where the clip index records one; the timestamp is the minute. Unknown stays null, never zero.
+// Every clip carries ONE film status (lib/filmstatus.js). The stored link is never listed: only a playable_authorized clip offers playback_item_id, and the page
+// asks POST /playback/items/:id/open, which re-decides at that moment. Nothing else counts as playable.
 function clipsFor(tenant, pid) {
   try { require('../lib/collectors').ensure('clips', tenant); } catch { /* synthetic clip index is optional */ }
-  const url = (ref) => { const t = q.get("SELECT clip_url FROM cliptag_tags WHERE tenant_id=? AND clip_ref=? AND clip_url IS NOT NULL ORDER BY rowid DESC LIMIT 1", tenant, ref); return t ? httpUrl(t.clip_url) : null; };
+  const ctx = { at: now() }; ctx.grants = PB.grantsOf(tenant);
+  const film = (ref) => { const f = PB.filmStatus(tenant, ref, ctx); return { film_status: f.status, film_reason: f.reason, film_decision: f.decision_reason, playback_item_id: f.playback_item_id, open_at: f.open_at, restricted: f.restricted, playable: f.status === 'playable_authorized' }; };
   const out = q.all('SELECT id, clip_ref, match_id, minute, tag, length_s, has_video, is_synthetic FROM clips WHERE tenant_id=? AND player_id=? ORDER BY id', tenant, pid)
-    .map(c => ({ id: c.id, clip_ref: c.clip_ref, fixture: c.match_id || null, minute: c.minute == null ? null : c.minute, tag: c.tag, length_s: c.length_s, has_video: !!c.has_video, is_synthetic: !!c.is_synthetic, url: url(c.clip_ref), source: 'clip index' }));
+    .map(c => ({ id: c.id, clip_ref: c.clip_ref, fixture: c.match_id || null, minute: c.minute == null ? null : c.minute, tag: c.tag, length_s: c.length_s, has_video: !!c.has_video, is_synthetic: !!c.is_synthetic, ...film(c.clip_ref), source: 'clip index' }));
   const seen = new Set(out.map(c => c.clip_ref));
   for (const t of q.all('SELECT clip_ref, MIN(minute) AS minute FROM cliptag_tags WHERE tenant_id=? AND player_id=? GROUP BY clip_ref ORDER BY clip_ref', tenant, pid)) {
     if (seen.has(t.clip_ref)) continue;
     const row = q.get('SELECT match_id, is_synthetic FROM clips WHERE tenant_id=? AND clip_ref=?', tenant, t.clip_ref);
-    out.push({ id: null, clip_ref: t.clip_ref, fixture: row ? row.match_id || null : null, minute: t.minute, tag: null, length_s: null, has_video: false, is_synthetic: row ? !!row.is_synthetic : false, url: url(t.clip_ref), source: 'clip tagger' });
+    out.push({ id: null, clip_ref: t.clip_ref, fixture: row ? row.match_id || null : null, minute: t.minute, tag: null, length_s: null, has_video: false, is_synthetic: row ? !!row.is_synthetic : false, ...film(t.clip_ref), source: 'clip tagger' });
   }
   return out;
+}
+// Clip refs tied to this player: clip index rows for the player plus clips tagged to the player in Clip Tagger (the same set clipsFor lists).
+function tiedRefs(tenant, pid) {
+  return [...new Set([...q.all('SELECT clip_ref FROM clips WHERE tenant_id=? AND player_id=?', tenant, pid), ...q.all('SELECT clip_ref FROM cliptag_tags WHERE tenant_id=? AND player_id=?', tenant, pid)].map(r => r.clip_ref))];
 }
 // A verdict names a clip (by clip index id or by clip_ref) that is tied to this player. A clip tied only to another player is refused.
 function tiedClip(tenant, pid, body) {
@@ -121,4 +127,4 @@ function register(router) {
     return { ...v, scout_name: u ? u.name : null, scout_role: u ? u.role : null, clip: c || null, clip_tied: !!c };
   }));
 }
-module.exports = { register, modelScore };
+module.exports = { register, modelScore, clipsFor, tiedRefs };

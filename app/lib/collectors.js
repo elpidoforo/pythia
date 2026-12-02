@@ -40,6 +40,7 @@ const GEN = {
   youthformat_synth(tenant) { require('../modules/94_youthformat').ensure(tenant); },
   cohortcoverage_synth(tenant) { require('../modules/95_cohortcoverage').ensure(tenant); },
   playback_synth(tenant) { require('../modules/96_playback').ensure(tenant); },
+  sealedplayers_synth(tenant) { require('../modules/98_sealedplayers').ensure(tenant); },
   observation_synth(tenant) { require('../modules/93_observation').ensure(tenant); },
   uncertainty_synth(tenant) { require('../modules/80_uncertainty').ensure(tenant); },
   clips(tenant) {

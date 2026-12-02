@@ -12,8 +12,8 @@ test('showcase scenario is synthetic, idempotent, and gives the demo tools somet
   assert.ok(q.get("SELECT COUNT(*) n FROM arbitration WHERE resolution IS NULL").n >= 1);
   const rej = q.get("SELECT reason FROM decisions WHERE state='rejected'"); assert.ok(rej.reason.length > 3);
   const l = await (await fetch(base + '/ledger', { headers: { 'x-pythia-user': 'u_an' } })).json();
-  assert.strictEqual(l.is_synthetic_demo, true); assert.strictEqual(l.entries.length, 36); assert.strictEqual(l.gate_met, true);
-  assert.ok(l.entries.every(e => e.outcome_minutes != null)); assert.ok(l.scores !== null);
+  assert.strictEqual(l.is_synthetic_demo, true); assert.strictEqual(l.entries.length, 36); assert.strictEqual(l.gate_met, false); assert.strictEqual(l.releasable, false); assert.strictEqual(l.sections.synthetic_replay.frozen, 36); // the demo rows never earn the real release
+  assert.ok(l.entries.every(e => e.outcome_minutes != null)); assert.strictEqual(l.sections.synthetic_replay.cohorts[0].scores.abstain, false);
   assert.ok(q.get("SELECT COUNT(*) n FROM audit WHERE action='showcase.seed'").n === 1);
 });
 test('demo alerts: seeded once on the demo tenant from the existing rules, never on the real-data tenant', async () => {

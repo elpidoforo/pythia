@@ -7,7 +7,7 @@
 // Grants, playlists, playlist items and opens are append-only (SQLite triggers). A later grant row for the same source and type supersedes the earlier one; the history stays.
 // Every row carries tenant_id. Synthetic rows (is_synthetic=1, labelled "Synthetic sample") exist only in a synthetic tenant; a real workspace starts empty.
 const { q, migrate } = require('../lib/db'); const { uid, now, HttpError } = require('../lib/util'); const audit = require('../lib/audit'); const auth = require('../lib/auth');
-const P = require('../lib/playback'); const collectors = require('../lib/collectors');
+const P = require('../lib/playback'); const FS = require('../lib/filmstatus'); const collectors = require('../lib/collectors');
 
 migrate('playback_001', `
 CREATE TABLE playback_grants (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, source_key TEXT NOT NULL, source_id TEXT, source_label TEXT NOT NULL, grant_type TEXT NOT NULL, status TEXT NOT NULL, valid_from TEXT, expires_at TEXT, evidence_note TEXT, recorded_by TEXT NOT NULL, recorded_at TEXT NOT NULL, is_synthetic INTEGER NOT NULL DEFAULT 0);
@@ -81,10 +81,10 @@ function evalItem(tenant, item, grants, at) {
 function clipOwnerMasked(tenant, user, item) { const f = clipFacts(tenant, item); const o = f.player_id ? playerOf(tenant, f.player_id) : null; return !!(o && auth.isMinor(o) && !auth.can(user, 'minor.view')); }
 function itemView(tenant, user, item, grants, at, playerMasked0) {
   const playerMasked = playerMasked0 || clipOwnerMasked(tenant, user, item);
-  const { e } = evalItem(tenant, item, grants, at), seePlayers = auth.can(user, 'player.view'), seeText = seePlayers && !playerMasked;
+  const { e, link: stored } = evalItem(tenant, item, grants, at), film = FS.classifyFilm({ exists: true, link: stored, decision: e.decision }), seePlayers = auth.can(user, 'player.view'), seeText = seePlayers && !playerMasked;
   return { id: item.id, seq: item.seq, clip_ref: seePlayers ? item.clip_ref : null, use: item.use_type, source_label: item.source_label, source_key: item.source_key,
     text: seeText ? e.text : { tag: null, note: null, match_time: e.text.match_time, match_time_reason: e.text.match_time_reason }, text_withheld: !seeText, second_half: e.second_half,
-    decision: { allow: e.decision.allow, reason: e.decision.reason, detail: e.decision.detail, grant: e.decision.grant }, open_at: e.open_at, has_stored_link: !!clipFacts(tenant, item).link, added_by: item.added_by, created_at: item.created_at, is_synthetic: !!item.is_synthetic };
+    decision: { allow: e.decision.allow, reason: e.decision.reason, detail: e.decision.detail, grant: e.decision.grant }, open_at: e.open_at, has_stored_link: !!stored, film_status: film.status, film_reason: film.reason, playable: film.status === 'playable_authorized', added_by: item.added_by, created_at: item.created_at, is_synthetic: !!item.is_synthetic };
 }
 function playerOf(tenant, id) { return id ? q.get('SELECT id,name,minor FROM players WHERE id=? AND tenant_id=?', id, tenant) : null; }
 function playlistView(tenant, user, pl, full) {
@@ -97,6 +97,24 @@ function playlistView(tenant, user, pl, full) {
 }
 const getPlaylist = (tenant, id) => { const r = q.get('SELECT * FROM playback_playlists WHERE id=? AND tenant_id=?', id, tenant); if (!r) throw new HttpError(404, 'Playlist not found'); return r; };
 const userDayWrites = (tenant, uid_, ts) => { const d = ts.slice(0, 10) + 'T00:00:00.000Z'; return q.get('SELECT (SELECT COUNT(*) FROM playback_grants WHERE tenant_id=? AND recorded_by=? AND recorded_at>=?) + (SELECT COUNT(*) FROM playback_playlists WHERE tenant_id=? AND created_by=? AND created_at>=?) + (SELECT COUNT(*) FROM playback_items WHERE tenant_id=? AND added_by=? AND created_at>=?) AS n', tenant, uid_, d, tenant, uid_, d, tenant, uid_, d).n; };
+
+// ---------------------------------------------------------------- film status (one status everywhere: lib/filmstatus.js)
+// The status of one clip for this workspace at this moment. Candidates: every playlist item for the clip (each decided by the grants now), or, when no item covers it,
+// the newest Clip Tagger link with no decision. playable_authorized needs an allowing decision AND a non-placeholder http(s) link. The stored link itself is never returned.
+// restricted: the latest grant for the clip's source was withdrawn, or its Rights Register source is not exportable. Restricted clips are omitted from exports.
+function filmStatus(tenant, clipRef, ctx) {
+  ctx = ctx || {}; const grants = ctx.grants || grantRows(allGrants(tenant)), at = ctx.at || now();
+  const clip = q.get('SELECT clip_ref,player_id FROM clips WHERE tenant_id=? AND clip_ref=?', tenant, clipRef), tag = q.get('SELECT player_id FROM cliptag_tags WHERE tenant_id=? AND clip_ref=? ORDER BY rowid DESC LIMIT 1', tenant, clipRef);
+  const items = q.all('SELECT * FROM playback_items WHERE tenant_id=? AND clip_ref=? ORDER BY rowid DESC', tenant, clipRef), exists = !!(clip || tag || items.length);
+  let cands = items.map(it => { const { e, link } = evalItem(tenant, it, grants, at); const c = FS.classifyFilm({ exists, link, decision: e.decision }); return { ...c, item_id: it.id, decision_reason: e.decision.reason, open_at: e.open_at, source_key: it.source_key }; });
+  if (!cands.length) { const t = q.get("SELECT clip_url FROM cliptag_tags WHERE tenant_id=? AND clip_ref=? AND clip_url IS NOT NULL AND clip_url<>'' ORDER BY rowid DESC LIMIT 1", tenant, clipRef); cands = [{ ...FS.classifyFilm({ exists, link: t ? t.clip_url : null, decision: null }), item_id: null, decision_reason: null, open_at: null, source_key: null }]; }
+  const b = FS.best(cands);
+  let restricted = null;
+  if (!b || b.status !== 'playable_authorized') { if (cands.some(c => c.decision_reason === 'withdrawn')) restricted = 'grant_withdrawn'; }
+  for (const c of cands) { if (c.source_key && c.source_key.startsWith('s:')) { const s = q.get('SELECT export_allowed FROM sources WHERE id=? AND tenant_id=?', c.source_key.slice(2), tenant); if (s && !s.export_allowed) restricted = restricted || 'source_not_exportable'; } }
+  const playable = b.status === 'playable_authorized';
+  return { clip_ref: clipRef, status: b.status, reason: b.reason, placeholder_reason: b.placeholder_reason, has_link: b.has_link, decision_reason: b.decision_reason, playback_item_id: playable ? b.item_id : null, open_at: playable ? b.open_at : null, restricted: !!restricted, restricted_reason: restricted };
+}
 
 // ---------------------------------------------------------------- synthetic sample (deterministic, idempotent, synthetic tenants only)
 // Dates are fixed so the sample reads the same on any day: one grant runs to 2099, one ended on 2026-06-30, one has no expiry on record.
@@ -208,8 +226,9 @@ function register(router) {
       q.run('INSERT INTO playback_opens VALUES(?,?,?,?,?,?,?)', id, tenant, item.id, user.id, e.decision.allow ? 1 : 0, e.decision.reason, ts);
       audit.log(tenant, user.id, 'playback.open', 'item', item.id, { allow: e.decision.allow, reason: e.decision.reason, use: item.use_type, clip_ref: item.clip_ref });
     });
+    const film = FS.classifyFilm({ exists: true, link, decision: e.decision });
     const p = playerOf(tenant, q.get('SELECT player_id FROM playback_playlists WHERE id=?', item.playlist_id).player_id), masked = !!(p && auth.isMinor(p) && !auth.can(user, 'minor.view')) || clipOwnerMasked(tenant, user, item);
-    return { item_id: item.id, allow: e.decision.allow, reason: e.decision.reason, detail: e.decision.detail, grant: e.decision.grant, text: masked ? { ...e.text, note: null } : e.text, text_visible: true, open_at: e.open_at, link: e.decision.allow ? link : null, decided_at: ts, note: 'Pythia does not open or check the link. It is the text stored for this clip.' };
+    return { item_id: item.id, allow: e.decision.allow, reason: e.decision.reason, detail: e.decision.detail, grant: e.decision.grant, text: masked ? { ...e.text, note: null } : e.text, text_visible: true, open_at: e.open_at, link: e.decision.allow && film && film.status === 'playable_authorized' ? link : null, film_status: film.status, playable: film.status === 'playable_authorized', decided_at: ts, note: 'Pythia does not open or check the link. It is the text stored for this clip.' + (film.status === 'demonstration_placeholder' ? ' This stored address is a demonstration placeholder (reserved or synthetic): it does not resolve and is not playable footage.' : '') };
   });
 }
-module.exports = { register, ensure, PERMS, NOT_SHOWN, CAPS };
+module.exports = { register, ensure, PERMS, NOT_SHOWN, CAPS, filmStatus, grantsOf: (tenant) => grantRows(allGrants(tenant)) };

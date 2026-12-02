@@ -42,11 +42,14 @@
   const date = (v) => (v ? esc(v) : unk('unknown', 'άγνωστο'));
   const user = (id) => esc(id === 'system' ? T('system', 'σύστημα') : PY.userName(id));
   function timeLabel(t, reason) { return t ? esc(T(`${t.half === 1 ? 'First' : 'Second'} half, minute ${t.minute_in_half}`, `${t.half === 1 ? 'Πρώτο' : 'Δεύτερο'} ημίχρονο, ${t.minute_in_half}ο λεπτό`)) : unk(...(TIME[reason] || ['Match time unknown', 'Άγνωστος χρόνος αγώνα'])); }
+  // The same film status as Scouting, the Decision Pack and Clip Tagger (lib/filmstatus.js). A grant never makes a reserved or synthetic address playable.
+  const FILM = { metadata_only: ['Metadata only', 'Μόνο μεταδεδομένα'], demonstration_placeholder: ['Demonstration placeholder', 'Δείγμα επίδειξης'], unverified_link: ['Unverified link', 'Μη επαληθευμένος σύνδεσμος'], playable_authorized: ['Playable, authorized', 'Αναπαραγώγιμο με άδεια'], unavailable: ['Unavailable', 'Μη διαθέσιμο'] };
+  const filmName = (k) => (FILM[k] ? T(FILM[k][0], FILM[k][1]) : T('unknown status', 'άγνωστη κατάσταση'));
   function item(it, canOpen) {
     const d = it.decision, ok = d.allow, o = ui.opened[it.id];
     const g = d.grant ? `${esc(L(USE, d.grant.grant_type))}: ${date(d.grant.valid_from)} → ${date(d.grant.expires_at)}` : '';
     return `<div class="pb-item ${ok ? 'pb-ok' : 'pb-no'}"><div class="row" style="gap:8px;justify-content:space-between"><div><b>#${it.seq}</b> <span class="pb-chip">${esc(L(USE, it.use))}</span> ${it.source_label ? `<span class="pb-chip">${esc(it.source_label)}</span>` : unk('source not stated', 'πηγή μη δηλωμένη')} ${it.is_synthetic ? syn : ''}</div>
-      <div><span class="pill">${esc(ok ? T('allowed', 'επιτρέπεται') : T('denied', 'απορρίπτεται'))}</span> <span class="pb-chip">${esc(d.reason)}</span></div></div>
+      <div><span class="pill">${esc(ok ? T('allowed', 'επιτρέπεται') : T('denied', 'απορρίπτεται'))}</span> <span class="pb-chip">${esc(d.reason)}</span> <span class="pill ${it.playable ? 'p-green' : 'p-gold'}">${esc(filmName(it.film_status))}</span></div></div>
       <div class="sub" style="margin-top:4px">${esc(L(REASON, d.reason))}${g ? ' · ' + g : ''}</div>
       <div style="margin-top:6px"><b>${esc(T('Permitted text', 'Επιτρεπτό κείμενο'))}</b>${it.text_withheld ? ` <span class="sub">${esc(T('(tag and note withheld for your role)', '(η ετικέτα και η σημείωση αποκρύπτονται για τον ρόλο σας)'))}</span>` : ''}:
         ${it.text.tag ? `<span class="pb-chip">${esc(it.text.tag)}</span>` : ''} ${timeLabel(it.text.match_time, it.text.match_time_reason)}${it.second_half ? ` <span class="pb-chip">${esc(T('second half', 'δεύτερο ημίχρονο'))}</span>` : ''}${it.text.note ? `<div>${esc(it.text.note)}</div>` : ''}</div>

@@ -28,12 +28,12 @@ test('summary abstains with a reason below N rows and computes above it', () => 
   assert.strictEqual(s.coverage.n, 20); assert.ok(!s.interval_score || s.interval_score.abstain); // 20 scored rows < 30
 });
 test('ledger: displayed widths, crossing count and medians match the rows; coverage is kept beside them', async () => {
-  seedShowcase(); const l = await get('/ledger'), iq = l.interval_quality;
+  seedShowcase(); const l = await get('/ledger'), co = l.sections.synthetic_replay.cohorts[0], iq = co.interval_quality;
   assert.strictEqual(l.entries.length, 36); const w = l.entries.map(e => e.interval[1] - e.interval[0]); assert.deepStrictEqual(l.entries.map(e => e.width), w);
   const sorted = [...w].sort((a, b) => a - b); close(iq.width.median, (sorted[17] + sorted[18]) / 2);
   assert.strictEqual(iq.crossing.crossing, l.entries.filter(e => e.leaves_question_open).length);
   assert.strictEqual(iq.crossing.crossing, l.entries.filter(e => e.interval[0] < e.target_minutes && e.target_minutes <= e.interval[1]).length);
-  assert.strictEqual(iq.coverage.value, l.scores.interval_coverage); close(iq.p_target.mean, l.entries.reduce((a, e) => a + e.p_model, 0) / 36, 5e-4);
+  assert.strictEqual(iq.coverage.value, co.scores.coverage); close(iq.p_target.mean, l.entries.reduce((a, e) => a + e.p_model, 0) / 36, 5e-4);
   assert.ok(iq.interval_score.n >= 30 && iq.interval_score.lower_is_better); assert.match(iq.baseline, /5th to 95th/);
   const sc = l.entries.filter(e => e.interval_score_baseline != null); assert.strictEqual(sc.length, iq.interval_score.n);
   close(iq.interval_score.model_mean, +(sc.reduce((a, e) => a + e.interval_score_model, 0) / sc.length).toFixed(1), 0.051);
@@ -42,7 +42,7 @@ test('row detail recomputes the ledger Brier scores exactly', async () => {
   const l = await get('/ledger'), det = [];
   for (const e of l.entries) det.push(await get('/ledger/' + e.id));
   const brier = (k) => det.reduce((a, d) => a + (d[k] - (d.outcome_minutes >= d.target_minutes ? 1 : 0)) ** 2, 0) / det.length;
-  assert.strictEqual(+brier('p_model').toFixed(4), l.scores.brier_model); assert.strictEqual(+brier('p_baseline').toFixed(4), l.scores.brier_baseline);
+  const sc = l.sections.synthetic_replay.cohorts[0].scores; assert.strictEqual(+brier('p_model').toFixed(4), sc.brier_model); assert.strictEqual(+brier('p_baseline').toFixed(4), sc.brier_baseline);
   const d = det[0]; for (const k of ['player_name', 'club_name', 'target_label', 'horizon_days', 'p_model', 'p_baseline', 'outcome_minutes', 'frozen_at']) assert.ok(d[k] != null, k);
   assert.strictEqual(d.is_synthetic, true); assert.strictEqual(d.outcome_source.kind, 'unrecorded'); assert.strictEqual(d.frozen_by, null); // unknown stays unknown
   assert.strictEqual(d.hit, d.outcome_minutes >= d.target_minutes ? 1 : 0);
@@ -108,4 +108,83 @@ test('legacy rows (no manifest) are shown honestly as unproven, and are not rewr
   q.run("INSERT INTO frozen_forecasts VALUES('ff_legacy','t_demo',?,?,?,?,?,?,?,?,?)", row.brief_id, row.player_id, row.dest_club_id, row.target, '2026-08-01T00:00:00.000Z', payload, 'legacyhash', null, null);
   const d = await get('/ledger/ff_legacy'); assert.strictEqual(d.information_cutoff.status, 'unproven'); assert.match(d.information_cutoff.label, /before input manifests existed/); assert.strictEqual(d.information_cutoff.has_manifest, false);
   assert.strictEqual(q.get("SELECT payload_hash FROM frozen_forecasts WHERE id='ff_legacy'").payload_hash, 'legacyhash'); q.run("DELETE FROM frozen_forecasts WHERE id='ff_legacy'");
+});
+
+// ---- P4: synthetic replay and real pilot evidence are separate; the real release gate is earned only by eligible real records ----
+const fs2 = require('node:fs');
+function loadCsv() {
+  const L = fs2.readFileSync(path.join(__dirname, 'fixtures', 'ledger_reference.csv'), 'utf8').trim().split(/\r?\n/), h = L[0].split(',');
+  return L.slice(1).map(l => { const c = l.split(','), o = Object.fromEntries(h.map((k, i) => [k, c[i]])); return { interval: [+o.model_low, +o.model_high], outcome_minutes: +o.actual_minutes, target_minutes: +o.target_minutes, p_model: +o.model_probability, p_baseline: +o.baseline_probability, baseline_interval: [+o.baseline_low, +o.baseline_high] }; });
+}
+test('reference CSV (36 rows) reproduces the independent numbers with lib/stats.js', () => {
+  const rows = loadCsv(); assert.strictEqual(rows.length, 36); const s = S.scoreRows(rows);
+  assert.strictEqual(s.abstain, false); assert.strictEqual(s.coverage_count, 35); assert.strictEqual(s.crossing_count, 36); assert.strictEqual(s.reached_target, 14); assert.strictEqual(s.median_width, 927);
+  assert.strictEqual(s.brier_model, 0.1468); assert.strictEqual(s.brier_baseline, 0.1682); assert.strictEqual(s.interval_score_model, 842.1); assert.strictEqual(s.interval_score_baseline, 1264.6);
+  assert.ok(s.brier_vs_baseline < 0 && s.interval_score_vs_baseline < 0); // relative to the baseline, lower is better
+  assert.strictEqual(S.scoreRows(rows.slice(0, 10)).abstain, true); // below the minimum, no figure
+});
+const base7 = { origin: 'real_pilot', target: 'A', horizon_days: 180, frozen_at: '2026-01-01T00:00:00Z', brief_ctx: { version: 2, locked_at: '2025-12-01T00:00:00Z' }, cutoff_status: 'proven', frozen_by: 'u_an', outcome_minutes: 300, outcome_source: 'League match report 2026-07' };
+test('realEligibility: all seven requirements, each failure with a reason; synthetic and unknown never eligible', () => {
+  const ok = S.realEligibility(base7); assert.strictEqual(ok.eligible, true); assert.strictEqual(ok.cohort, 'A|180'); assert.strictEqual(ok.requirements.length, 7);
+  const bad = (o) => S.realEligibility({ ...base7, ...o }), fail = (o) => bad(o).requirements.filter(r => !r.met).map(r => r.key + ':' + r.code);
+  assert.deepStrictEqual(fail({ brief_ctx: null }), ['brief_version:brief_version_missing']);
+  assert.deepStrictEqual(fail({ brief_ctx: { version: 2, locked_at: '2026-02-01T00:00:00Z' } }), ['brief_version:brief_version_after_freeze']);
+  assert.deepStrictEqual(fail({ cutoff_status: 'unproven' }), ['cutoff:cutoff_unproven']); assert.deepStrictEqual(fail({ cutoff_status: 'violated' }), ['cutoff:cutoff_violated']); assert.deepStrictEqual(fail({ cutoff_status: null }), ['cutoff:cutoff_not_evaluated']);
+  assert.deepStrictEqual(fail({ frozen_by: null }), ['attribution:author_unknown']); assert.deepStrictEqual(fail({ outcome_minutes: null }), ['outcome:outcome_pending']);
+  assert.deepStrictEqual(fail({ outcome_source: null }), ['outcome_source:outcome_source_missing']); assert.deepStrictEqual(fail({ outcome_source: '  ' }), ['outcome_source:outcome_source_missing']);
+  assert.deepStrictEqual(fail({ target: null }), ['cohort:cohort_unknown']);
+  assert.ok(bad({ origin: 'synthetic_replay' }).requirements.length > 0 && !bad({ origin: 'synthetic_replay' }).eligible); assert.strictEqual(bad({ origin: 'synthetic_replay' }).requirements[0].code, 'synthetic');
+  assert.strictEqual(bad({ origin: 'unknown' }).eligible, false); assert.strictEqual(bad({ origin: 'unknown' }).requirements[0].code, 'origin_unknown');
+  for (const r of bad({ brief_ctx: null, frozen_by: null }).requirements.filter(r => !r.met)) assert.ok(r.reason.length > 10);
+});
+test('realReleaseGate: 36 synthetic cases pass arithmetic yet add zero; one eligible real record counts only in its matching cohort', () => {
+  const G = { min_matured: 30, min_dest_clubs: 3, coverage_lo: 0.8, coverage_hi: 0.98 }, cohorts = [{ target: 'A', horizon_days: 180 }, { target: 'B', horizon_days: 365 }];
+  const syn = loadCsv().map((r, i) => ({ ...r, evidence_class: 'synthetic_replay', eligible: false, cohort: 'A|180', dest_club_id: 'c' + (i % 6) }));
+  assert.strictEqual(S.scoreRows(syn).abstain, false); // the arithmetic of the demo cases is fine
+  let g = S.realReleaseGate(syn, cohorts, G); assert.strictEqual(g.releasable, false); assert.strictEqual(g.eligible_real_cases, 0); assert.strictEqual(g.synthetic_contribution, 0); assert.deepStrictEqual(g.cohorts.map(c => c.eligible_real_cases), [0, 0]);
+  const real = { ...syn[0], evidence_class: 'real_pilot', eligible: true, cohort: 'A|180' };
+  g = S.realReleaseGate([...syn, real], cohorts, G); assert.deepStrictEqual(g.cohorts.map(c => c.eligible_real_cases), [1, 0]); assert.strictEqual(g.releasable, false); assert.strictEqual(g.cohorts[0].gate_met, false); assert.match(g.cohorts[0].scores_note, /Withheld/);
+  g = S.realReleaseGate([{ ...real, cohort: 'B|365' }], cohorts, G); assert.deepStrictEqual(g.cohorts.map(c => c.eligible_real_cases), [0, 1]); // counted in its own cohort only
+  g = S.realReleaseGate([{ ...real, eligible: false }], cohorts, G); assert.deepStrictEqual(g.cohorts.map(c => [c.real_records, c.eligible_real_cases]), [[1, 0], [0, 0]]); // missing provenance keeps it out
+  // Enough eligible real cases in one cohort do release that cohort only, and never from synthetic rows.
+  const many = loadCsv().map((r, i) => ({ ...r, evidence_class: 'real_pilot', eligible: true, cohort: 'A|180', dest_club_id: 'c' + (i % 6) }));
+  g = S.realReleaseGate([...many, ...syn], cohorts, G); assert.strictEqual(g.cohorts[0].eligible_real_cases, 36); assert.strictEqual(g.cohorts[0].releasable, true); assert.strictEqual(g.cohorts[1].releasable, false); assert.deepStrictEqual(g.released_cohorts, ['A|180']);
+});
+test('API: demo rows are synthetic_replay, headline is not earned, export keeps the classes apart; legacy rows are unknown', async () => {
+  const { q } = require('../lib/db'); const l = await get('/ledger');
+  assert.strictEqual(l.releasable, false); assert.strictEqual(l.release.synthetic_contribution, 0); assert.strictEqual(l.release.eligible_real_cases, 0);
+  const nSyn = l.sections.synthetic_replay.frozen; assert.ok(nSyn >= 36); assert.strictEqual(l.sections.real_pilot.frozen, 0); assert.strictEqual(l.sections.synthetic_replay.counts_toward_release, false);
+  assert.ok(l.entries.every(e => e.evidence_class === 'synthetic_replay' && e.eligible === false && e.requirements.find(r => r.key === 'provenance').code === 'synthetic'));
+  assert.strictEqual(l.sections.synthetic_replay.cohorts[0].scores.brier_beats_baseline !== undefined, true); // demo scores remain available
+  const row = q.get("SELECT * FROM frozen_forecasts WHERE tenant_id='t_demo' LIMIT 1");
+  q.run("INSERT INTO frozen_forecasts VALUES('ff_legacy2','t_demo',?,?,?,?,?,?,?,?,?)", row.brief_id, row.player_id, row.dest_club_id, row.target, '2026-08-01T00:00:00.000Z', row.payload, 'h2', 100, '2026-09-01T00:00:00.000Z');
+  try {
+    const l2 = await get('/ledger'), e = l2.entries.find(x => x.id === 'ff_legacy2'); assert.strictEqual(e.evidence_class, 'unknown'); assert.strictEqual(e.frozen_by, null); assert.strictEqual(l2.releasable, false);
+    assert.strictEqual(l2.sections.unknown.frozen, 1); assert.strictEqual(l2.sections.synthetic_replay.frozen, nSyn);
+    const d = await get('/ledger/ff_legacy2'); assert.strictEqual(d.evidence_class, 'unknown'); assert.strictEqual(d.eligible_for_real_release, false); assert.strictEqual(d.frozen_by, null);
+    const ex = await get('/ledger/export'); assert.strictEqual(ex.format, 'pythia-validation-ledger/1'); assert.deepStrictEqual(Object.keys(ex.sections), ['synthetic_replay', 'real_pilot', 'unknown']);
+    assert.strictEqual(ex.sections.synthetic_replay.entries.length, nSyn); assert.strictEqual(ex.sections.unknown.entries.length, 1); assert.strictEqual(ex.sections.real_pilot.entries.length, 0);
+    assert.ok(ex.sections.synthetic_replay.entries.every(x => x.evidence_class === 'synthetic_replay')); assert.strictEqual(ex.release.releasable, false);
+    assert.strictEqual((await fetch(base + '/ledger/export', { headers: { 'x-pythia-user': 'u_hc' } })).status, 403);
+  } finally { q.run("DELETE FROM frozen_forecasts WHERE id='ff_legacy2'"); }
+  assert.throws(() => q.run("UPDATE ledger_provenance SET origin='real_pilot'"), /append-only/); // history cannot be rewritten
+});
+test('API: a real (non-synthetic) workspace freezes real_pilot rows with author; outcome needs a source; the record is eligible only with all requirements', async () => {
+  const { q } = require('../lib/db');
+  // Insert a real_pilot row directly (the real workspace has no model data in the test DB), then walk the requirements through the detail route.
+  const row = q.get("SELECT * FROM frozen_forecasts WHERE tenant_id='t_demo' LIMIT 1");
+  q.run("INSERT INTO frozen_forecasts VALUES('ff_real1','t_demo',?,?,?,?,?,?,?,?,?)", row.brief_id, row.player_id, row.dest_club_id, row.target, '2026-08-01T00:00:00.000Z', row.payload, 'h3', null, null);
+  q.run("INSERT INTO ledger_provenance VALUES('ff_real1','t_demo','real_pilot',NULL,'2026-08-01T00:00:00.000Z')");
+  try {
+    let d = await get('/ledger/ff_real1'); const failing = d.requirements.filter(r => !r.met).map(r => r.key);
+    assert.strictEqual(d.eligible_for_real_release, false); for (const k of ['brief_version', 'attribution', 'outcome', 'outcome_source']) assert.ok(failing.includes(k), k);
+    assert.ok(d.requirements.filter(r => !r.met).every(r => r.reason && r.code)); assert.strictEqual(d.requirements.find(r => r.key === 'provenance').met, true);
+    // the outcome route demands a source for a real pilot row
+    const post = (b) => fetch(base + '/ledger/ff_real1/outcome', { method: 'POST', headers: { 'x-pythia-user': 'u_an', 'content-type': 'application/json' }, body: JSON.stringify(b) });
+    process.env.PYTHIA_ALLOW_EARLY_OUTCOMES = '1'; assert.strictEqual((await post({ minutes: 200 })).status, 400);
+    assert.strictEqual((await post({ minutes: 200, source: 'League match report' })).status, 200); delete process.env.PYTHIA_ALLOW_EARLY_OUTCOMES;
+    d = await get('/ledger/ff_real1'); assert.strictEqual(d.outcome_source.kind, 'recorded_source'); assert.strictEqual(d.requirements.find(r => r.key === 'outcome_source').met, true);
+    assert.strictEqual(d.requirements.find(r => r.key === 'outcome').met, true); assert.strictEqual(d.eligible_for_real_release, false); // still no brief version and no recorded author: unknown stays out
+    const l = await get('/ledger'); assert.strictEqual(l.release.cohorts[0].real_records, 1); assert.strictEqual(l.release.cohorts[0].eligible_real_cases, 0);
+  } finally { q.run("DELETE FROM frozen_forecasts WHERE id='ff_real1'"); } // provenance rows are append-only and stay (orphans are harmless)
 });

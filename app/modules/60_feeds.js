@@ -2,7 +2,7 @@
 // Data feeds: open real football data in tenant t_open (never mixed with synthetic t_demo).
 const { q } = require('../lib/db');
 const { HttpError } = require('../lib/util');
-const feeds = require('../lib/feeds');
+const feeds = require('../lib/feeds'); const recon = require('../lib/reconcile');
 const T = feeds.OPEN_TENANT;
 const LABEL = { is_synthetic: false, tenant: T, notice: 'Real open data from external sources, kept separate from the synthetic demo workspace. Each row names its source, licence and attribution.' };
 function register(router) {
@@ -23,6 +23,10 @@ function register(router) {
     return { ...LABEL, count: rows.length, rows };
   });
   router.get('/open/coverage', 'feeds.view', ({ query }) => ({ ...LABEL, note: 'One row per fixture. Each field is marked on its own: known, unknown or not_available. Unknown is never shown as zero.', ...feeds.fixtureCoverage(T, { source: query.source, dataset: query.dataset, season: query.season, limit: query.limit }) }));
+  // Per-source, per-season, per-stage reconciliation and per-field availability with permitted use (P5). Read-only.
+  router.get('/open/reconciliation', 'feeds.view', ({ query }) => recon.report(T, { source: query.source, dataset: query.dataset, season: query.season }));
+  // An expected count is typed in by a person with its reference; it never changes imported rows. Newest per stage wins; older entries stay.
+  router.post('/open/expectations', 'feeds.run', ({ user, body }) => recon.setExpectation(T, user, body));
   router.get('/open/people', 'feeds.view', ({ query }) => {
     const limit = Math.min(500, Math.max(1, +query.limit || 100));
     const rows = q.all('SELECT source,qid,label,birth_date,birth_precision,positions,citizenship,source_url,licence,attribution FROM open_people WHERE tenant_id=? ORDER BY qid LIMIT ?', T, limit).map(r => ({ ...r, positions: JSON.parse(r.positions) }));

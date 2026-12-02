@@ -91,19 +91,13 @@ function dataSeat(ctx) {
   return report('data', block ? 'block' : concern ? 'concern' : 'support', findings, missing, data);
 }
 
-// Ledger release gate, recomputed from frozen_forecasts with the same GATE the Validation Ledger uses.
+// Ledger release gate: the real-world gate of the Validation Ledger (eligible real pilot records, per target and horizon cohort). Synthetic replay and
+// unknown-provenance rows contribute zero, so the demo workspace can never meet it.
 function ledgerGate(tenant) {
   if (!tbl('frozen_forecasts')) return null;
-  const rows = q.all('SELECT * FROM frozen_forecasts WHERE tenant_id=?', tenant), done = rows.filter(r => r.outcome_minutes != null), clubs = new Set(done.map(r => r.dest_club_id)).size, G = fc.GATE;
-  const gate_met = done.length >= G.min_matured && clubs >= G.min_dest_clubs; let releasable = false, scores = null;
-  if (gate_met) {
-    const pl = (r) => JSON.parse(r.payload), hit = (r) => (r.outcome_minutes >= TARGETS[r.target].minutes ? 1 : 0);
-    const brier = (k) => S.mean(done.map(r => (pl(r)[k] - hit(r)) ** 2));
-    const cov = S.mean(done.map(r => { const p = pl(r); return r.outcome_minutes >= p.interval_90[0] && r.outcome_minutes <= p.interval_90[1] ? 1 : 0; }));
-    scores = { brier_model: +brier('p_success').toFixed(4), brier_baseline: +brier('baseline_p_success').toFixed(4), interval_coverage: +cov.toFixed(3) };
-    releasable = cov >= G.coverage_lo && cov <= G.coverage_hi && scores.brier_model < scores.brier_baseline;
-  }
-  return { frozen: rows.length, matured: done.length, destination_clubs: clubs, gate_met, releasable, scores, need: `${G.min_matured} matured outcomes across ${G.min_dest_clubs} destination clubs` };
+  const v = fc.ledgerSummary(tenant), G = fc.GATE, c = v.release.cohorts.slice().sort((a, b) => b.eligible_real_cases - a.eligible_real_cases)[0] || null, rel = v.release.cohorts.find(x => x.releasable) || null, shown = rel || c;
+  return { frozen: v.frozen, matured: shown ? shown.eligible_real_cases : 0, destination_clubs: shown ? shown.destination_clubs : 0, gate_met: v.gate_met, releasable: v.releasable, scores: rel ? { brier_model: rel.scores.brier_model, brier_baseline: rel.scores.brier_baseline, interval_coverage: rel.scores.coverage } : null,
+    synthetic_replay_rows: v.sections.synthetic_replay.frozen, real_pilot_rows: v.sections.real_pilot.frozen, eligible_real_cases: v.release.eligible_real_cases, need: `${G.min_matured} eligible real matured outcomes across ${G.min_dest_clubs} destination clubs in one target and horizon cohort (synthetic replay rows count zero)` };
 }
 
 function forecastSeat(ctx) {
@@ -123,7 +117,7 @@ function forecastSeat(ctx) {
   findings.push(F(f.label, ref, 'proposed for our product'));
   let rel = false;
   if (!gate) { missing.push(NA('validation ledger')); }
-  else if (!gate.releasable) { findings.push(F(`Release gate NOT met: ${gate.matured} matured outcome(s) across ${gate.destination_clubs} destination club(s); need ${gate.need}${gate.gate_met ? ' plus coverage and Brier checks' : ''}. The forecast is preliminary and not validated for decisions.`, 'ledger:frozen_forecasts', 'proposed for our product', 'concern')); missing.push('Validation ledger release gate'); }
+  else if (!gate.releasable) { findings.push(F(`Release gate NOT met: ${gate.matured} eligible real matured outcome(s) across ${gate.destination_clubs} destination club(s); need ${gate.need}${gate.gate_met ? ' plus coverage and Brier checks' : ''}. The forecast is preliminary and not validated for decisions.`, 'ledger:frozen_forecasts', 'proposed for our product', 'concern')); missing.push('Validation ledger release gate'); }
   else { rel = true; findings.push(F(`Release gate met: ${gate.matured} matured outcomes, coverage ${gate.scores.interval_coverage}, Brier model ${gate.scores.brier_model} vs baseline ${gate.scores.brier_baseline}.`, 'ledger:frozen_forecasts', 'proposed for our product', 'support')); }
   if (ctx.synthetic) findings.push(F(f.note, ref, 'unknown'));
   const concern = findings.some(x => x.flag === 'concern');
@@ -248,7 +242,7 @@ function chair(reports, ctx) {
   if (recommendation !== 'proceed') unresolved.forEach(u => conditions.push(`Supply or resolve: ${u}`));
   const g = by.forecast && by.forecast.data && by.forecast.data.ledger;
   const confidence_note = [`${substantive} of ${reports.length} seats gave a substantive stance; ${unresolved.length} item(s) unresolved.`,
-    g ? `Validation ledger: ${g.matured} matured outcome(s) across ${g.destination_clubs} destination club(s); release gate ${g.releasable ? 'met' : 'NOT met'}.` : 'Validation ledger: not available.',
+    g ? `Validation ledger: ${g.matured} eligible real matured outcome(s) across ${g.destination_clubs} destination club(s); release gate ${g.releasable ? 'met' : 'NOT met'}.` : 'Validation ledger: not available.',
     ctx && ctx.synthetic ? 'All inputs are synthetic demo data: this verdict says nothing about real players.' : 'Inputs are workspace data; their evidence labels are shown per finding.',
     'Rule-based seats, not an AI model. Thresholds are proposed for our product, not fitted or validated.'].join(' ');
   return { recommendation, reasons, conditions, unresolved, confidence_note, rules_fired: [fired], substantive, counts: { support: reports.filter(r => r.stance === 'support').length, concern: concerns.length, block: blocks.length, abstain: reports.length - substantive } };

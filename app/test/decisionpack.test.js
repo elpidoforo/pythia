@@ -125,6 +125,18 @@ test('deal cost uses lib/deal.js: the scenario equals dealScenario on the brief 
     assert.deepStrictEqual(r.body.finalists[0].cost.scenario, want, JSON.stringify(extra)); if (!extra.contract_years && extra.deal_type === 'purchase') assert.strictEqual(r.body.finalists[0].cost.scenario.total_commitment_eur, 'unknown', 'no contract years: unknown, not wage times zero');
   }
 });
+test('P3: pack cost row separates the proposed fee from the ceiling and labels the at-ceiling scenario', async () => {
+  const wp = q.get("SELECT id,wage_eur FROM players WHERE tenant_id='t_demo' AND id LIKE 'p\\_%' ESCAPE '\\' AND minor=0 AND wage_eur IS NOT NULL ORDER BY id LIMIT 1"), W = Number(wp.wage_eur);
+  const costFor = async (extra) => { const b = makeBrief({ ...SPEC, deal_type: 'purchase', contract_years: 3, ...extra }, [wp.id]), r = await post('/decisionpack', { brief_id: b, player_ids: [wp.id] }); assert.strictEqual(r.status, 200); return r.body.finalists[0].cost.scenario; };
+  const a = await costFor({ proposed_fee_eur: 200000, budget_eur: 1500000 }), b = await costFor({ proposed_fee_eur: 200000, budget_eur: 250000 }), c = await costFor({ proposed_fee_eur: 200000, budget_eur: 100000 });
+  for (const x of [a, b, c]) { assert.strictEqual(x.total_commitment_eur, 200000 + W * 3); assert.strictEqual(x.first_year_cash_eur, 200000 + W); assert.strictEqual(x.fee_basis, 'proposed'); assert.strictEqual(x.payment_schedule, 'upfront_year_one'); }
+  assert.deepStrictEqual([a.fee_within_ceiling, b.fee_within_ceiling, c.fee_within_ceiling], [true, true, false], 'the ceiling changes affordability only');
+  const z = await costFor({ proposed_fee_eur: 0 }); assert.strictEqual(z.total_commitment_eur, W * 3); assert.strictEqual(z.fee_basis, 'proposed');
+  const u = await costFor({}); assert.strictEqual(u.total_commitment_eur, 'unknown'); assert.strictEqual(u.fee_basis, 'unknown'); assert.strictEqual(u.guaranteed_wages_eur, W * 3);
+  const at = await costFor({ at_ceiling_scenario: true, budget_eur: 1500000 }); assert.strictEqual(at.fee_basis, 'at_ceiling_scenario'); assert.strictEqual(at.total_commitment_eur, 1500000 + W * 3); assert.strictEqual(at.first_year_cash_eur, 1500000 + W);
+  assert.ok(D.NOT_SHOWN.some(x => /^Deal cost, proposed terms/.test(x) && /upfront in year one/.test(x) && /at-ceiling/.test(x)), 'the pack notes state the schedule and the label');
+  const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public/js/pages/decisionpack.js'), 'utf8'); assert.ok(/AT-CEILING SCENARIO/.test(src) && /ΣΕΝΑΡΙΟ ΣΤΟ ΟΡΙΟ/.test(src) && /Saved before the proposed fee was separated/.test(src), 'screen and print label, English and Greek, plus the legacy label');
+});
 test('strengths and concerns come only from real Evidence Profile verdicts (checked against the profile for every synthetic player)', async () => {
   const ids = q.all("SELECT id FROM players WHERE tenant_id='t_demo' AND id LIKE 'p\\_%' AND minor=0".replace("LIKE 'p\\_%'", "LIKE 'p\\_%' ESCAPE '\\'")).map(r => r.id), ev = D.evidenceMetrics('t_demo', ids);
   const has = (code) => ids.filter(id => ev.get(id).metrics.some(m => m.verdict_code === code)), above = has('above'), below = has('below'), neither = ids.filter(id => ev.get(id).status === 'ok' && !ev.get(id).metrics.some(m => ['above', 'below'].includes(m.verdict_code)));
@@ -140,17 +152,20 @@ test('strengths and concerns come only from real Evidence Profile verdicts (chec
   const lonely = 'p_dp_norows'; q.run("INSERT INTO players(id,tenant_id,name,dob,position,minor) VALUES(?,?,?,?,?,0)", lonely, 't_demo', 'Player NoRows', '2000-01-01', 'CB'); const b3 = makeBrief(SPEC, [lonely]); const r3 = await post('/decisionpack', { brief_id: b3, player_ids: [lonely] });
   assert.strictEqual(r3.body.finalists[0].strength.code, 'none_established'); assert.strictEqual(r3.body.finalists[0].evidence.reason_code, 'no_season_rows'); assert.strictEqual(r3.body.finalists[0].clips.count, 0); assert.ok(r3.body.finalists[0].concern.items.some(c => c.kind === 'no_clips'));
 });
-test('objections and film gaps become concerns; playable film counts only clips with a link', async () => {
+test('objections and film gaps become concerns; playable film counts only playable_authorized clips (never a stored link alone)', async () => {
   const { pack } = await sample(), by = (i) => pack.finalists[i];
   const rej = pack.finalists.find(f => f.concern.items.some(c => c.kind === 'objection')); assert.ok(rej); const ob = rej.concern.items.find(c => c.kind === 'objection'); assert.strictEqual(ob.state, 'rejected'); assert.match(ob.reason, /wage/); assert.strictEqual(rej.concern.headline.kind, 'objection');
-  const linked = pack.finalists.filter(f => f.clips.any_link); assert.ok(linked.length >= 1); for (const f of pack.finalists) { assert.strictEqual(f.clips.any_link, f.clips.with_link > 0); assert.ok(f.clips.with_link <= f.clips.count); }
-  const unlinked = pack.finalists.find(f => f.clips.count > 0 && !f.clips.any_link); if (unlinked) assert.ok(unlinked.concern.items.some(c => c.kind === 'no_playable_link'));
+  // The demo honestly shows zero playable: its only stored address is the .invalid placeholder, and no real clip is invented.
+  assert.strictEqual(pack.finalists.reduce((n, f) => n + f.clips.playable, 0), 0);
+  assert.ok(pack.finalists.some(f => f.clips.by_status.find(x => x.status === 'demonstration_placeholder').n >= 1), 'the supplied placeholder is labelled, not counted as playable');
+  for (const f of pack.finalists) { assert.strictEqual(f.clips.by_status.reduce((n, x) => n + x.n, 0) + f.clips.restricted_omitted, f.clips.count); assert.ok(f.clips.playable <= f.clips.count); assert.ok(!JSON.stringify(f.clips).includes('example.invalid'), 'no stored link in the listing'); }
+  for (const f of pack.finalists.filter(x => x.clips.count > 0 && x.clips.playable === 0)) assert.ok(f.concern.items.some(c => c.kind === 'no_playable_link'));
   const raw = JSON.parse(q.get('SELECT body FROM decisionpack_packs WHERE id=?', pack.id).body).finalists[0].player.id, n = q.get("SELECT COUNT(*) n FROM clips WHERE player_id=?", raw).n; assert.strictEqual(by(0).clips.count, n);
   // a clip tag with a url makes a clip playable; a url-less tag does not
   const pid = synPlayers(40).find(id => !q.get('SELECT 1 x FROM decisions WHERE player_id=?', id) && q.get('SELECT COUNT(*) n FROM clips WHERE player_id=?', id).n > 0), c = q.get('SELECT clip_ref FROM clips WHERE player_id=? ORDER BY id', pid), b = makeBrief(SPEC, [pid]);
-  const r1 = await post('/decisionpack', { brief_id: b, player_ids: [pid] }); const before = r1.body.finalists[0].clips.with_link;
+  const r1 = await post('/decisionpack', { brief_id: b, player_ids: [pid] }); const before = r1.body.finalists[0].clips.by_status.find(x => x.status === 'demonstration_placeholder').n, play0 = r1.body.finalists[0].clips.playable;
   q.run("INSERT INTO cliptag_tags(id,tenant_id,clip_ref,clip_url,minute,tag,player_id,label,tagged_by,created_at,is_synthetic) VALUES('ct_t1','t_demo',?,?,5,'pass',?,'club-tagged','u_an','2026-12-01T00:00:00.000Z',1)", c.clip_ref, 'https://example.invalid/x', pid);
-  const r2 = await post('/decisionpack', { brief_id: b, player_ids: [pid] }); assert.strictEqual(r2.body.finalists[0].clips.with_link, before + 1); assert.strictEqual(r2.body.version, 2);
+  const r2 = await post('/decisionpack', { brief_id: b, player_ids: [pid] }); assert.strictEqual(r2.body.finalists[0].clips.by_status.find(x => x.status === 'demonstration_placeholder').n, before + 1, 'a .invalid url is a placeholder, never playable'); assert.strictEqual(r2.body.finalists[0].clips.playable, play0); assert.strictEqual(r2.body.version, 2);
 });
 test('scout disagreement in the sample: agree, disagree and one opinion, from the decision log and video verdicts', async () => {
   const { pack } = await sample(), codes = pack.finalists.map(f => f.scouts.code); assert.deepStrictEqual([...codes].sort(), ['agree', 'disagree', 'one_opinion']);
@@ -159,7 +174,8 @@ test('scout disagreement in the sample: agree, disagree and one opinion, from th
   // a later opinion changes the next pack, not the saved one
   const player = JSON.parse(q.get('SELECT body FROM decisionpack_packs WHERE id=?', pack.id).body).finalists.find((f, i) => pack.finalists[i].scouts.code === 'agree').player.id;
   q.run("INSERT INTO decisions(id,brief_id,tenant_id,player_id,state,reason,actor,ts,is_synthetic) VALUES('d_t_rej',?,'t_demo',?,'rejected','Test: concern about fitness','u_hc','2026-12-02T08:00:00.000Z',0)", briefId(), player);
-  q.run("INSERT INTO video_verdicts VALUES('vv_t1','t_demo',?,'clip-x','reject','n','u_s2','2026-12-02T09:00:00.000Z')", player);
+  q.run("INSERT INTO decisions(id,brief_id,tenant_id,player_id,state,reason,actor,ts,owner,reopens_id,is_synthetic) VALUES('d_t_reopen',?,'t_demo',?,'reopened','Test: fitness cleared','u_sd','2026-12-02T08:30:00.000Z','u_an','d_t_rej',0)", briefId(), player); // an unreopened rejection would now bar an active finalist (P2)
+  q.run("INSERT INTO video_verdicts VALUES('vv_t1','t_demo',?,?,'reject','n','u_s2','2026-12-02T09:00:00.000Z')", player, q.get("SELECT clip_ref FROM clips WHERE tenant_id='t_demo' AND player_id=? ORDER BY id", player).clip_ref);
   const r = await post('/decisionpack', { brief_id: briefId(), player_ids: [player] }); assert.strictEqual(r.body.finalists[0].scouts.code, 'disagree'); assert.strictEqual(r.body.finalists[0].scouts.against, 2);
   assert.strictEqual((await get('/decisionpack/' + pack.id)).body.finalists.find(f => f.scouts.code === 'agree').scouts.code, 'agree', 'the saved pack is as it was');
 });
@@ -168,7 +184,7 @@ test('immutability: update and delete on both tables are aborted by triggers; re
   const { pack } = await sample(), before = q.get('SELECT body, content_hash FROM decisionpack_packs WHERE id=?', pack.id), pid = JSON.parse(before.body).finalists[0].player.id;
   const vBefore = q.get('SELECT MAX(version) v FROM decisionpack_packs WHERE brief_id=?', pack.brief.id).v, w = q.get('SELECT wage_eur FROM players WHERE id=?', pid).wage_eur; q.run('UPDATE players SET wage_eur=? WHERE id=?', 77777, pid);
   try {
-    const r = await post('/decisionpack', { brief_id: pack.brief.id, player_ids: JSON.parse(before.body).finalists.map(f => f.player.id) }); assert.strictEqual(r.status, 200); assert.strictEqual(r.body.version, vBefore + 1); assert.notStrictEqual(r.body.content_hash, before.content_hash); assert.ok(r.body.versions.length >= 2 && r.body.latest_version === r.body.version);
+    const fids = JSON.parse(before.body).finalists.map(f => f.player.id); const r = await post('/decisionpack', { brief_id: pack.brief.id, player_ids: fids, comparator_ids: fids.filter(id => require('../modules/97_eligibility').eligibilityFor('t_demo', pack.brief.id, id).state === 'rejected') }); assert.strictEqual(r.status, 200); assert.strictEqual(r.body.version, vBefore + 1); assert.notStrictEqual(r.body.content_hash, before.content_hash); assert.ok(r.body.versions.length >= 2 && r.body.latest_version === r.body.version);
     const f0 = r.body.finalists.find(f => f.player.id === pid || true); assert.strictEqual(r.body.finalists[0].cost.wage.eur_per_year, 77777, 'the new version reads the current record');
     const after = q.get('SELECT body, content_hash FROM decisionpack_packs WHERE id=?', pack.id); assert.strictEqual(after.body, before.body); assert.strictEqual(after.content_hash, before.content_hash);
     const old = (await get('/decisionpack/' + pack.id)).body; assert.strictEqual(old.finalists[0].cost.wage.eur_per_year, w == null ? null : w, 'the old version still shows the wage as it was'); assert.strictEqual(old.hash_verified, true);
@@ -204,7 +220,8 @@ test('generate: validates (422/404/409) and writes nothing on failure', async ()
   for (const stage of ['long_list', 'rejected', 'signed']) { const b = makeBrief(SPEC, [ids[0]], stage), r = await post('/decisionpack', { brief_id: b, player_ids: [ids[0]] }); assert.strictEqual(r.status, 422, stage); assert.strictEqual(r.body.player_id, ids[0]); }
   assert.strictEqual(q.get('SELECT COUNT(*) n FROM decisionpack_packs').n, n0); assert.strictEqual(q.get('SELECT COUNT(*) n FROM audit').n, a0);
   for (const stage of ['approached', 'negotiating']) { const b = makeBrief(SPEC, [ids[0]], stage); assert.strictEqual((await post('/decisionpack', { brief_id: b, player_ids: [ids[0]] })).status, 200, stage); }
-  const one = await post('/decisionpack', { brief_id: bid, player_ids: [ids[2], ids[0]] }); assert.strictEqual(one.status, 200); assert.deepStrictEqual(one.body.finalists.map(f => f.player.id), [ids[0], ids[2]].sort(), 'stored by id whatever the request order');
+  const bOrder = makeBrief(SPEC, [ids[2], ids[0]]), one = await post('/decisionpack', { brief_id: bOrder, player_ids: [ids[2], ids[0]] }); // own brief: earlier tests reject sample players
+  assert.strictEqual(one.status, 200, JSON.stringify(one.body)); assert.deepStrictEqual(one.body.finalists.map(f => f.player.id), [ids[0], ids[2]].sort(), 'stored by id whatever the request order');
 });
 test('names, fees and minors: admin sees no names or values; head coach sees no fees; a minor shows initials and no age or money unless minor.view', async () => {
   const { pack } = await sample(), raw = JSON.parse(q.get('SELECT body FROM decisionpack_packs WHERE id=?', pack.id).body), names = raw.finalists.map(f => f.player.name), pid = raw.finalists[0].player.id;
@@ -268,4 +285,104 @@ test('Greek notes list has one entry per English note', () => {
   const en = require('../modules/92_decisionpack').NOT_SHOWN;
   assert.ok(en, 'module should export NOT_SHOWN');
   assert.equal(el.length, en.length);
+});
+
+// ---------- film status (P1): one status, never a stored link, orphan verdicts excluded ----------
+const FS = require('../lib/filmstatus');
+test('filmstatus lib: placeholders, unverified links, authorized playable; a grant never upgrades a placeholder', () => {
+  for (const u of ['https://example.invalid/synthetic-sample-clip', 'https://a.b.invalid/x', 'https://example.com/v', 'http://www.example.org/v', 'https://EXAMPLE.NET./v', 'http://localhost:8080/v', 'https://x.localhost/v', 'https://cdn.club.cy/synthetic-sample-7.mp4']) assert.strictEqual(FS.classifyUrl(u).kind, 'placeholder', u);
+  for (const u of ['https://video.fixture-club.cy/m7.mp4', 'https://notexample.com/x']) assert.strictEqual(FS.classifyUrl(u).kind, 'http', u);
+  const allow = { allow: true, reason: 'allowed' }, deny = { allow: false, reason: 'expired' };
+  assert.strictEqual(FS.classifyFilm({ exists: false }).status, 'unavailable');
+  assert.strictEqual(FS.classifyFilm({ exists: true, link: '' }).status, 'metadata_only'); assert.strictEqual(FS.classifyFilm({ exists: true, link: 'local/path/clip.mp4' }).status, 'metadata_only');
+  assert.strictEqual(FS.classifyFilm({ exists: true, link: 'https://example.invalid/x', decision: allow }).status, 'demonstration_placeholder', 'a grant does not make a placeholder playable');
+  assert.strictEqual(FS.classifyFilm({ exists: true, link: 'https://video.fixture-club.cy/m7.mp4', decision: null }).status, 'unverified_link');
+  assert.strictEqual(FS.classifyFilm({ exists: true, link: 'https://video.fixture-club.cy/m7.mp4', decision: deny }).status, 'unverified_link');
+  assert.strictEqual(FS.classifyFilm({ exists: true, link: 'https://video.fixture-club.cy/m7.mp4', decision: allow }).status, 'playable_authorized');
+  assert.strictEqual(FS.classifyFilm({ exists: true, link: null, decision: allow }).status, 'metadata_only', 'a grant with no stored link is not playable');
+  const sm = FS.summarise([{ status: 'playable_authorized' }, { status: 'playable_authorized', restricted: true }, { status: 'unverified_link' }]); assert.deepStrictEqual([sm.count, sm.playable, sm.restricted_omitted], [3, 1, 1]);
+  assert.strictEqual(FS.summarise([]).player_status, 'unavailable'); assert.strictEqual(FS.summarise([{ status: 'metadata_only' }]).playable, 0);
+  const sp = FS.splitVerdicts([{ clip_ref: 'a' }, { clip_ref: 'zz' }], ['a']); assert.strictEqual(sp.counted.length, 1); assert.strictEqual(sp.excluded[0].excluded_reason, 'clip_not_tied_to_player');
+});
+// A synthetic test fixture: a Tagged Playback grant valid to 2099 for a fixture source, one playlist item at a saved offset, and a non-placeholder address.
+function fixtureClip(pid, label, { grant = 'granted', to = '2099-12-31', url = 'https://video.fixture-club.cy/', key: forcedKey } = {}) {
+  const c = q.get('SELECT clip_ref,length_s FROM clips WHERE tenant_id=? AND player_id=? ORDER BY id LIMIT 1 OFFSET ?', 't_demo', pid, seq % 2), key = forcedKey || 'l:' + label.toLowerCase(), id = 'fx' + (++seq);
+  q.run('INSERT INTO playback_grants VALUES(?,?,?,?,?,?,?,?,?,?,?,?,1)', 'pbg_' + id, 't_demo', key, null, label, 'link', grant, '2026-01-01', to, 'test fixture, synthetic', 'system', '2026-12-02T00:00:00.000Z');
+  q.run('INSERT INTO playback_playlists VALUES(?,?,?,?,NULL,?,?,1)', 'pbl_' + id, 't_demo', 'Fixture playlist', pid, 'system', '2026-12-02T00:00:00.000Z');
+  q.run('INSERT INTO playback_items VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)', 'pbi_' + id, 't_demo', 'pbl_' + id, 1, c.clip_ref, url + c.clip_ref + '.mp4', key, label, 'link', 'pass', 'fixture', 2, 12, 7, c.length_s || 20, 'system', '2026-12-02T00:00:00.000Z');
+  return { clip_ref: c.clip_ref, item: 'pbi_' + id };
+}
+test('P1 acceptance: the supplied placeholder yields zero playable; a currently granted fixture clip is playable and opens at the saved offset via the open route', async () => {
+  const [a, b] = synPlayers(80).filter(id => !q.get('SELECT 1 x FROM decisions WHERE player_id=?', id) && q.get('SELECT COUNT(*) n FROM clips WHERE player_id=?', id).n > 1);
+  // the supplied placeholder, as a Clip Tagger link
+  const ca = q.get('SELECT clip_ref FROM clips WHERE tenant_id=? AND player_id=? ORDER BY id', 't_demo', a);
+  q.run("INSERT INTO cliptag_tags(id,tenant_id,clip_ref,clip_url,minute,tag,player_id,label,tagged_by,created_at,is_synthetic) VALUES('ct_fs_a','t_demo',?,?,12,'pass',?,'club-tagged','u_an','2026-12-02T00:00:00.000Z',1)", ca.clip_ref, 'https://example.invalid/synthetic-sample-clip', a);
+  const fx = fixtureClip(b, 'Fixture source P1');
+  const br = makeBrief(SPEC, [a, b]), r = await post('/decisionpack', { brief_id: br, player_ids: [a, b] }, 'u_sd'); assert.strictEqual(r.status, 200);
+  const fa = r.body.finalists.find(f => f.player.id === a), fb = r.body.finalists.find(f => f.player.id === b);
+  assert.strictEqual(fa.clips.playable, 0); assert.ok(fa.clips.by_status.find(x => x.status === 'demonstration_placeholder').n >= 1); assert.ok(fa.concern.items.some(c => c.kind === 'no_playable_link'));
+  assert.strictEqual(fb.clips.playable, 1); const ref = fb.clips.refs.find(x => x.film_status === 'playable_authorized'); assert.ok(ref && ref.playback_item_id === fx.item);
+  assert.ok(!JSON.stringify(r.body).includes('video.fixture-club.cy') && !JSON.stringify(r.body).includes('example.invalid'), 'the pack never embeds a stored link');
+  // opens through the open route at the saved offset
+  const o = await post(`/playback/items/${fx.item}/open`, {}, 'u_sd'); assert.strictEqual(o.status, 200); assert.strictEqual(o.body.allow, true); assert.strictEqual(o.body.playable, true); assert.strictEqual(o.body.film_status, 'playable_authorized');
+  assert.match(o.body.link, /^https:\/\/video\.fixture-club\.cy\//); assert.strictEqual(o.body.open_at.ok, true); assert.strictEqual(o.body.open_at.open_at_s, 7);
+  // Scouting uses the same status and never lists the link
+  const sc = (await get('/players/' + b + '/clips', 'u_an')).body.clips.find(c => c.clip_ref === fx.clip_ref); assert.strictEqual(sc.film_status, 'playable_authorized'); assert.strictEqual(sc.playback_item_id, fx.item); assert.ok(!('url' in sc));
+  const sa = (await get('/players/' + a + '/clips', 'u_an')).body.clips.find(c => c.clip_ref === ca.clip_ref); assert.strictEqual(sa.film_status, 'demonstration_placeholder'); assert.strictEqual(sa.playback_item_id, null); assert.strictEqual(sa.playable, false);
+  assert.ok(!JSON.stringify((await get('/players/' + a + '/clips', 'u_an')).body).includes('example.invalid'));
+  // Clip Tagger lists the same status, and its export carries no stored link
+  const ov = (await get('/cliptag/overview', 'u_an')).body; assert.strictEqual(ov.clips.find(c => c.clip_ref === fx.clip_ref).film_status, 'playable_authorized'); assert.strictEqual(ov.clips.find(c => c.clip_ref === ca.clip_ref).film_status, 'demonstration_placeholder');
+  const ex = (await get('/cliptag/export', 'u_an')).body; assert.ok(!JSON.stringify(ex).includes('example.invalid')); assert.ok(ex.events.every(e => e.clip_url === null && e.film_status));
+  // a grant that has expired: the clip is no longer playable and the open route denies
+  q.run('INSERT INTO playback_grants VALUES(?,?,?,?,?,?,?,?,?,?,?,?,1)', 'pbg_fs_exp', 't_demo', 'l:fixture source p1', null, 'Fixture source P1', 'link', 'granted', '2026-01-01', '2026-02-01', 'test fixture, synthetic', 'system', '2026-12-03T00:00:00.000Z');
+  assert.strictEqual((await post(`/playback/items/${fx.item}/open`, {}, 'u_sd')).body.allow, false);
+  assert.strictEqual((await get('/players/' + b + '/clips', 'u_an')).body.clips.find(c => c.clip_ref === fx.clip_ref).film_status, 'unverified_link');
+});
+test('P1 acceptance: a restricted clip (withdrawn grant) is omitted from the pack refs and from the Clip Tagger export, and counted apart', async () => {
+  const [p] = synPlayers(120).filter(id => !q.get('SELECT 1 x FROM decisions WHERE player_id=?', id) && !q.get('SELECT 1 x FROM playback_playlists WHERE player_id=?', id) && q.get('SELECT COUNT(*) n FROM clips WHERE player_id=?', id).n > 1);
+  const fx = fixtureClip(p, 'Fixture source restricted', { grant: 'withdrawn' });
+  q.run("INSERT INTO cliptag_tags(id,tenant_id,clip_ref,clip_url,minute,tag,player_id,label,tagged_by,created_at,is_synthetic) VALUES('ct_fs_r','t_demo',?,?,9,'pass',?,'club-tagged','u_an','2026-12-02T00:00:00.000Z',1)", fx.clip_ref, 'https://video.fixture-club.cy/r.mp4', p);
+  const r = await post('/decisionpack', { brief_id: makeBrief(SPEC, [p]), player_ids: [p] }, 'u_sd'), c = r.body.finalists[0].clips;
+  assert.strictEqual(c.restricted_omitted, 1); assert.ok(!c.refs.some(x => x.clip_ref === fx.clip_ref)); assert.strictEqual(c.playable, 0); assert.strictEqual(c.by_status.reduce((n, x) => n + x.n, 0) + c.restricted_omitted, c.count);
+  const ex = (await get('/cliptag/export', 'u_an')).body; assert.ok(!ex.events.some(e => e.clip_ref === fx.clip_ref), 'omitted from the export'); assert.ok(ex.omitted_restricted >= 1);
+  assert.strictEqual((await get('/players/' + p + '/clips', 'u_an')).body.clips.find(x => x.clip_ref === fx.clip_ref).restricted, true, 'still visible in-app as restricted');
+  // a Rights Register source that is not exportable is restricted too (its grant is typed against the source id, valid, and the clip is still omitted from exports)
+  const src = q.get("SELECT id FROM sources WHERE tenant_id='t_demo' AND export_allowed=0 LIMIT 1");
+  if (src) { const [p2] = synPlayers(150).filter(id => id !== p && !q.get('SELECT 1 x FROM playback_playlists WHERE player_id=?', id) && q.get('SELECT COUNT(*) n FROM clips WHERE player_id=?', id).n > 1); const f2 = fixtureClip(p2, 'Fixture non-exportable source', { key: 's:' + src.id });
+    assert.strictEqual((await get('/players/' + p2 + '/clips', 'u_an')).body.clips.find(x => x.clip_ref === f2.clip_ref).restricted, true); assert.ok(!(await get('/cliptag/export', 'u_an')).body.events.some(e => e.clip_ref === f2.clip_ref)); }
+});
+test('P1 acceptance: a verdict on an unrelated clip is labelled and excluded from the current summary; the record and saved packs stay as they were', async () => {
+  const [p] = synPlayers(200).filter(id => !q.get('SELECT 1 x FROM decisions WHERE player_id=?', id) && !q.get('SELECT 1 x FROM video_verdicts WHERE player_id=?', id) && q.get('SELECT COUNT(*) n FROM clips WHERE player_id=?', id).n > 0), other = q.get('SELECT clip_ref FROM clips WHERE tenant_id=? AND player_id<>? ORDER BY id', 't_demo', p).clip_ref;
+  const br = makeBrief(SPEC, [p]);
+  q.run("INSERT INTO video_verdicts VALUES('vv_fs_old','t_demo',?,?,'pass','legacy B1 style verdict','u_s1','2026-11-20T09:00:00.000Z')", p, other); // legacy row: written before the clip had to be tied
+  const old = await post('/decisionpack', { brief_id: br, player_ids: [p] }, 'u_sd'), f = old.body.finalists[0];
+  assert.strictEqual(f.scouts.code, 'none', 'the unrelated verdict is not an opinion in the current summary'); assert.strictEqual(f.scouts.people, 0); assert.strictEqual(f.scouts.excluded_count, 1);
+  assert.strictEqual(f.scouts.excluded[0].clip_ref, other); assert.strictEqual(f.scouts.excluded[0].excluded_reason, 'clip_not_tied_to_player'); assert.strictEqual(f.scouts.excluded[0].stance, 'for');
+  const own = q.get('SELECT clip_ref FROM clips WHERE tenant_id=? AND player_id=? ORDER BY id', 't_demo', p).clip_ref;
+  q.run("INSERT INTO video_verdicts VALUES('vv_fs_ok','t_demo',?,?,'reject','tied','u_s2','2026-12-02T09:00:00.000Z')", p, own);
+  const now2 = await post('/decisionpack', { brief_id: br, player_ids: [p] }, 'u_sd').then(x => x.body.finalists[0]); assert.strictEqual(now2.scouts.code, 'one_opinion'); assert.strictEqual(now2.scouts.against, 1); assert.strictEqual(now2.scouts.excluded_count, 1);
+  assert.strictEqual(q.get("SELECT COUNT(*) n FROM video_verdicts WHERE id='vv_fs_old'").n, 1, 'the historical record stays');
+  const v = (await get('/players/' + p + '/verdicts', 'u_an')).body.find(x => x.id === 'vv_fs_old'); assert.strictEqual(v.clip_tied, false); assert.strictEqual(v.clip, null);
+});
+test('P1: a pack saved before film statuses keeps its snapshot byte for byte and shows a dated read-time clarification; an orphan verdict counted then is marked', async () => {
+  const [p] = synPlayers(300).filter(id => !q.get('SELECT 1 x FROM decisions WHERE player_id=?', id) && !q.get('SELECT 1 x FROM video_verdicts WHERE player_id=?', id));
+  const br = makeBrief(SPEC, [p]), other = q.get('SELECT clip_ref FROM clips WHERE tenant_id=? AND player_id<>? ORDER BY id', 't_demo', p).clip_ref;
+  q.run("INSERT INTO video_verdicts VALUES('vv_fs_leg','t_demo',?,?,'watch','legacy','u_s1','2026-11-20T09:00:00.000Z')", p, other);
+  // build the snapshot the old way: legacy clips shape (any stored link counted), the orphan verdict counted
+  const made = (await post('/decisionpack', { brief_id: br, player_ids: [p] }, 'u_sd')).body, row = q.get('SELECT * FROM decisionpack_packs WHERE id=?', made.id), body = JSON.parse(row.body);
+  body.finalists[0].clips = { count: 2, with_link: 1, any_link: true, refs: [{ clip_ref: other, tag: 'pass', minute: 3, has_link: true }], refs_truncated: false };
+  body.finalists[0].scouts = { code: 'one_opinion', people: 1, for: 0, against: 0, watch: 1, opinions: [{ source: 'video_verdict', by: 'u_s1', stance: 'watch', raw: 'watch', ts: '2026-11-20T09:00:00.000Z', reason: 'legacy', ref: 'vv_fs_leg' }], sources: ['decision_log', 'video_verdict'] };
+  const text = JSON.stringify(body), hash = sha256(text); q.run('DROP TRIGGER decisionpack_packs_no_update'); q.run('UPDATE decisionpack_packs SET body=?, content_hash=? WHERE id=?', text, hash, made.id);
+  q.run("CREATE TRIGGER decisionpack_packs_no_update BEFORE UPDATE ON decisionpack_packs BEGIN SELECT RAISE(ABORT, 'decisionpack_packs is append-only'); END;");
+  const before = JSON.stringify(q.get('SELECT * FROM decisionpack_packs WHERE id=?', made.id)), v = (await get('/decisionpack/' + made.id, 'u_sd')).body, f = v.finalists[0];
+  assert.strictEqual(v.hash_verified, true); assert.strictEqual(f.clips.legacy, true); assert.strictEqual(f.clips.with_link, 1, 'old text and counts unchanged'); assert.strictEqual(f.clips.clarification.dated, '2026-12-02'); assert.match(f.clips.clarification.note, /placeholder/);
+  assert.strictEqual(f.scouts.opinions[0].legacy_not_tied, true); assert.strictEqual(f.scouts.opinions[0].legacy_note_dated, '2026-12-02');
+  assert.strictEqual(JSON.stringify(q.get('SELECT * FROM decisionpack_packs WHERE id=?', made.id)), before, 'reading never rewrites the saved pack');
+});
+test('P1: missing footage offers the request-film workflow from Scouting and the pack (permissions flagged)', async () => {
+  const pk = (await sample('u_an')).pack; assert.strictEqual(pk.can_request_film, true); assert.strictEqual(pk.can_open_film, true);
+  const hc = (await sample('u_hc')).pack; assert.strictEqual(hc.can_request_film, false, 'head coach cannot request film'); const ad = (await sample('u_ad')).pack; assert.strictEqual(ad.can_request_film, false); assert.ok(ad.finalists.every(f => f.clips.refs.length === 0), 'admin sees counts only');
+  const [p] = synPlayers(400).filter(id => q.get('SELECT COUNT(*) n FROM assignment_tasks WHERE player_id=?', id).n === 0 && !q.get('SELECT 1 x FROM decisions WHERE player_id=?', id));
+  const r = await post('/players/' + p + '/film-request', {}, 'u_an'); assert.strictEqual(r.status, 200); assert.strictEqual(r.body.created, true);
+  const pack = (await post('/decisionpack', { brief_id: makeBrief(SPEC, [p]), player_ids: [p] }, 'u_sd')).body.finalists[0]; assert.strictEqual(pack.next_action.open_film_tasks, 1); assert.strictEqual(pack.next_action.code, 'film_task_open');
 });
