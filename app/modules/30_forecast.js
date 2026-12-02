@@ -108,7 +108,7 @@ function ledgerRows(tenant) {
       p_model: pl.p_success, p_baseline: pl.baseline_p_success, baseline_label: pl.baseline || null, baseline_interval: bi, leaves_question_open: T ? S.leavesQuestionOpen(iv[0], iv[1], T.minutes) : null,
       interval_score_model: y == null ? null : S.intervalScore(iv[0], iv[1], y, alpha), interval_score_baseline: y == null || !bi ? null : S.intervalScore(bi[0], bi[1], y, alpha),
       trained_on: pl.training ? pl.training.n_train + pl.training.n_calibration : null, manifest: pl.manifest || null, eligible_at_freeze: T ? elig.length : null,
-      origin: prov.has(r.id) ? prov.get(r.id).origin : 'unknown', frozen_by: prov.has(r.id) ? prov.get(r.id).frozen_by : null, brief_ctx: pl.brief || null,
+      origin: prov.has(r.id) ? prov.get(r.id).origin : 'unknown', frozen_by: prov.has(r.id) ? prov.get(r.id).frozen_by : null, brief_ctx: (pl.context && pl.context.brief) || pl.brief || null, // the frozen payload keeps the locked brief version under context.brief
       outcome_source: osrc.has(r.id) ? osrc.get(r.id).source : null, outcome_source_by: osrc.has(r.id) ? osrc.get(r.id).recorded_by : null };
   });
   // Evidence class, cohort and real-release eligibility. The information cutoff check is evaluated only for real pilot rows here (it recomputes the
@@ -148,6 +148,7 @@ function ledgerView(tenant) {
 }
 const ledgerPid = (user, tenant, id) => (auth.can(user, 'player.view') ? id : auth.aliasId(tenant, id));
 const entryView = (user, r, tenant) => ({ id: r.id, evidence_class: r.evidence_class, cohort: r.cohort, eligible: r.eligible, requirements: r.requirements, player_id: ledgerPid(user, tenant || r.tenant_id, r.player_id), player_name: ledgerName(user, r), dest_club_id: r.dest_club_id, club_name: r.club_name, frozen_at: r.frozen_at, hash: r.hash, outcome_minutes: r.outcome_minutes,
+  brief_id: r.brief_id || null, brief_version: r.brief_ctx && r.brief_ctx.version != null ? r.brief_ctx.version : null, outcome_source: r.outcome_source ? { source: r.outcome_source, recorded_by: r.outcome_source_by || null } : null, // admission record: brief version at freeze, author (frozen_by), observed-outcome source; null = unknown
   predicted: r.predicted, interval: r.interval, width: r.width, target: r.target, target_label: r.target_label, target_minutes: r.target_minutes, horizon_days: r.horizon_days, frozen_by: r.frozen_by,
   p_model: r.p_model, p_baseline: r.p_baseline, leaves_question_open: r.leaves_question_open, interval_score_model: r.interval_score_model, interval_score_baseline: r.interval_score_baseline });
 // Real-world release gate for other modules (Decision Room): synthetic and unknown rows contribute zero.
@@ -174,7 +175,7 @@ function register(router) {
     const age = query.age === undefined || query.age === '' ? null : Number(query.age); if (age != null && !Number.isFinite(age)) throw new HttpError(400, 'age must be a number');
     const rows = age == null ? [] : q.all("SELECT fee_eur, fee_type FROM transfers WHERE tenant_id=? AND position='CB' AND ABS(age_at_move-?)<=3", tenant, age);
     const disclosed = rows.filter(r => r.fee_eur).map(r => r.fee_eur).sort((a, b) => a - b);
-    const wage = query.wage_eur === undefined || query.wage_eur === '' ? null : Number(query.wage_eur), years = Number(query.years || 3), ceiling = query.ceiling_eur ? Number(query.ceiling_eur) : null;
+    const wage = query.wage_eur === undefined || query.wage_eur === '' ? null : Number(query.wage_eur), years = query.years === undefined || query.years === '' ? null : Number(query.years), ceiling = query.ceiling_eur ? Number(query.ceiling_eur) : null;
     // Deal scenario (purchase or loan) from the locked brief plus any value typed in; blank stays unknown. No market fee is invented here.
     const bf = query.brief_id ? lockedBrief(tenant, query.brief_id) : null, sp = bf ? bf.spec : {}, pick = (k, alt) => (query[k] !== undefined && query[k] !== '' ? query[k] : (alt === undefined ? null : alt));
     const dealType = pick('deal_type', sp.deal_type);
@@ -185,7 +186,7 @@ function register(router) {
     return { is_synthetic: true, scenario, scenario_note: scenario ? null : 'Select purchase or loan in the brief (or here) to see the proposed fee, first-year cash and total commitment.', brief: bf ? { id: bf.id, title: bf.title, version: bf.version, lock_hash: bf.lock_hash } : null, market_range_eur: market, market_basis: { disclosed: disclosed.length, undisclosed: rows.length - disclosed.length, note: 'Undisclosed fees are excluded, so this range is biased toward disclosed deals.' },
       club_ceiling_eur: ceiling, within_ceiling: market && ceiling != null ? { low: market.low <= ceiling, mid: market.mid <= ceiling, high: market.high <= ceiling } : null,
       wage_eur_per_year: wage, wage_status: wage == null ? 'unknown (not treated as zero)' : 'user-supplied scenario',
-      total_cost_eur: market && wage != null ? { low: market.low + wage * years, mid: market.mid + wage * years, high: market.high + wage * years } : (market ? 'unknown: wage not provided' : 'unknown') };
+      total_cost_eur: market && wage != null && Number.isFinite(years) && years > 0 ? { low: market.low + wage * years, mid: market.mid + wage * years, high: market.high + wage * years } : (market ? (wage == null ? 'unknown: wage not provided' : 'unknown: contract years not provided') : 'unknown') }; // no silent default contract length
   });
   // Validation Ledger
   router.post('/ledger/freeze', 'ledger.freeze', ({ tenant, user, body }) => {
@@ -226,7 +227,7 @@ function register(router) {
     const v = ledgerView(tenant), sec = {};
     for (const c of S.EVIDENCE_CLASSES) sec[c] = { ...v.sections[c], entries: v.rows.filter(r => r.evidence_class === c).map(r => entryView(user, r, tenant)) };
     audit.log(tenant, user.id, 'ledger.export', 'tenant', tenant, { synthetic_replay: sec.synthetic_replay.entries.length, real_pilot: sec.real_pilot.entries.length, unknown: sec.unknown.entries.length });
-    return { format: 'pythia-validation-ledger/1', tenant_id: tenant, exported_at: now(), release: v.release, gate: GATE, sections: sec,
+    return { format: 'pythia-validation-ledger/1', tenant_id: tenant, exported_at: now(), headline: v.release.headline, release: v.release, gate: GATE, sections: sec,
       note: 'Three separate sections. Only eligible real_pilot records count toward the real-world release, each in its own target and horizon cohort. synthetic_replay rows are demonstration scores and contribute zero; unknown rows are legacy rows with no provenance record.' };
   });
   router.get('/ledger/:id', 'ledger.view', ({ tenant, user, params }) => {

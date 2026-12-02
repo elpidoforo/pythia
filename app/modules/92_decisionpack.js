@@ -24,7 +24,7 @@
 // The stored body keeps full names and values; what a viewer sees is masked at read time by their permissions (names, minors, fees, free text).
 const { q, migrate } = require('../lib/db'); const { uid, now, sha256, HttpError } = require('../lib/util'); const audit = require('../lib/audit'); const auth = require('../lib/auth');
 const N = require('./88_nominated'); const A = require('./87_assignments'); const EP = require('./90_evidenceprofile'); const E = require('../lib/evidenceprofile');
-const EL = require('../lib/eligibility'); const X = require('./97_eligibility');
+const EL = require('../lib/eligibility'); const X = require('./97_eligibility'); const SV = require('../lib/scoutviews');
 const { ageOn } = require('./71_succession'); const collectors = require('../lib/collectors'); const { dealScenario } = require('../lib/deal');
 
 migrate('decisionpack_001', `
@@ -93,19 +93,21 @@ function latestPerPerson(raw) {
 // none: nobody has given an opinion. one_opinion: exactly one person. disagree: someone is for and someone against. agree: everyone gives the same stance.
 // partial: two or more people lean the same way (or only watch), but not all the same stance (for example "for" and "watch"). Never a ranking.
 function scoutAgreement(raw) {
-  const ops = latestPerPerson(raw), stances = new Set(ops.map(o => o.stance));
-  const code = !ops.length ? 'none' : ops.length === 1 ? 'one_opinion' : stances.has('for') && stances.has('against') ? 'disagree' : stances.size === 1 ? 'agree' : 'partial';
-  return { code, people: ops.length, for: ops.filter(o => o.stance === 'for').length, against: ops.filter(o => o.stance === 'against').length, watch: ops.filter(o => o.stance === 'watch').length, opinions: ops };
+  const ops = latestPerPerson(raw), stances = new Set(ops.map(o => o.stance)), view = SV.classify(ops.map(o => o.stance));
+  // watch (keep watching) is deferred, never agreement: everyone watching is 'deferred', not 'agree' (lib/scoutviews.js holds the labels and the open club question).
+  const code = !ops.length ? 'none' : ops.length === 1 ? 'one_opinion' : stances.has('for') && stances.has('against') ? 'disagree' : stances.size === 1 ? (stances.has('watch') ? 'deferred' : 'agree') : 'partial';
+  return { code, view, people: ops.length, for: ops.filter(o => o.stance === 'for').length, against: ops.filter(o => o.stance === 'against').length, watch: ops.filter(o => o.stance === 'watch').length, opinions: ops };
 }
 // Next action from the funnel stage, the open Assignments tasks and the film. tasks: [{ id, kind, status, due_date, owner, title }]; clips: { count, with_link }.
 const ACTIVE = ['open', 'in_progress', 'handed_over'];
-function nextAction({ stage, owner, tasks, clips, asOf, decisionReview }) {
+function nextAction({ stage, owner, tasks, clips, asOf, decisionReview, comparator }) {
   const active = (tasks || []).filter(t => ACTIVE.includes(t.status)), film = active.filter(t => t.kind === 'missing_film');
   const dated = [...active.map(t => ({ date: t.due_date, source: 'task' })), ...(decisionReview ? [{ date: decisionReview, source: 'decision_log' }] : [])].filter(x => A.validDate(x.date)).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   const review = dated.length ? dated[0].date : null;
   const overdue = !!(review && A.validDate(asOf) && review < asOf);
   let code;
-  if (film.length) code = 'film_task_open'; else if (!clips || clips.count === 0) code = 'request_film'; else if (clips.with_link === 0) code = 'get_playable_link';
+  if (comparator) code = 'reference_only'; // a rejected comparator is a reference, not a candidate: it is not in the action list (the film task, if any, is still shown as a fact below)
+  else if (film.length) code = 'film_task_open'; else if (!clips || clips.count === 0) code = 'request_film'; else if (clips.with_link === 0) code = 'get_playable_link';
   else code = ({ shortlist: 'review_for_decision', approached: 'follow_up_approach', negotiating: 'continue_negotiation' })[stage] || 'review_for_decision';
   return { code, stage: stage || null, owner: owner || null, open_film_tasks: film.length, active_tasks: active.length, next_review_date: review, next_review_source: dated.length ? dated[0].source : null, next_review_known: !!review, next_review_overdue: overdue,
     note: review ? null : 'No open task and no decision review date is set for this player, so the next review date is unknown.' };
@@ -159,18 +161,23 @@ const FS = require('../lib/filmstatus'); const SC = require('./20_scoring');
 // by_status is a list of { status, n }, so a status name is a value and never an object key.
 function clipsOf(tenant, playerId) {
   const all = SC.clipsFor(tenant, playerId), sum = FS.summarise(all.map(c => ({ status: c.film_status, restricted: c.restricted }))), shown = all.filter(c => !c.restricted).sort((a, b) => FS.RANK[b.film_status] - FS.RANK[a.film_status]);
-  return { status_version: 1, count: sum.count, playable: sum.playable, by_status: FS.STATUSES.map(k => ({ status: k, n: sum.by_status[k] })), restricted_omitted: sum.restricted_omitted, player_status: sum.player_status,
+  // Three separate facts: stored_link (a link is stored: any status that has one, whether or not it is usable), playable (a current grant allows it AND a link is stored) and, added by the finalist block, open_film_tasks.
+  const stored = sum.by_status.unverified_link + sum.by_status.demonstration_placeholder + sum.by_status.playable_authorized;
+  return { status_version: 1, count: sum.count, stored_link: stored, playable: sum.playable, by_status: FS.STATUSES.map(k => ({ status: k, n: sum.by_status[k] })), restricted_omitted: sum.restricted_omitted, player_status: sum.player_status,
     refs: shown.slice(0, CAPS.clipRefs()).map(c => ({ clip_ref: c.clip_ref, tag: c.tag, minute: c.minute, film_status: c.film_status, playback_item_id: c.playback_item_id })), refs_truncated: shown.length > CAPS.clipRefs() };
 }
-function opinionsOf(tenant, briefId, playerId) {
-  const d = q.all("SELECT id,state,reason,actor,ts FROM decisions WHERE tenant_id=? AND brief_id=? AND player_id=? AND state IN ('recommended','rejected') ORDER BY ts, id", tenant, briefId, playerId).map(x => ({ source: 'decision_log', by: x.actor, stance: STANCE.decision[x.state], raw: x.state, ts: x.ts, reason: x.reason || null, ref: x.id }));
-  const vAll = q.all('SELECT id,clip_ref,verdict,note,scout_id,ts FROM video_verdicts WHERE tenant_id=? AND player_id=? ORDER BY ts, id', tenant, playerId).filter(x => STANCE.verdict[x.verdict]).map(x => ({ source: 'video_verdict', by: x.scout_id, stance: STANCE.verdict[x.verdict], raw: x.verdict, ts: x.ts, reason: x.note || null, ref: x.id, clip_ref: x.clip_ref }));
+function opinionsOf(tenant, briefId, playerId, at) {
+  const cut = at || '9999-12-31T23:59:59.999Z'; // pack cut-off: later records do not exist yet (see lib/eligibility.js TIE_BREAK)
+  const d = q.all("SELECT id,state,reason,actor,ts FROM decisions WHERE tenant_id=? AND brief_id=? AND player_id=? AND state IN ('recommended','rejected') AND ts<=? ORDER BY ts, rowid", tenant, briefId, playerId, cut).map(x => ({ source: 'decision_log', by: x.actor, stance: STANCE.decision[x.state], raw: x.state, ts: x.ts, reason: x.reason || null, ref: x.id }));
+  const vAll = q.all('SELECT id,clip_ref,verdict,note,scout_id,ts FROM video_verdicts WHERE tenant_id=? AND player_id=? AND ts<=? ORDER BY ts, rowid', tenant, playerId, cut).filter(x => STANCE.verdict[x.verdict]).map(x => ({ source: 'video_verdict', by: x.scout_id, stance: STANCE.verdict[x.verdict], raw: x.verdict, ts: x.ts, reason: x.note || null, ref: x.id, clip_ref: x.clip_ref }));
   // A verdict whose clip is not tied to this player is old evidence that cannot be verified as film of the player: it is excluded from the current summary, labelled, and kept in the record.
   const sp = FS.splitVerdicts(vAll, SC.tiedRefs(tenant, playerId)), v = sp.counted;
   // Objections: every rejection (with its reason) and every decision that carries a typed objection, newest first. A rejection that a later reopening points at is marked superseded, not hidden.
-  const objections = q.all("SELECT id,state,reason,objection,actor,ts FROM decisions WHERE tenant_id=? AND brief_id=? AND player_id=? AND (state='rejected' OR (objection IS NOT NULL AND objection<>'')) ORDER BY ts DESC, rowid DESC LIMIT ?", tenant, briefId, playerId, CAPS.objections())
-    .map(x => ({ decision_id: x.id, state: x.state, by: x.actor, ts: x.ts, reason: x.reason || null, objection: x.objection || null, superseded: !!q.get('SELECT 1 AS x FROM decisions WHERE tenant_id=? AND reopens_id=?', tenant, x.id) }));
-  const last = q.get('SELECT id,state,reason,actor,ts,review_date FROM decisions WHERE tenant_id=? AND brief_id=? AND player_id=? ORDER BY ts DESC, rowid DESC LIMIT 1', tenant, briefId, playerId);
+  // "Later reopened" is read from the SAME ordered list as the eligibility state (lib/eligibility.js rejectionHistory): by date and position, as of the cut-off, never from a stored pointer.
+  const hist = EL.rejectionHistory(X.decisionsOf(tenant, briefId, playerId), { asOf: cut });
+  const objections = q.all("SELECT id,state,reason,objection,actor,ts FROM decisions WHERE tenant_id=? AND brief_id=? AND player_id=? AND ts<=? AND (state='rejected' OR (objection IS NOT NULL AND objection<>'')) ORDER BY ts DESC, rowid DESC LIMIT ?", tenant, briefId, playerId, cut, CAPS.objections())
+    .map(x => { const h = hist.find(r => r.decision_id === x.id); return { decision_id: x.id, state: x.state, by: x.actor, ts: x.ts, reason: x.reason || null, objection: x.objection || null, superseded: !!(h && h.reopened_later), reopened_by: h && h.reopened_by ? { decision_id: h.reopened_by.decision_id, ts: h.reopened_by.ts } : null }; });
+  const last = q.get('SELECT id,state,reason,actor,ts,review_date FROM decisions WHERE tenant_id=? AND brief_id=? AND player_id=? AND ts<=? ORDER BY ts DESC, rowid DESC LIMIT 1', tenant, briefId, playerId, cut);
   return { agreement: scoutAgreement([...d, ...v].sort((a, b) => String(a.ts).localeCompare(String(b.ts)))), excluded: sp.excluded, objections, latest_decision: last ? { decision_id: last.id, state: last.state, by: last.actor, ts: last.ts, reason: last.reason || null, review_date: A.validDate(last.review_date) ? last.review_date : null } : null };
 }
 const tasksOf = (tenant, playerId) => q.all('SELECT id,kind,title,owner,due_date,status FROM assignment_tasks WHERE tenant_id=? AND player_id=? ORDER BY due_date IS NULL, due_date, id LIMIT ?', tenant, playerId, CAPS.tasks());
@@ -178,10 +185,11 @@ const tasksOf = (tenant, playerId) => q.all('SELECT id,kind,title,owner,due_date
 // One finalist: every part from existing records. Called with the generation time so the whole pack is as of one moment.
 function finalistBlock(tenant, brief, p, ev, at, comparators) {
   const f = funnelRow(tenant, brief.id, p.id), onDate = at, asOf = at.slice(0, 10);
-  const filters = N.evaluateFilters(brief.spec, p, onDate, { hideWage: false }), clips = clipsOf(tenant, p.id), ops = opinionsOf(tenant, brief.id, p.id), tasks = tasksOf(tenant, p.id), j = judgeMetrics(ev.metrics);
+  const filters = N.evaluateFilters(brief.spec, p, onDate, { hideWage: false }), clips = clipsOf(tenant, p.id), ops = opinionsOf(tenant, brief.id, p.id, at), tasks = tasksOf(tenant, p.id), j = judgeMetrics(ev.metrics);
+  clips.open_film_tasks = tasks.filter(t => ACTIVE.includes(t.status) && t.kind === 'missing_film').length; // the missing-film task, apart from the stored link and the playable count
   const club = p.club_id ? (q.get('SELECT name FROM clubs WHERE id=? AND tenant_id=?', p.club_id, tenant) || {}).name || null : null;
   const concerns = [...ops.objections.map(o => ({ kind: 'objection', ...o })), ...j.concerns.map(m => ({ kind: 'metric', ...m })), ...(clips.count === 0 ? [{ kind: 'no_clips' }] : clips.playable === 0 ? [{ kind: 'no_playable_link', player_status: clips.player_status }] : [])];
-  const elig = X.eligibilityFor(tenant, brief.id, p.id), exc = X.activeExceptionsFor(tenant, brief.id, p.id), role = comparators && comparators.has(p.id) ? 'comparator' : 'active';
+  const elig = X.eligibilityFor(tenant, brief.id, p.id, at), exc = X.activeExceptionsFor(tenant, brief.id, p.id, at), role = comparators && comparators.has(p.id) ? 'comparator' : 'active';
   const block = { player: { id: p.id, name: p.name, position: p.position || null, minor: Number(p.minor) === 1, club, age_on_pack_date: p.dob ? +ageOn(p.dob, onDate).toFixed(1) : null },
     funnel: { stage: f ? f.stage : null, owner: f ? f.owner : null, updated_at: f ? f.updated_at : null, latest_decision: ops.latest_decision },
     fit: { filters, counts: countFilters(filters) }, cost: costOf(tenant, p, brief.spec, onDate),
@@ -189,7 +197,7 @@ function finalistBlock(tenant, brief, p, ev, at, comparators) {
     strength: { code: j.strengths.length ? 'established' : 'none_established', headline: j.strengths[0] || null, items: j.strengths, source: 'evidence_profile_verdict_above_average' },
     concern: { code: concerns.length ? 'recorded' : 'none_established', headline: concerns[0] || null, items: concerns },
     clips, scouts: { ...ops.agreement, opinions: ops.agreement.opinions.slice(0, CAPS.opinions()), excluded: ops.excluded.slice(0, CAPS.opinions()), excluded_count: ops.excluded.length, sources: ['decision_log', 'video_verdict'] },
-    next_action: { ...nextAction({ stage: f ? f.stage : null, owner: f ? f.owner : null, tasks, clips: { count: clips.count, with_link: clips.playable }, asOf, decisionReview: ops.latest_decision && ops.latest_decision.review_date ? ops.latest_decision.review_date : null }), tasks: tasks.map(t => ({ id: t.id, kind: t.kind, title: t.title, owner: t.owner, due_date: t.due_date, status: t.status })) } };
+    next_action: { ...nextAction({ stage: f ? f.stage : null, owner: f ? f.owner : null, tasks, clips: { count: clips.count, with_link: clips.playable }, asOf, comparator: comparators && comparators.has(p.id), decisionReview: ops.latest_decision && ops.latest_decision.review_date ? ops.latest_decision.review_date : null }), tasks: tasks.map(t => ({ id: t.id, kind: t.kind, title: t.title, owner: t.owner, due_date: t.due_date, status: t.status })) } };
   block.pack_role = role; block.eligibility = elig; block.exceptions = exc.map(e => ({ criterion: e.criterion, approved_by: e.approved_by, reason: e.reason, recorded_by: e.created_by, ts: e.created_at }));
   block.summary = summaryOf(block, tasks);
   return block;
@@ -205,14 +213,14 @@ function buildBody(tenant, brief, playerIds, at, syn, comparators) {
   const ids = [...playerIds].sort(), players = ids.map(id => q.get('SELECT * FROM players WHERE id=? AND tenant_id=?', id, tenant)), ev = evidenceMetrics(tenant, ids);
   return { schema: SCHEMA, is_synthetic: !!syn, label: syn ? SYN + ': invented players, clubs and records, not real people' : 'Real workspace records as held at generation time', generated_at: at,
     brief: { id: brief.id, title: brief.title, version: brief.version, lock_hash: brief.lock_hash, locked_at: brief.locked_at, spec: brief.spec },
-    order_note: 'Listed by player id. The order carries no meaning and there is no ranking.', eligibility_rule: 'pythia.eligibility.v1', comparators: [...(comparators || [])].sort(), finalists: players.map((p, i) => finalistBlock(tenant, brief, p, ev.get(ids[i]), at, comparators)) };
+    order_note: 'Listed by player id. The order carries no meaning and there is no ranking.', eligibility_rule: 'pythia.eligibility.v1', eligibility_as_of: at, eligibility_tie_break: EL.TIE_BREAK, comparators: [...(comparators || [])].sort(), finalists: players.map((p, i) => finalistBlock(tenant, brief, p, ev.get(ids[i]), at, comparators)) };
 }
 
 // ---------------------------------------------------------------- presentation: what THIS viewer may see (the stored body is never changed)
 // Film cell as the viewer sees it. A pack saved after the film status existed has clips.status_version 1: restricted clips are omitted again at read time (a grant may have
 // been withdrawn since), and the refs never carry a link. A pack saved before has the old shape (any stored link counted as playable): it is shown as it was, with a dated
 // read-time clarification, and is never rewritten.
-const FILM_STATUS_DATE = '2026-12-02';
+const FILM_STATUS_DATE = '2026-12-02', VIEW_DATE = '2026-12-02'; // VIEW_DATE: the neutral scout-view labels (R3-10) replaced the old "same direction" wording
 function presentClips(tenant, c, seePlayers, savedAt) {
   if (c.status_version !== 1) return { ...c, legacy: true, refs: seePlayers ? c.refs : [], refs_withheld: !seePlayers, clarification: { code: 'legacy_link_not_verified', dated: FILM_STATUS_DATE, saved_at: savedAt, note: 'This pack was saved before film statuses existed. Its "with a link" count meant any stored link, including reserved or synthetic placeholder addresses, and does not mean playable footage. The saved record is unchanged.' } };
   const ctx = { at: now(), grants: PB.grantsOf(tenant) }; let omitted = 0;
@@ -245,7 +253,11 @@ function present(row, user, full) {
     const evMetrics = f.evidence.metrics.map(hideNum);
     const strengthItems = f.strength.items.map(hideNum);
     const concernItems = f.concern.items.map(c => (c.kind === 'objection' ? { ...c, reason: seeText ? c.reason : null, objection: seeText ? c.objection : null, reason_withheld: !seeText && (c.reason != null || c.objection != null) } : c.kind === 'metric' ? hideNum(c) : c));
-    const scouts = { ...f.scouts, opinions: f.scouts.opinions.map(o => ({ ...o, reason: seeText ? o.reason : null, reason_withheld: !seeText && o.reason != null, ...legacyVerdictNote(tenant, f, o) })),
+    const opinions = f.scouts.opinions.map(o => ({ ...o, reason: seeText ? o.reason : null, reason_withheld: !seeText && o.reason != null, ...legacyVerdictNote(tenant, f, o) }));
+    // The table label of lib/scoutviews.js. A pack saved with one keeps it. A pack saved before has the old "same direction" wording in its saved code: it is not rewritten; the read adds the
+    // table label with a dated note, computed from the saved opinions after removing verdicts whose clip is not tied to the player (those must not be classified).
+    const view = f.scouts.view || { ...SV.classify(opinions.filter(o => !o.legacy_not_tied).map(o => o.stance)), reclassified: true, dated: VIEW_DATE, saved_code: f.scouts.code };
+    const scouts = { ...f.scouts, view: { ...view, pending_question_text: view.pending_question ? SV.PENDING_QUESTION : null }, opinions,
       excluded: (f.scouts.excluded || []).map(o => ({ ...o, reason: seeText ? o.reason : null, reason_withheld: !seeText && o.reason != null })) };
     const clips = presentClips(tenant, f.clips, seePlayers, row.created_at);
     const next = { ...f.next_action, tasks: seeTasks && !minorMasked ? f.next_action.tasks : f.next_action.tasks.map(t => ({ ...t, title: null, title_withheld: true })) };
@@ -262,7 +274,7 @@ function present(row, user, full) {
     finalists: full ? finalists : finalists.map(f => ({ player: f.player, pack_role: f.pack_role })), calls_total: calls.length, outcome_total: outs.length, latest_outcome: outs.length ? outs[outs.length - 1].outcome : null, latest_call: callRows.length ? callRows[callRows.length - 1] : null };
   if (!full) return out;
   const sib = q.all('SELECT id,version,created_at FROM decisionpack_packs WHERE tenant_id=? AND brief_id=? ORDER BY version', tenant, row.brief_id);
-  return { ...out, schema: body.schema, generated_at: body.generated_at, brief: briefOut, order_note: body.order_note, eligibility_rule: body.eligibility_rule || null, recorded_before_shared_rule: !body.eligibility_rule, outcomes: outs.map(o => ({ id: o.id, seq: o.seq, outcome: o.outcome, reason: seePlayers ? o.reason : null, text_withheld: !seePlayers, created_by: o.created_by, created_at: o.created_at })), reopen_brief: { brief_id: row.brief_id, route: '#/brief', how: 'Editing a locked brief makes a new draft version; the locked version this pack used is never changed.' }, calls: callRows, versions: sib.map(s => ({ id: s.id, version: s.version, created_at: s.created_at, current: s.id === row.id })), latest_version: sib.length ? sib[sib.length - 1].version : row.version, not_shown: NOT_SHOWN };
+  return { ...out, schema: body.schema, generated_at: body.generated_at, brief: briefOut, order_note: body.order_note, eligibility_rule: body.eligibility_rule || null, eligibility_as_of: body.eligibility_as_of || null, eligibility_tie_break: body.eligibility_tie_break || null, scout_pending_question: SV.PENDING_QUESTION, recorded_before_shared_rule: !body.eligibility_rule, outcomes: outs.map(o => ({ id: o.id, seq: o.seq, outcome: o.outcome, reason: seePlayers ? o.reason : null, text_withheld: !seePlayers, created_by: o.created_by, created_at: o.created_at })), reopen_brief: { brief_id: row.brief_id, route: '#/brief', how: 'Editing a locked brief makes a new draft version; the locked version this pack used is never changed.' }, calls: callRows, versions: sib.map(s => ({ id: s.id, version: s.version, created_at: s.created_at, current: s.id === row.id })), latest_version: sib.length ? sib[sib.length - 1].version : row.version, not_shown: NOT_SHOWN };
 }
 const getPack = (tenant, id) => { const r = q.get('SELECT * FROM decisionpack_packs WHERE id=? AND tenant_id=?', id, tenant); if (!r) throw new HttpError(404, 'Pack not found'); return r; };
 const pageParams = (query) => {
@@ -384,4 +396,4 @@ function register(router) {
     return present(row, user, true);
   });
 }
-module.exports = { register, ensure, evidenceMetrics, PERMS, countFilters, judgeMetrics, scoutAgreement, latestPerPerson, nextAction, feeFromRows, withinBudget, ELIGIBLE_STAGES, NOT_SHOWN, STANCE };
+module.exports = { register, ensure, buildBody, evidenceMetrics, PERMS, countFilters, judgeMetrics, scoutAgreement, latestPerPerson, nextAction, feeFromRows, withinBudget, ELIGIBLE_STAGES, NOT_SHOWN, STANCE };

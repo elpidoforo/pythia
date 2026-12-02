@@ -21,12 +21,14 @@ const clean = (v) => String(v == null ? '' : v).normalize('NFC').replace(/[\u000
 
 const decisionsOf = (tenant, briefId, playerId) => q.all('SELECT id,state,ts,reason,owner,actor,reopens_id FROM decisions WHERE tenant_id=? AND brief_id=? AND player_id=? ORDER BY ts, rowid', tenant, briefId, playerId);
 // The one place the rule is applied to stored rows. Every view calls this (or eligibilityMany).
-function eligibilityFor(tenant, briefId, playerId) {
-  const f = q.get('SELECT stage FROM funnel WHERE tenant_id=? AND brief_id=? AND player_id=?', tenant, briefId, playerId);
-  return E.currentEligibility({ stage: f ? f.stage : null, decisions: decisionsOf(tenant, briefId, playerId) });
+// asOf (optional ISO timestamp, inclusive): evaluate the decision log as it stood then (a pack passes its creation time; see E.TIE_BREAK). The funnel row keeps only its CURRENT stage
+// (it is updated in place, not append-only), so stage_as_of_exact is false when the row changed after asOf: the stage is then only the current one and is used for the conflict flag alone.
+function eligibilityFor(tenant, briefId, playerId, asOf) {
+  const f = q.get('SELECT stage, updated_at FROM funnel WHERE tenant_id=? AND brief_id=? AND player_id=?', tenant, briefId, playerId);
+  return { ...E.currentEligibility({ stage: f ? f.stage : null, decisions: decisionsOf(tenant, briefId, playerId), asOf }), stage_as_of_exact: !(asOf && f && String(f.updated_at) > String(asOf)) };
 }
 const exceptionRows = (tenant, briefId, playerId) => q.all('SELECT id,criterion,status,approved_by,reason,created_by,created_at FROM eligibility_exceptions WHERE tenant_id=? AND brief_id=? AND player_id=? ORDER BY created_at, rowid', tenant, briefId, playerId);
-const activeExceptionsFor = (tenant, briefId, playerId) => E.activeExceptions(exceptionRows(tenant, briefId, playerId));
+const activeExceptionsFor = (tenant, briefId, playerId, asOf) => E.activeExceptions(exceptionRows(tenant, briefId, playerId).filter(r => !asOf || String(r.created_at) <= String(asOf)));
 
 function register(router) {
   router.get('/briefs/:id/exceptions', 'decision.view', ({ tenant, user, params, query }) => {

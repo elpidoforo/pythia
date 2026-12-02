@@ -130,6 +130,22 @@ function scoreRows(rows, { alpha = 0.1, minRows = INTERVAL_MIN_ROWS } = {}) {
     interval_score_model: is ? is.model_mean : null, interval_score_baseline: is ? is.baseline_mean : null, interval_score_vs_baseline: is ? +(is.model_mean - is.baseline_mean).toFixed(1) : null, interval_beats_baseline: is ? is.better_than_baseline : null,
     lower_is_better: true, baseline: iq.baseline };
 }
+// What each release cohort shows: coverage, interval width and the comparison with the baseline. Withheld (value null, reason given) until the cohort's own gate is met; never 0.
+function cohortDisplay(sc, reason) {
+  const U = (v, why) => ({ value: v == null ? null : v, reason: v == null ? why : null });
+  const why = sc ? (sc.abstain ? sc.reason : null) : reason, ok = sc && !sc.abstain;
+  return { coverage: U(ok ? sc.coverage : null, why || 'unknown'), interval_width: U(ok ? sc.median_width : null, why || 'unknown'),
+    baseline_comparison: U(ok ? { brier_vs_baseline: sc.brier_vs_baseline, brier_beats_baseline: sc.brier_beats_baseline, interval_score_vs_baseline: sc.interval_score_vs_baseline, interval_beats_baseline: sc.interval_beats_baseline, lower_is_better: true } : null, why || 'unknown') };
+}
+// The one-line release statement, computed here so the page, the export and the Decision Room cannot disagree. Synthetic and unknown rows are counted only to say they count zero.
+function releaseHeadline(released, eligible, syn, unk, G) {
+  const base = { eligible_real_cases: eligible, synthetic_cases: syn, unknown_provenance_cases: unk, released_cohorts: released };
+  if (released.length) return { ...base, code: 'supported_by_real_evidence', text: `Release gate met on real pilot evidence in cohort(s) ${released.join(', ')}. This says nothing about other cohorts or future accuracy.`, text_el: `Η πύλη έγκρισης ικανοποιείται με πραγματικά πιλοτικά τεκμήρια στο/στα cohort ${released.join(', ')}. Δεν αφορά άλλα cohort ούτε μελλοντική ακρίβεια.` };
+  const tail = `${syn} synthetic replay case(s) and ${unk} unknown-provenance case(s) count zero.`, tailEl = `${syn} συνθετικές περιπτώσεις και ${unk} περιπτώσεις άγνωστης προέλευσης μετρούν μηδέν.`;
+  return { ...base, code: 'not_supported_by_real_evidence',
+    text: `NOT supported by real evidence: ${eligible} eligible real pilot case(s); the release gate needs ${G.min_matured} in one target and horizon cohort. ${tail}`,
+    text_el: `ΔΕΝ υποστηρίζεται από πραγματικά τεκμήρια: ${eligible} επιλέξιμες πραγματικές πιλοτικές περιπτώσεις· η πύλη απαιτεί ${G.min_matured} σε ένα cohort (στόχος, ορίζοντας). ${tailEl}` };
+}
 // rows: ledger rows with { evidence_class, eligible, cohort, ... }; cohorts: [{ target, horizon_days, label }] always listed, even with zero cases.
 // Only eligible real_pilot rows are used. A cohort's gate is its own: nothing is pooled across cohorts and synthetic rows add nothing.
 function realReleaseGate(rows, cohorts, G, alpha = 0.1) {
@@ -138,10 +154,12 @@ function realReleaseGate(rows, cohorts, G, alpha = 0.1) {
     const clubs = new Set(el.map(r => r.dest_club_id)).size, gateOk = el.length >= G.min_matured && clubs >= G.min_dest_clubs, sc = scoreRows(el, { alpha, minRows: G.min_matured });
     const covOk = !sc.abstain && sc.coverage >= G.coverage_lo && sc.coverage <= G.coverage_hi, releasable = !!(gateOk && !sc.abstain && covOk && sc.brier_model < sc.brier_baseline);
     return { target: c.target, horizon_days: c.horizon_days, label: c.label || null, cohort: key, real_records: real.length, eligible_real_cases: el.length, ineligible_real_records: real.length - el.length, destination_clubs: clubs,
-      gate_met: gateOk, releasable, scores: gateOk ? sc : null, scores_note: gateOk ? null : `Withheld: need ${G.min_matured} eligible real matured outcomes across ${G.min_dest_clubs} destination clubs in this cohort (have ${el.length} / ${clubs}).` };
+      gate_met: gateOk, releasable, scores: gateOk ? sc : null, scores_note: gateOk ? null : `Withheld: need ${G.min_matured} eligible real matured outcomes across ${G.min_dest_clubs} destination clubs in this cohort (have ${el.length} / ${clubs}).`,
+      display: cohortDisplay(gateOk ? sc : null, gateOk ? null : `Withheld: need ${G.min_matured} eligible real matured outcomes across ${G.min_dest_clubs} destination clubs in this cohort (have ${el.length} / ${clubs}).`) };
   });
-  const rel = out.filter(c => c.releasable);
-  return { cohorts: out, releasable: rel.length > 0, released_cohorts: rel.map(c => c.cohort), eligible_real_cases: out.reduce((a, c) => a + c.eligible_real_cases, 0),
+  const rel = out.filter(c => c.releasable), eligible = out.reduce((a, c) => a + c.eligible_real_cases, 0);
+  const syn = rows.filter(r => r.evidence_class === 'synthetic_replay').length, unk = rows.filter(r => r.evidence_class === 'unknown').length;
+  return { cohorts: out, releasable: rel.length > 0, released_cohorts: rel.map(c => c.cohort), eligible_real_cases: eligible, headline: releaseHeadline(rel.map(c => c.cohort), eligible, syn, unk, G),
     synthetic_contribution: 0, note: 'Only eligible real pilot records count, each in its own target and horizon cohort. Synthetic replay and unknown-provenance rows contribute zero.' };
 }
 module.exports = { EVIDENCE_CLASSES, cohortKey, realEligibility, scoreRows, realReleaseGate, ridge, dot, conformalHalfWidth, mean, quantile, intervalScore, baselineInterval, median, leavesQuestionOpen, summariseIntervals, cutoffCheck, outcomeKnownAt, seasonEnd, manifestHash, brierOf, INTERVAL_MIN_ROWS };

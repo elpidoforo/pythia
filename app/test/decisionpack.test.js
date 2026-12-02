@@ -30,7 +30,7 @@ test('scout disagreement: none, one opinion, agree, disagree, partial; latest op
   assert.strictEqual(D.scoutAgreement([O('a', 'for', '1'), O('b', 'for', '2')]).code, 'agree'); assert.strictEqual(D.scoutAgreement([O('a', 'against', '1'), O('b', 'against', '2')]).code, 'agree');
   const d = D.scoutAgreement([O('a', 'for', '1'), O('b', 'against', '2')]); assert.strictEqual(d.code, 'disagree'); assert.deepStrictEqual([d.for, d.against, d.watch, d.people], [1, 1, 0, 2]);
   assert.strictEqual(D.scoutAgreement([O('a', 'against', '1'), O('a', 'for', '5'), O('b', 'for', '2')]).code, 'agree', 'a changed to for, so both are for');
-  assert.strictEqual(D.scoutAgreement([O('a', 'for', '1'), O('b', 'watch', '2')]).code, 'partial'); assert.strictEqual(D.scoutAgreement([O('a', 'watch', '1'), O('b', 'watch', '2')]).code, 'agree');
+  assert.strictEqual(D.scoutAgreement([O('a', 'for', '1'), O('b', 'watch', '2')]).code, 'partial'); assert.strictEqual(D.scoutAgreement([O('a', 'watch', '1'), O('b', 'watch', '2')]).code, 'deferred', 'R3-10: everyone keep-watching is deferred, never agreement');
   assert.strictEqual(D.scoutAgreement([O('a', 'for', '1'), O('b', 'against', '2'), O('c', 'watch', '3')]).code, 'disagree');
   assert.deepStrictEqual(D.STANCE.decision, { recommended: 'for', rejected: 'against' });
 });

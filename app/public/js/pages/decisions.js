@@ -12,7 +12,7 @@
   const who = (id, name, role) => { if (id == null || id === '') return T('unknown', 'άγνωστος'); const n = PY.userName(id); return esc(n && n !== id ? n : (name || ROLE(role) || id)); };
   // Shared eligibility rule (lib/eligibility.js): a stage of shortlist is not the same as an active target.
   const ELIG = (e) => { if (!e) return ''; const m = { active_target: [T('active target', 'ενεργός στόχος'), 'p-green'], reopened: [T('reopened, active again', 'άνοιξε ξανά, ενεργός'), 'p-green'], rejected: [T('rejected, not reopened: not an active target', 'απορρίφθηκε, δεν άνοιξε ξανά: όχι ενεργός στόχος'), 'p-red'], unknown: [T('eligibility unknown', 'άγνωστη επιλεξιμότητα'), ''] }[e.state] || [e.state, '']; return `<div><span class="pill ${m[1]}">${esc(m[0])}</span></div>`; };
-  const dateOnly = (s) => (s ? esc(String(s).slice(0, 10)) : '');
+  const dateOnly = (s) => (s ? esc(PY.dd(s)) : ''); // R3-09: month name, never 12/2/2026 (public/js/fmt.js)
   const unknown = () => `<span class="sub">${esc(T('unknown', 'άγνωστο'))}</span>`;
   const evidenceCell = (e) => { if (!e) return unknown(); const lbl = e.label_withheld ? T('restricted, label withheld', 'περιορισμένο, η ετικέτα αποκρύπτεται') : (e.label || e.ref_id); return `<span class="pill">${esc(KIND(e.kind))}</span> ${esc(lbl)}${e.exists ? '' : ` <span class="pill p-red">${esc(T('not found', 'δεν βρέθηκε'))}</span>`}`; };
   const briefChoice = (briefs) => { const want = PY.state.brief || localStorage.getItem('pythia_brief'); const b = briefs.find(x => x.id === want) || briefs[0]; if (b) PY.state.brief = b.id; return b; };
@@ -58,7 +58,7 @@
       <table><tr><th>${esc(T('When', 'Πότε'))}</th><th>${esc(T('Player', 'Παίκτης'))}</th><th>${esc(T('State', 'Κατάσταση'))}</th><th>${esc(T('Reason', 'Λόγος'))}</th><th>${esc(T('Evidence', 'Τεκμήριο'))}</th><th>${esc(T('Unresolved objection', 'Ανοιχτή αντίρρηση'))}</th><th>${esc(T('Next review', 'Επόμενη αναθεώρηση'))}</th><th>${esc(T('By', 'Από'))}</th></tr>
       ${ds.map(d => `<tr><td>${esc(dt(d.ts))}</td><td>${esc(d.name)}</td><td>${esc(STATE(d.state))}${d.state === 'reopened' ? `<div class="sub">${esc(T('owner: ', 'υπεύθυνος: '))}${who(d.owner)}</div>` : ''}${d.is_synthetic ? ' ' + syn : ''}</td>
         <td>${d.reason ? esc(d.reason) : `<span class="sub">${esc(d.state === 'recommended' ? T('no reason recorded (earlier entry)', 'δεν καταγράφηκε λόγος (παλαιότερη εγγραφή)') : T('not required', 'δεν απαιτείται'))}</span>`}</td>
-        <td>${d.evidence ? evidenceCell(d.evidence) : unknown()}</td><td>${d.objection ? esc(d.objection) : unknown()}</td><td>${d.review_date ? esc(d.review_date) : unknown()}</td><td>${who(d.actor, d.actor_name, d.actor_role)}</td></tr>`).join('')}</table></div>`;
+        <td>${d.evidence ? evidenceCell(d.evidence) : unknown()}</td><td>${d.objection ? esc(d.objection) : unknown()}</td><td>${d.review_date ? esc(PY.dd(d.review_date)) : unknown()}</td><td>${who(d.actor, d.actor_name, d.actor_role)}</td></tr>`).join('')}</table></div>`;
     PY.shell('decisions', `${PY.head(T('Funnel & Decisions', 'Χοάνη & Αποφάσεις'), esc(b.title))}${picker}${funnel}${log}`);
     const sel = $('#bsel'); if (sel) sel.onchange = () => { PY.state.brief = sel.value; localStorage.setItem('pythia_brief', sel.value); PY.render(); };
     if ($('#mb')) $('#mb').onclick = async () => { try { await api(`/briefs/${b.id}/funnel`, { player_id: $('#mp').value, stage: $('#ms').value, owner: $('#mo').value }); PY.render(); } catch (e) { msg($('#e1'), e); } };

@@ -83,6 +83,7 @@ async function boot(user = 'u_sd') {
   dom.doc.createElement = ((orig) => (t) => { const e = orig(t); if (t === 'script') Object.defineProperty(e, 'src', { set(v) { this._src = v; } }); return e; })(dom.doc.createElement);
   dom.doc.body.appendChild = (el) => { if (el._src && el._src.startsWith('/js/pages/')) { try { vm.runInContext(fs.readFileSync(path.join(PUB, el._src.slice(4)), 'utf8'), ctx, { filename: el._src }); } catch (e) { errors.push('page script ' + el._src + ': ' + e.message); } setImmediate(() => el.onload && el.onload()); } };
   const ctx = vm.createContext(sb);
+  vm.runInContext(fs.readFileSync(path.join(PUB, 'fmt.js'), 'utf8'), ctx, { filename: 'fmt.js' }); // index.html loads fmt.js before app.js (R3-09)
   vm.runInContext(fs.readFileSync(path.join(PUB, 'app.js'), 'utf8'), ctx, { filename: 'app.js' });
   const app = {
     dom, errors, store, loc, PY: () => sb.PY,
