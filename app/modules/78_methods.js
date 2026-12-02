@@ -1,7 +1,7 @@
 'use strict';
 // Methods library: open-source projects and methods researched on GitHub, plus a worked xT example. Reference research, not workspace data.
 const fs = require('node:fs'); const path = require('node:path');
-const { solveXT } = require('../lib/xt');
+const { solveXT } = require('../lib/xt'); const synth = require('../lib/synth_events');
 const LIB = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'seed', 'methods_library.json'), 'utf8'));
 // Hand-made 4x3 example (NOT real matches) so the method can be seen working. Counts are invented for illustration.
 const EXAMPLE = (() => {
@@ -14,5 +14,10 @@ const EXAMPLE = (() => {
 function register(router) {
   router.get('/methods', null, () => ({ ...LIB, count: LIB.rows.length }));
   router.get('/methods/xt-example', null, () => ({ is_example: true, label: 'Worked example from hand-made counts. Not real matches and not Cyprus data.', input: { cols: EXAMPLE.cols, rows: EXAMPLE.rows }, model: solveXT(EXAMPLE) }));
+  let cached = null;
+  router.get('/methods/xt-synthetic', null, () => {
+    cached = cached || synth.analyse();
+    return { is_synthetic: true, label: 'Synthetic matches from a simple possession simulation (lib/synth_events.js). Not real matches and not Cyprus data: this shows the method working, not anything about real players. Action counts are not adjusted for minutes.', ...cached, table: cached.table.slice(0, 10) };
+  });
 }
 module.exports = { register, EXAMPLE };
