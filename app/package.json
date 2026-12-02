@@ -9,6 +9,6 @@
   },
   "scripts": {
     "start": "node --no-warnings server.js",
-    "test": "node --no-warnings --test test/platform.test.js test/toolsB.test.js test/feeds.test.js test/toolsA.test.js test/reactor.test.js test/decisionroom.test.js test/agents.test.js test/xt.test.js test/showcase.test.js test/synth_events.test.js test/catalogue.test.js test/uncertainty.test.js test/scoutai.test.js test/ratings.test.js test/similar.test.js test/cliptag.test.js test/linkage.test.js test/signedreports.test.js test/assignments.test.js test/nominated.test.js test/claimrec.test.js test/evidenceprofile.test.js test/leaguebridge.test.js test/fixes.test.js"
+    "test": "node --no-warnings --test test/platform.test.js test/toolsB.test.js test/feeds.test.js test/toolsA.test.js test/reactor.test.js test/decisionroom.test.js test/agents.test.js test/xt.test.js test/showcase.test.js test/synth_events.test.js test/catalogue.test.js test/uncertainty.test.js test/scoutai.test.js test/ratings.test.js test/similar.test.js test/cliptag.test.js test/linkage.test.js test/signedreports.test.js test/assignments.test.js test/nominated.test.js test/claimrec.test.js test/evidenceprofile.test.js test/leaguebridge.test.js test/fixes.test.js test/vortexlist.test.js test/decisionpack.test.js test/coverage.test.js test/deal.test.js test/forecastctx.test.js test/ledger.test.js test/pilot_decisions.test.js test/greek.test.js"
   }
 }

@@ -22,7 +22,23 @@
     no_season: ['this player has no season row, so there is no current number to project', 'ο παίκτης δεν έχει γραμμή σεζόν, άρα δεν υπάρχει τρέχον νούμερο για προβολή'], player_minutes: ['the player is below the minutes threshold', 'ο παίκτης είναι κάτω από το όριο λεπτών'],
     value_unknown: ['the player\'s own value is unknown or not above zero (not treated as zero)', 'η τιμή του ίδιου του παίκτη είναι άγνωστη ή όχι πάνω από το μηδέν (δεν θεωρείται μηδέν)'], player_view_required: ['per-player values need the player.view permission, which your role does not have', 'οι τιμές ανά παίκτη απαιτούν το δικαίωμα player.view, που ο ρόλος σας δεν έχει'], no_factor: ['no factor for this metric', 'δεν υπάρχει συντελεστής για αυτή τη μετρική'], no_metric: ['no metric has both a known value and a factor', 'καμία μετρική δεν έχει γνωστή τιμή και συντελεστή'],
   };
-  const why = (x) => { const c = CODE[x.code]; return c ? T(c[0], c[1]) : esc(x.reason || ''); };
+  // Greek lookup for server strings. The not-shown list and abstain reasons are keyed by stable code (NS, CODE); this function also accepts the exact English text of those entries.
+  // Machine draft: a native Greek-speaking scout must review the Greek in context before it is called reviewed. Unknown text stays English.
+  const EXTRA = {
+    'idea from Dinsdale and Gallagher, Transfer Portal, arXiv 2201.11533 (neural net, no code); this tool is a transparent shrinkage-factor version of our own design, not validated. League-strength link idea from Shelopugin and Sirotkin, arXiv 2310.11459 (GlickoSoccer, MIT; no code copied).': 'ιδέα από τους Dinsdale και Gallagher, Transfer Portal, arXiv 2201.11533 (νευρωνικό δίκτυο, χωρίς κώδικα)· το εργαλείο αυτό είναι διαφανής έκδοση με συντελεστή συρρίκνωσης δικής μας σχεδίασης, χωρίς επικύρωση. Ιδέα σύνδεσης δύναμης πρωταθλημάτων από τους Shelopugin και Sirotkin, arXiv 2310.11459 (GlickoSoccer, MIT· δεν αντιγράφηκε κώδικας).',
+    'approximate, leave-one-out, no coverage guarantee': 'προσεγγιστικό, leave-one-out, χωρίς εγγύηση κάλυψης',
+    'too few comparable movers with this metric known on both sides': 'πολύ λίγοι συγκρίσιμοι μετακινούμενοι με γνωστή αυτή τη μετρική και στις δύο πλευρές',
+  };
+  const LOOK = {}; for (const k of Object.keys(NS)) LOOK[NS[k][0]] = NS[k][1]; for (const k of Object.keys(CODE)) LOOK[CODE[k][0]] = CODE[k][1]; Object.assign(LOOK, EXTRA);
+  const RULES = [
+    [/^too few comparable movers \((\d+), need (\d+)\)$/, (m) => `πολύ λίγοι συγκρίσιμοι μετακινούμενοι (${m[1]}, χρειάζονται ${m[2]})`],
+    [/^low link: only (\d+) movers \(fewer than (\d+)\)$/, (m) => `χαμηλός σύνδεσμος: μόνο ${m[1]} μετακινούμενοι (λιγότεροι από ${m[2]})`],
+    [/^no projection: too few comparable movers \((\d+), need (\d+)\)$/, (m) => `καμία προβολή: πολύ λίγοι συγκρίσιμοι μετακινούμενοι (${m[1]}, χρειάζονται ${m[2]})`],
+    [/^no projection: (.+)$/, (m) => 'καμία προβολή: ' + trs(m[1])],
+  ];
+  const trs = (x) => { x = String(x ?? ''); if (PY.lang() !== 'el') return x; if (LOOK[x]) return LOOK[x]; for (const [re, fn] of RULES) { const m = re.exec(x); if (m) return fn(m); } return x; };
+  PY.greek = PY.greek || {}; PY.greek.leaguebridge = trs;
+  const why = (x) => { const c = CODE[x.code]; return c ? T(c[0], c[1]) : esc(trs(x.reason || '')); };
   const unk = () => `<span class="rt-unk">${esc(T('unknown', 'άγνωστο'))}</span>`;
   const num = (v, d = 2) => (v == null ? unk() : esc(Number(v).toFixed(d)));
   function cell(f) {
@@ -67,9 +83,9 @@
     if (!ui.target || !o.competitions.find(c => c.id === ui.target)) ui.target = (o.competitions[0] || {}).id || null;
     if (!ui.pid || !o.players.find(p => p.id === ui.pid)) ui.pid = (o.players[0] || {}).id || null;
     PY.shell('leaguebridge', `${PY.head(T('League Bridge', 'Γέφυρα Πρωταθλημάτων'), T('How do per-90 numbers change, on average, for players who moved from one competition to another? A factor appears only where enough players actually made that move.', 'Πώς αλλάζουν κατά μέσο όρο τα νούμερα ανά 90 για παίκτες που μετακινήθηκαν από ένα πρωτάθλημα σε άλλο; Συντελεστής εμφανίζεται μόνο όπου αρκετοί παίκτες έκαναν πράγματι αυτή τη μετακίνηση.'))}
-      <div class="rt-wrap"><div class="row" style="gap:8px"><span class="pill p-violet" style="white-space:normal;max-width:100%;height:auto;line-height:1.35;overflow-wrap:anywhere">${esc(o.evidence_label)}</span>${o.is_synthetic ? syn : ''}</div>
+      <div class="rt-wrap"><div class="row" style="gap:8px"><span class="pill p-violet" style="white-space:normal;max-width:100%;height:auto;line-height:1.35;overflow-wrap:anywhere">${esc(trs(o.evidence_label))}</span>${o.is_synthetic ? syn : ''}</div>
       ${o.is_synthetic ? `<div class="sub">${esc(T('Synthetic sample: invented movers with planted effects, not real players.', 'Συνθετικό δείγμα: επινοημένοι μετακινούμενοι με ενσωματωμένες επιδράσεις, όχι πραγματικοί παίκτες.'))}</div>` : ''}
-      <div class="rt-note"><b>${esc(T('What this does not show', 'Τι δεν δείχνει αυτό'))}</b><ul>${o.not_shown.map(n => `<li>${esc(NS[n.code] ? T(...NS[n.code]) : n.en)}</li>`).join('')}</ul></div>
+      <div class="rt-note"><b>${esc(T('What this does not show', 'Τι δεν δείχνει αυτό'))}</b><ul>${o.not_shown.map(n => `<li>${esc(NS[n.code] ? T(...NS[n.code]) : trs(n.en))}</li>`).join('')}</ul></div>
       <div class="card"><div class="rt-ctl"><label>${esc(T('Minimum minutes in each season', 'Ελάχιστα λεπτά σε κάθε σεζόν'))} <input id="lb-m" type="number" min="0" max="5000" step="100" value="${esc(ui.min)}" style="width:90px"></label>
         <span class="sub">${esc(o.n_moves_seen)} ${esc(T('moves seen', 'μετακινήσεις'))} · ${esc(o.n_pairs)} ${esc(T('pairs', 'ζεύγη'))}</span></div><div id="lb-pairs" style="margin-top:8px">${pairsTable(o)}</div></div>
       <div id="lb-detail"></div>

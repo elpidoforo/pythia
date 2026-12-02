@@ -19,9 +19,10 @@ function register(router) {
     for (const k of ['source', 'competition', 'season', 'status']) if (query[k]) { w.push(`${k}=?`); a.push(query[k]); }
     if (query.team) { w.push('(home LIKE ? OR away LIKE ?)'); a.push(`%${query.team}%`, `%${query.team}%`); }
     const limit = Math.min(500, Math.max(1, +query.limit || 100));
-    const rows = q.all(`SELECT source,source_id,dataset,competition,season,round,match_date,kickoff,home,away,home_goals,away_goals,status,has_events,licence,attribution FROM open_fixtures WHERE ${w.join(' AND ')} ORDER BY match_date DESC, id DESC LIMIT ?`, ...a, limit);
+    const rows = q.all(`SELECT source,source_id,dataset,competition,season,round,match_date,kickoff,home,away,home_goals,away_goals,status,status_note,has_events,licence,attribution FROM open_fixtures WHERE ${w.join(' AND ')} ORDER BY match_date DESC, id DESC LIMIT ?`, ...a, limit);
     return { ...LABEL, count: rows.length, rows };
   });
+  router.get('/open/coverage', 'feeds.view', ({ query }) => ({ ...LABEL, note: 'One row per fixture. Each field is marked on its own: known, unknown or not_available. Unknown is never shown as zero.', ...feeds.fixtureCoverage(T, { source: query.source, dataset: query.dataset, season: query.season, limit: query.limit }) }));
   router.get('/open/people', 'feeds.view', ({ query }) => {
     const limit = Math.min(500, Math.max(1, +query.limit || 100));
     const rows = q.all('SELECT source,qid,label,birth_date,birth_precision,positions,citizenship,source_url,licence,attribution FROM open_people WHERE tenant_id=? ORDER BY qid LIMIT ?', T, limit).map(r => ({ ...r, positions: JSON.parse(r.positions) }));

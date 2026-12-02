@@ -3,6 +3,7 @@
   const { $, esc, api, msg, syn } = PY;
   // EN and GR strings come from T(en, el). Server notes and warnings are English; trs() gives the Greek for the known ones and leaves the rest as sent.
   const T = (en, el) => (PY.lang() === 'el' ? el : en);
+  // Greek is a machine draft: a native Greek-speaking scout must review it in context before it is called reviewed. Unknown text stays English.
   const RULES = [
     [/^No video is stored or shipped/, () => 'Δεν αποθηκεύεται ούτε αποστέλλεται βίντεο. Ένα κλιπ είναι μεταδεδομένα και μια αναφορά που πληκτρολογείτε· ο διακομιστής δεν το ανοίγει ποτέ.'],
     [/^Tags are entered by people/, () => 'Οι ετικέτες εισάγονται από ανθρώπους και σημειώνονται club-tagged. Τίποτα δεν επιβεβαιώνεται αυτόματα.'],
@@ -13,9 +14,27 @@
     [/^Pitch size is assumed \(105 x 68 m\)/, () => 'Το μέγεθος γηπέδου είναι υπόθεση (105 x 68 μ.). Διαφορετικό πραγματικό μέγεθος μετατοπίζει κάθε σημείο και αυτό το σφάλμα δεν μπορεί να το δείξει.'],
     [/^Exactly 4 pairs fit exactly/, () => 'Ακριβώς 4 ζεύγη προσαρμόζονται τέλεια, άρα το σφάλμα RMS είναι περίπου μηδέν ό,τι κι αν πληκτρολογήσατε. Προσθέστε πέμπτο σημείο αναφοράς για πραγματικό έλεγχο.'],
     [/^(\d+) of (\d+) test points? maps? outside the ([\d.]+) x ([\d.]+) m pitch/, (m) => `${m[1]} από ${m[2]} σημεία δοκιμής αντιστοιχίζονται έξω από το γήπεδο ${m[3]} x ${m[4]} μ. Ελέγξτε το σημείο εικόνας ή τα σημεία αναφοράς της βαθμονόμησης.`],
+    [/^proposed for our product$/, () => 'προτεινόμενο για το προϊόν μας'],
+    [/^Calibration refused: (.*)$/, (m) => 'Η βαθμονόμηση απορρίφθηκε: ' + trs(m[1])],
+    [/^Landmark pairs missing\.$/, () => 'Λείπουν τα ζεύγη σημείων αναφοράς.'],
+    [/^Every pair needs finite numeric src and dst points\.$/, () => 'Κάθε ζεύγος χρειάζεται αριθμητικά σημεία εικόνας και γηπέδου.'],
+    [/^Need at least 4 landmark pairs, got (\d+)\.$/, (m) => `Χρειάζονται τουλάχιστον 4 ζεύγη σημείων αναφοράς, δόθηκαν ${m[1]}.`],
+    [/^Two landmarks share the same image point\.$/, () => 'Δύο σημεία αναφοράς έχουν το ίδιο σημείο εικόνας.'],
+    [/^The same pitch point is used twice\.$/, () => 'Το ίδιο σημείο του γηπέδου χρησιμοποιείται δύο φορές.'],
+    [/^Landmarks are collinear or nearly so/, () => 'Τα σημεία αναφοράς είναι συνευθειακά ή σχεδόν: χρειάζονται τέσσερα σημεία, χωρίς τρία στην ίδια ευθεία, τόσο στην εικόνα όσο και στο γήπεδο.'],
+    [/^Landmarks collapse to a single point\.$/, () => 'Τα σημεία αναφοράς συμπίπτουν σε ένα σημείο.'],
+    [/^The landmark layout is degenerate \(singular system\)\.$/, () => 'Η διάταξη των σημείων αναφοράς είναι εκφυλισμένη (ιδιάζον σύστημα).'],
+    [/^Normalisation failed\.$/, () => 'Η κανονικοποίηση απέτυχε.'],
+    [/^Numerical failure while solving\.$/, () => 'Αριθμητική αποτυχία κατά την επίλυση.'],
+    [/^The fitted transform is not invertible\.$/, () => 'Ο μετασχηματισμός που προσαρμόστηκε δεν αντιστρέφεται.'],
+    [/^Landmarks straddle the horizon/, () => 'Τα σημεία αναφοράς βρίσκονται εκατέρωθεν του ορίζοντα του μετασχηματισμού: τουλάχιστον ένα ζεύγος μάλλον είναι λάθος.'],
+    [/^Landmark order is inconsistent between image and pitch/, () => 'Η σειρά των σημείων αναφοράς δεν συμφωνεί μεταξύ εικόνας και γηπέδου (ζεύγος σταυρωμένο ή αντεστραμμένο).'],
+    [/^A landmark maps to infinity\.$/, () => 'Ένα σημείο αναφοράς αντιστοιχίζεται στο άπειρο.'],
+    [/^Reprojection error ([\d.]+) m RMS is above the ([\d.]+) m gate: re-check the clicked or typed landmark positions\.$/, (m) => `Το σφάλμα επαναπροβολής ${m[1]} μ. RMS είναι πάνω από το όριο των ${m[2]} μ.: ελέγξτε ξανά τις θέσεις των σημείων αναφοράς που πατήσατε ή πληκτρολογήσατε.`],
     [/^A test point cannot be mapped/, () => 'Ένα σημείο δοκιμής δεν μπορεί να αντιστοιχιστεί (βρίσκεται στον ορίζοντα της βαθμονόμησης).'],
   ];
   const trs = (x) => { x = String(x ?? ''); if (PY.lang() === 'el') for (const [re, fn] of RULES) { const m = re.exec(x); if (m) return fn(m); } return x; };
+  PY.greek = PY.greek || {}; PY.greek.cliptag = trs;
   const ui = { clip: null, tag: null, rows: [], test: null, last: null, len: '', wid: '' };
   const CSS = '.ct-cols{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px;align-items:start}.ct-list{max-height:520px;overflow:auto}.ct-clip{display:block;width:100%;text-align:left;padding:7px 9px;margin-bottom:5px;border-radius:9px;border:1px solid var(--line);background:var(--glass);color:var(--text);cursor:pointer;font-size:12px}.ct-clip.on{border-color:var(--teal)}.ct-keys{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.ct-key{padding:6px 9px;border-radius:9px;border:1px solid var(--line);background:var(--glass);color:var(--text);cursor:pointer;font-size:12px}.ct-key.on{border-color:var(--teal);background:rgba(52,211,181,.15)}.ct-key kbd{font-family:Montserrat,sans-serif;font-weight:700;color:var(--teal);margin-right:5px}.ct-pitch{width:100%;max-width:720px;border-radius:12px;background:#0b2a2a}.ct-pitch .lm{cursor:pointer}.ct-pitch .lm:hover{r:1.6}.ct-rows input{width:80px}.ct-note{border:1px dashed rgba(242,184,75,.6);border-radius:10px;padding:8px 10px;font-size:12px;color:var(--mut)}';
   if (!document.getElementById('ct-css')) { const s = document.createElement('style'); s.id = 'ct-css'; s.textContent = CSS; document.head.appendChild(s); }
@@ -81,7 +100,7 @@
       ui.test = m && m.pitch ? { pitch: m.pitch } : null; drawRows();
       el.innerHTML = `<div><span class="pill p-teal">${esc(store ? T('Saved', 'Αποθηκεύτηκε') : T('Not saved', 'Δεν αποθηκεύτηκε'))}</span> ${r.n_pairs} ${esc(T('pairs', 'ζεύγη'))} · ${esc(T('RMS error', 'Σφάλμα RMS'))} <b>${r.rms_m.toFixed(3)} m</b> (${esc(T('max', 'μέγ.'))} ${r.max_err_m.toFixed(3)} m, ${esc(T('gate', 'όριο'))} ${r.max_rms_m} m) · ${esc(T('pitch', 'γήπεδο'))} ${r.pitch.length} x ${r.pitch.width} m${r.pitch.assumed ? ` <span class="pill p-gold">${esc(T('size assumed', 'μέγεθος υποθετικό'))}</span>` : ''}${r.error_informative ? '' : ` <span class="pill p-gold">${esc(T('error not informative with 4 pairs', 'το σφάλμα δεν είναι ενδεικτικό με 4 ζεύγη'))}</span>`}</div>${(r.warnings || []).map(w => `<div style="color:var(--gold)">${esc(trs(w))}</div>`).join('')}${m ? `<div>${esc(T('Mapped point', 'Αντιστοιχισμένο σημείο'))}: ${m.pitch ? `<b>${m.pitch[0]}, ${m.pitch[1]} m</b> ${esc(T('on the pitch', 'στο γήπεδο'))}${m.off_pitch ? ` <span class="pill p-red">${esc(T('OFF PITCH by', 'ΕΚΤΟΣ ΓΗΠΕΔΟΥ κατά'))} ${m.outside_m} m</span>` : ''}` : esc(T('cannot be mapped (unknown)', 'δεν μπορεί να αντιστοιχιστεί (άγνωστο)'))}</div>` : ''}`;
       if (store) setTimeout(() => PY.render(), 700);
-    } catch (e) { el.innerHTML = e.message ? `<span class="pill p-red">${esc(e.message.startsWith('Calibration refused') ? T('Refused', 'Απορρίφθηκε') : T('Error', 'Σφάλμα'))}</span> ${esc(e.message)}` : T('Error', 'Σφάλμα'); } }
+    } catch (e) { el.innerHTML = e.message ? `<span class="pill p-red">${esc(e.message.startsWith('Calibration refused') ? T('Refused', 'Απορρίφθηκε') : T('Error', 'Σφάλμα'))}</span> ${esc(trs(e.message))}` : T('Error', 'Σφάλμα'); } }
     $('#psz').onclick = () => { ui.len = String($('#plen').value || '').trim(); ui.wid = String($('#pwid').value || '').trim(); ui.test = null; PY.render(); };
     $('#cck').onclick = () => calibrate(false); if ($('#csv')) $('#csv').onclick = () => calibrate(true);
     if ($('#ctx')) $('#ctx').onclick = async () => { try { const d = await api('/cliptag/export'), a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' })); a.download = 'pythia-cliptag-events.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); } catch (e) { msg($('#cte'), e); } };

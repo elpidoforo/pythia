@@ -13,6 +13,41 @@
     rights_forbid: T('Restricted, the linked source does not allow sharing: stays in the club queue', 'Περιορισμένο, η συνδεδεμένη πηγή δεν επιτρέπει κοινοποίηση: μένει στην ουρά της ομάδας'),
     rights_allow: T('Restricted, but the linked source allows sharing', 'Περιορισμένο, αλλά η συνδεδεμένη πηγή επιτρέπει κοινοποίηση'),
   });
+  // Greek for the server's notes and rights reasons, keyed by the exact English string; unknown text stays English.
+  // Machine draft: a native Greek-speaking scout must review it in context before it is called reviewed.
+  const EL = {
+    'A task is a work item for a person. It makes no claim about a player. Evidence is a reference to an existing row, never free text that could state a fact.': 'Η εργασία είναι αντικείμενο δουλειάς για ένα πρόσωπο. Δεν διατυπώνει ισχυρισμό για παίκτη. Το τεκμήριο είναι παραπομπή σε υπάρχουσα εγγραφή, ποτέ ελεύθερο κείμενο που θα μπορούσε να δηλώνει γεγονός.',
+    'Handover needs a new owner, a due date and at least one evidence reference that is still shareable. Each handover is appended to the history and cannot be edited or removed.': 'Η παράδοση χρειάζεται νέο υπεύθυνο, προθεσμία και τουλάχιστον μία παραπομπή τεκμηρίου που εξακολουθεί να μπορεί να κοινοποιηθεί. Κάθε παράδοση προστίθεται στο ιστορικό και δεν μπορεί να αλλάξει ή να αφαιρεθεί.',
+    'Overdue is computed: due date earlier than the clock date, on an open, in-progress or handed-over task (a handed-over task still has an owner and a due date, so it counts as active). The clock is the as_of date the caller passes, else the latest data time in this workspace; the wall clock is never used. The stored status is always shown beside it.': 'Η καθυστέρηση υπολογίζεται: προθεσμία πριν από την ημερομηνία του ρολογιού, σε εργασία ανοιχτή, σε εξέλιξη ή παραδοσμένη (η παραδοσμένη εργασία έχει ακόμη υπεύθυνο και προθεσμία, άρα θεωρείται ενεργή). Ρολόι είναι η ημερομηνία as_of που δίνει ο χρήστης, αλλιώς η πιο πρόσφατη ημερομηνία δεδομένων του χώρου εργασίας· το ρολόι του διακομιστή δεν χρησιμοποιείται ποτέ. Η αποθηκευμένη κατάσταση εμφανίζεται πάντα δίπλα.',
+    'A task with no due date is shown as unknown. It is not counted as overdue and not treated as due today.': 'Εργασία χωρίς προθεσμία εμφανίζεται ως άγνωστη. Δεν μετράει ως καθυστερημένη ούτε θεωρείται ότι λήγει σήμερα.',
+    'A restricted upload (or an upload linked to a source that does not allow sharing, even if not flagged restricted) stays in the club queue (visible to the sporting director and analyst only). It is not attached to a task and not copied into handover evidence unless its linked source in the Rights Register allows sharing. Unknown rights mean not allowed.': 'Περιορισμένο ανέβασμα (ή ανέβασμα συνδεδεμένο με πηγή που δεν επιτρέπει κοινοποίηση, ακόμη κι αν δεν έχει σημανθεί ως περιορισμένο) μένει στην ουρά της ομάδας (ορατό μόνο στον αθλητικό διευθυντή και τον αναλυτή). Δεν συνδέεται με εργασία και δεν αντιγράφεται στα τεκμήρια παράδοσης, εκτός αν η συνδεδεμένη πηγή στο Μητρώο Δικαιωμάτων επιτρέπει κοινοποίηση. Άγνωστα δικαιώματα σημαίνουν όχι.',
+    'No video or file is stored or opened here. An upload is a reference string typed by a person.': 'Δεν αποθηκεύεται ούτε ανοίγεται βίντεο ή αρχείο εδώ. Ένα ανέβασμα είναι αλφαριθμητική παραπομπή που πληκτρολογεί ένα πρόσωπο.',
+    'Player names are shown only to roles that may view players (player.view); other roles see the player id only.': 'Τα ονόματα παικτών εμφανίζονται μόνο σε ρόλους που μπορούν να βλέπουν παίκτες (player.view)· οι άλλοι ρόλοι βλέπουν μόνο τον κωδικό του παίκτη.',
+    'Lists are capped: a flag says when rows were left out. Each workspace also has row limits on tasks, uploads and handovers per task.': 'Οι λίστες έχουν όριο: μια ένδειξη λέει πότε αφέθηκαν έξω γραμμές. Κάθε χώρος εργασίας έχει επίσης όρια γραμμών για εργασίες, ανεβάσματα και παραδόσεις ανά εργασία.',
+    'Only the current owner or a sporting director may hand a task over (others get 403). Status changes are still open to any user with assignments.write. Every action is in the audit chain with the acting user.': 'Μόνο ο τρέχων υπεύθυνος ή ο αθλητικός διευθυντής μπορεί να παραδώσει εργασία (οι άλλοι παίρνουν 403). Οι αλλαγές κατάστασης παραμένουν ανοιχτές σε κάθε χρήστη με assignments.write. Κάθε ενέργεια καταγράφεται στην αλυσίδα ελέγχου με τον χρήστη που την έκανε.',
+    'For a missing-film task, a reference to the player alone does not count as evidence: a clip, upload or source reference is needed to hand it over.': 'Σε εργασία για βίντεο που λείπει, η παραπομπή μόνο στον παίκτη δεν μετράει ως τεκμήριο: χρειάζεται παραπομπή σε κλιπ, ανέβασμα ή πηγή για να γίνει παράδοση.',
+    'Invented upload; its linked source does not allow sharing.': 'Επινοημένο ανέβασμα· η συνδεδεμένη πηγή δεν επιτρέπει κοινοποίηση.',
+    'Invented upload with no rights source linked.': 'Επινοημένο ανέβασμα χωρίς συνδεδεμένη πηγή δικαιωμάτων.',
+    'Invented upload; linked to the club video archive placeholder, which allows sharing.': 'Επινοημένο ανέβασμα· συνδεδεμένο με το προσωρινό αρχείο βίντεο της ομάδας, που επιτρέπει κοινοποίηση.',
+    'Invented upload not flagged restricted.': 'Επινοημένο ανέβασμα χωρίς σήμανση περιορισμού.',
+    'Not flagged restricted.': 'Δεν έχει σημανθεί ως περιορισμένο.',
+    'Flagged restricted and no rights source is linked, so it stays in the club queue.': 'Σημασμένο ως περιορισμένο και χωρίς συνδεδεμένη πηγή δικαιωμάτων, άρα μένει στην ουρά της ομάδας.',
+    'Synthetic sample: invented tasks and uploads on invented players, not real work': 'Συνθετικό δείγμα: επινοημένες εργασίες και ανεβάσματα σε επινοημένους παίκτες, όχι πραγματική δουλειά',
+    'Synthetic sample: invented task on invented players, not real work or people': 'Συνθετικό δείγμα: επινοημένη εργασία σε επινοημένους παίκτες, όχι πραγματική δουλειά ή πρόσωπα',
+    'The restricted-upload queue is visible to club-side roles only (sporting director, analyst).': 'Η ουρά περιορισμένων ανεβασμάτων είναι ορατή μόνο σε ρόλους της ομάδας (αθλητικός διευθυντής, αναλυτής).',
+    'No tasks yet in this workspace.': 'Δεν υπάρχουν ακόμη εργασίες σε αυτόν τον χώρο εργασίας.',
+    'Not flagged restricted, but the linked rights source was not found, so it is treated as restricted and stays in the club queue.': 'Δεν έχει σημανθεί ως περιορισμένο, αλλά η συνδεδεμένη πηγή δικαιωμάτων δεν βρέθηκε, άρα θεωρείται περιορισμένο και μένει στην ουρά της ομάδας.',
+    'Not flagged restricted; the linked source allows sharing.': 'Δεν έχει σημανθεί ως περιορισμένο· η συνδεδεμένη πηγή επιτρέπει κοινοποίηση.',
+    'Flagged restricted and the linked rights source was not found, so it stays in the club queue.': 'Σημασμένο ως περιορισμένο και η συνδεδεμένη πηγή δικαιωμάτων δεν βρέθηκε, άρα μένει στην ουρά της ομάδας.',
+    'The referenced row no longer exists.': 'Η εγγραφή στην οποία γίνεται παραπομπή δεν υπάρχει πια.',
+  };
+  const RULES = [
+    [/^Not flagged restricted, but the linked source "(.*)" does not allow sharing, so it is treated as restricted and stays in the club queue\.$/, (m) => `Δεν έχει σημανθεί ως περιορισμένο, αλλά η συνδεδεμένη πηγή "${m[1]}" δεν επιτρέπει κοινοποίηση, άρα θεωρείται περιορισμένο και μένει στην ουρά της ομάδας.`],
+    [/^Flagged restricted and the linked source "(.*)" does not allow sharing, so it stays in the club queue\.$/, (m) => `Σημασμένο ως περιορισμένο και η συνδεδεμένη πηγή "${m[1]}" δεν επιτρέπει κοινοποίηση, άρα μένει στην ουρά της ομάδας.`],
+    [/^Flagged restricted, but the linked source "(.*)" allows sharing \(export allowed in the Rights Register\)\.$/, (m) => `Σημασμένο ως περιορισμένο, αλλά η συνδεδεμένη πηγή "${m[1]}" επιτρέπει κοινοποίηση (εξαγωγή επιτρέπεται στο Μητρώο Δικαιωμάτων).`],
+  ];
+  const trs = (x) => { x = String(x ?? ''); if (PY.lang() !== 'el') return x; if (EL[x]) return EL[x]; for (const [re, fn] of RULES) { const m = re.exec(x); if (m) return fn(m); } return x; };
+  PY.greek = PY.greek || {}; PY.greek.assignments = trs;
   const KIND = () => ({ player: T('Player', 'Παίκτης'), clip: T('Clip', 'Κλιπ'), source: T('Source', 'Πηγή'), upload: T('Upload', 'Ανέβασμα') });
   const unknown = () => `<span class="sub">${esc(T('unknown', 'άγνωστη'))}</span>`;
   const title = (t) => esc(t.title || (t.kind === 'missing_film' ? T('Missing film: ', 'Λείπει βίντεο: ') + (t.player_name || t.player_id || '') : T('Task', 'Εργασία')));
@@ -50,7 +85,7 @@
   function queue(o) {
     if (o.club_queue == null) return `<div class="banner">${esc(T(o.queue_hidden_reason, 'Η ουρά περιορισμένων ανεβασμάτων είναι ορατή μόνο σε ρόλους της ομάδας (αθλητικός διευθυντής, αναλυτής).'))}</div>`;
     if (!o.club_queue.length) return `<div class="sub">${esc(T('No restricted uploads in the club queue.', 'Δεν υπάρχουν περιορισμένα ανεβάσματα στην ουρά της ομάδας.'))}</div>`;
-    return `<table><thead><tr><th>${esc(T('Reference', 'Αναφορά'))}</th><th>${esc(T('Player', 'Παίκτης'))}</th><th>${esc(T('Why it is here', 'Γιατί βρίσκεται εδώ'))}</th><th>${esc(T('Can be attached to a task', 'Μπορεί να συνδεθεί σε εργασία'))}</th></tr></thead><tbody>${o.club_queue.map(u => `<tr><td>${esc(u.reference)}<div class="sub">${esc(u.id)}</div></td><td>${esc(u.player_id || '')}</td><td>${esc(RIGHTS()[u.rights.code] || u.rights.reason)}</td><td>${u.rights.allowed ? esc(T('yes', 'ναι')) : esc(T('no', 'όχι'))}</td></tr>`).join('')}</tbody></table>`;
+    return `<table><thead><tr><th>${esc(T('Reference', 'Αναφορά'))}</th><th>${esc(T('Player', 'Παίκτης'))}</th><th>${esc(T('Why it is here', 'Γιατί βρίσκεται εδώ'))}</th><th>${esc(T('Can be attached to a task', 'Μπορεί να συνδεθεί σε εργασία'))}</th></tr></thead><tbody>${o.club_queue.map(u => `<tr><td>${esc(u.reference)}<div class="sub">${esc(u.id)}</div></td><td>${esc(u.player_id || '')}</td><td>${esc(RIGHTS()[u.rights.code] || trs(u.rights.reason))}</td><td>${u.rights.allowed ? esc(T('yes', 'ναι')) : esc(T('no', 'όχι'))}</td></tr>`).join('')}</tbody></table>`;
   }
   PY.register('assignments', 'Assignments', 65, 'Recruit', async () => {
     const o = await api('/assignments/overview'); if (!ui.id && o.tasks.length) ui.id = o.tasks[0].id; if (ui.id && !o.tasks.find(t => t.id === ui.id)) ui.id = o.tasks.length ? o.tasks[0].id : null;
@@ -67,7 +102,7 @@
       <label>${esc(T('Restricted?', 'Περιορισμένο;'))}<select id="as-ures"><option value="true">${esc(T('Yes, restricted', 'Ναι, περιορισμένο'))}</option><option value="false">${esc(T('No', 'Όχι'))}</option></select></label>
       <label>${esc(T('Rights source', 'Πηγή δικαιωμάτων'))}<select id="as-usrc"><option value="">${esc(T('none (unknown rights)', 'καμία (άγνωστα δικαιώματα)'))}</option>${(o.sources || []).map(s => `<option value="${esc(s.id)}">${esc(s.name)}${s.export_allowed ? '' : ' (' + esc(T('no sharing', 'χωρίς κοινοποίηση')) + ')'}</option>`).join('')}</select></label><button class="btn ghost" id="as-ub" type="button">${esc(T('Register', 'Καταχώριση'))}</button></div><div id="as-uerr"></div></div>` : ''}
     <div class="card"><h3>${esc(T('Club queue: restricted uploads', 'Ουρά ομάδας: περιορισμένα ανεβάσματα'))}</h3>${queue(o)}</div>
-    <div class="rt-note"><b>${esc(T('What this does not show', 'Τι δεν δείχνει'))}</b><ul>${o.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul></div>`);
+    <div class="rt-note"><b>${esc(T('What this does not show', 'Τι δεν δείχνει'))}</b><ul>${o.notes.map(n => `<li>${esc(trs(n))}</li>`).join('')}</ul></div>`);
     const loadDetail = async () => { if (!ui.id) return; try { const d = await api('/assignments/' + encodeURIComponent(ui.id)); $('#as-detail').innerHTML = detail(d, o); wireDetail(); } catch (e) { msg($('#as-detail'), e); } };
     const act = async (errSel, path, body) => { try { msg($(errSel), null); await api(path, body); await PY.render(); } catch (e) { msg($(errSel), e); } };
     function wireDetail() {

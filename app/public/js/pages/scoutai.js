@@ -4,8 +4,27 @@
   const { $, esc, api, msg } = PY;
   // EN and GR strings come from T(en, el). Report sentences, evidence and server notices are produced by code in English and shown as sent, except the fixed notices below.
   const T = (en, el) => (PY.lang() === 'el' ? el : en);
-  const SRV = [['Keyword rules extract', 'Κανόνες λέξεων-κλειδιών εξάγουν τι ισχυρίζεται η σημείωση· τα ποσοστημόρια έναντι συναδέλφων της ίδιας θέσης υπολογίζονται στον κώδικα. Δεν χρησιμοποιείται γλωσσικό μοντέλο.'], ['Check this, not a verdict', 'Ελέγξτε το, δεν είναι ετυμηγορία. Αποφασίζουν οι άνθρωποι.']];
-  const trs = (x) => { x = String(x ?? ''); if (PY.lang() === 'el') for (const [k, v] of SRV) if (x.startsWith(k)) return v; return x; };
+  // Greek for fixed server text, keyed by the exact English string; numbers inside reasons are handled by RULES. Unknown text stays English.
+  // Machine draft: a native Greek-speaking scout must review it in context before it is called reviewed.
+  const SRV = {
+    'Keyword rules extract what the note claims; percentiles among same-position peers are computed in code. No language model is used.': 'Κανόνες λέξεων-κλειδιών εξάγουν τι ισχυρίζεται η σημείωση· τα ποσοστημόρια έναντι συναδέλφων της ίδιας θέσης υπολογίζονται στον κώδικα. Δεν χρησιμοποιείται γλωσσικό μοντέλο.',
+    'Check this, not a verdict. Humans decide.': 'Ελέγξτε το, δεν είναι ετυμηγορία. Αποφασίζουν οι άνθρωποι.',
+    'Synthetic sample data. A language model (when on) only words rows already in the platform; code checks every claim. Not a forecast.': 'Συνθετικά δεδομένα δείγματος. Ένα γλωσσικό μοντέλο (όταν είναι ανοιχτό) απλώς διατυπώνει γραμμές που υπάρχουν ήδη στην πλατφόρμα· ο κώδικας ελέγχει κάθε ισχυρισμό. Δεν είναι πρόβλεψη.',
+    'AI-written, not a forecast': 'Γραμμένο από ΤΝ, όχι πρόβλεψη',
+    'Template report written by code from the rows. No AI model was used.': 'Αναφορά-πρότυπο γραμμένη από κώδικα με βάση τις γραμμές. Δεν χρησιμοποιήθηκε μοντέλο ΤΝ.',
+    'Check this (not a verdict): a scout note and the numbers may differ for good reasons.': 'Ελέγξτε το (δεν είναι ετυμηγορία): μια σημείωση σκάουτ και οι αριθμοί μπορεί να διαφέρουν για καλούς λόγους.',
+    'This metric is unknown for the player (unknown is not zero), so nothing can be compared.': 'Η μετρική αυτή είναι άγνωστη για τον παίκτη (το άγνωστο δεν είναι μηδέν), άρα δεν υπάρχει τίποτα να συγκριθεί.',
+  };
+  const RULES = [
+    [/^Only (\d+) comparable peers \(need (\d+)\): no percentile is computed\.$/, (m) => `Μόνο ${m[1]} συγκρίσιμοι συνάδελφοι της ίδιας θέσης (χρειάζονται ${m[2]}): δεν υπολογίζεται ποσοστημόριο.`],
+    [/^Player has (\d+) minutes in the latest season \(need (\d+)\): sample too thin to compare\.$/, (m) => `Ο παίκτης έχει ${m[1]} λεπτά στην τελευταία σεζόν (χρειάζονται ${m[2]}): το δείγμα είναι πολύ μικρό για σύγκριση.`],
+    [/^Note says strong, but the player is at percentile ([\d.]+) among (\d+) peers\.$/, (m) => `Η σημείωση λέει δυνατό, αλλά ο παίκτης βρίσκεται στο ποσοστημόριο ${m[1]} μεταξύ ${m[2]} συναδέλφων.`],
+    [/^Note says weak, but the player is at percentile ([\d.]+) among (\d+) peers\.$/, (m) => `Η σημείωση λέει αδύνατο, αλλά ο παίκτης βρίσκεται στο ποσοστημόριο ${m[1]} μεταξύ ${m[2]} συναδέλφων.`],
+    [/^Note and numbers point the same way \(percentile ([\d.]+) among (\d+) peers\)\.$/, (m) => `Η σημείωση και οι αριθμοί συμφωνούν (ποσοστημόριο ${m[1]} μεταξύ ${m[2]} συναδέλφων).`],
+    [/^percentile ([\d.]+) among (\d+) peers: neither clearly for nor against the note\.$/, (m) => `ποσοστημόριο ${m[1]} μεταξύ ${m[2]} συναδέλφων: ούτε υπέρ ούτε κατά της σημείωσης με σαφήνεια.`],
+  ];
+  const trs = (x) => { x = String(x ?? ''); if (PY.lang() !== 'el') return x; if (SRV[x]) return SRV[x]; for (const [re, fn] of RULES) { const m = re.exec(x); if (m) return fn(m); } return x; };
+  PY.greek = PY.greek || {}; PY.greek.scoutai = trs;
   const ui = { pos: 'CB', player: '', report: null, chk: null, busy: false };
   const REASON = () => ({ disabled: T('AI is off (no key)', 'Η ΤΝ είναι κλειστή (χωρίς κλειδί)'), cap_reached: T('Daily AI call cap reached', 'Συμπληρώθηκε το ημερήσιο όριο κλήσεων ΤΝ'), timeout: T('The model timed out', 'Το μοντέλο έληξε χρονικά'), canary_leak: T('Output rejected: it tried to reveal a protected token', 'Η έξοδος απορρίφθηκε: προσπάθησε να αποκαλύψει προστατευμένο διακριτικό'), not_json: T('Model did not return JSON', 'Το μοντέλο δεν επέστρεψε JSON'), schema: T('Model output did not match the schema', 'Η έξοδος του μοντέλου δεν ταίριαζε με το σχήμα'), no_verified_claims: T('No claim could be verified', 'Καμία διαπίστωση δεν επαληθεύτηκε'), bad_response: T('Bad model response', 'Κακή απάντηση μοντέλου'), network_error: T('Network error', 'Σφάλμα δικτύου') });
   const why = (r) => REASON()[r] || (r ? T('AI unavailable (', 'Η ΤΝ δεν είναι διαθέσιμη (') + r + ')' : '');
@@ -17,7 +36,7 @@
   }
   function reportCard(r) {
     if (!r) return `<div class="card"><h3>${esc(T('Report', 'Αναφορά'))}</h3><p class="sub">${esc(T('Pick a player and write a report. Each sentence is a claim tied to a row; it turns green when the number matches the row and red when it does not.', 'Διαλέξτε παίκτη και γράψτε αναφορά. Κάθε πρόταση είναι διαπίστωση δεμένη με μια γραμμή· γίνεται πράσινη όταν ο αριθμός ταιριάζει με τη γραμμή και κόκκινη όταν δεν ταιριάζει.'))}</p></div>`;
-    const tag = r.source === 'ai' ? `<span class="sa-ai">${esc(T('AI-written, not a forecast', 'Γραμμένο από ΤΝ, όχι πρόβλεψη'))} · ${esc(r.model)}</span>` : `<span class="pill">${esc(r.label)}</span>`;
+    const tag = r.source === 'ai' ? `<span class="sa-ai">${esc(T('AI-written, not a forecast', 'Γραμμένο από ΤΝ, όχι πρόβλεψη'))} · ${esc(r.model)}</span>` : `<span class="pill">${esc(trs(r.label))}</span>`;
     return `<div class="card"><h3>${esc(T('Report', 'Αναφορά'))} ${r.is_synthetic ? PY.syn : ''} ${tag}</h3>
       ${r.ai && r.ai.enabled && !r.ai.used ? `<p class="sub">${esc(T('The AI answer was not used (', 'Η απάντηση της ΤΝ δεν χρησιμοποιήθηκε ('))}${esc(why(r.ai.reason))}${esc(T('); this is the code-written template instead.', '). Εμφανίζεται το πρότυπο που γράφεται από κώδικα.'))}</p>` : ''}
       <p class="sub">${r.counts.verified} ${esc(T('verified', 'επαληθευμένες'))} · ${r.counts.unsupported} ${esc(T('unsupported', 'χωρίς υποστήριξη'))} · ${r.counts.dropped} ${esc(T('dropped (text not tied to a claim)', 'απορρίφθηκαν (κείμενο χωρίς δέσιμο σε διαπίστωση)'))}. ${esc(r.notice)}</p>
@@ -28,7 +47,7 @@
   function chkCard(c) {
     if (!c) return '';
     return `<div class="card"><h3>${esc(T('Note versus numbers', 'Σημείωση έναντι αριθμών'))} ${c.is_synthetic ? PY.syn : ''}</h3><p class="sub">${esc(trs(c.method))} ${esc(trs(c.notice))}</p>
-      ${c.results.length ? c.results.map(r => `<div class="sa-chk ${r.status}"><b>${esc(r.status === 'check_this' ? T('CHECK THIS', 'ΕΛΕΓΞΤΕ ΤΟ') : r.status === 'abstain' ? T('ABSTAIN', 'ΧΩΡΙΣ ΥΠΟΛΟΓΙΣΜΟ') : r.status === 'consistent' ? T('CONSISTENT', 'ΣΥΜΦΩΝΕΙ') : r.status === 'inconclusive' ? T('INCONCLUSIVE', 'ΑΣΥΜΠΕΡΑΣΤΟ') : r.status.toUpperCase())}</b> · ${esc(T('note says', 'η σημείωση λέει ότι'))} ${esc(r.metric)} ${esc(T('is', 'είναι'))} ${esc(r.direction === 'high' ? T('strong', 'δυνατό') : T('weak', 'αδύνατο'))} ("${esc(r.phrase)}")<div class="sub">${esc(r.reason)}</div></div>`).join('') 
+      ${c.results.length ? c.results.map(r => `<div class="sa-chk ${r.status}"><b>${esc(r.status === 'check_this' ? T('CHECK THIS', 'ΕΛΕΓΞΤΕ ΤΟ') : r.status === 'abstain' ? T('ABSTAIN', 'ΧΩΡΙΣ ΥΠΟΛΟΓΙΣΜΟ') : r.status === 'consistent' ? T('CONSISTENT', 'ΣΥΜΦΩΝΕΙ') : r.status === 'inconclusive' ? T('INCONCLUSIVE', 'ΑΣΥΜΠΕΡΑΣΤΟ') : r.status.toUpperCase())}</b> · ${esc(T('note says', 'η σημείωση λέει ότι'))} ${esc(r.metric)} ${esc(T('is', 'είναι'))} ${esc(r.direction === 'high' ? T('strong', 'δυνατό') : T('weak', 'αδύνατο'))} ("${esc(r.phrase)}")<div class="sub">${esc(trs(r.reason))}</div></div>`).join('') 
         : `<div class="sa-chk abstain"><b>${esc(T('NO CLAIMS EXTRACTED', 'ΔΕΝ ΕΞΗΧΘΗΚΕ ΔΙΑΠΙΣΤΩΣΗ'))}</b>${c.no_claims_reason ? `<div class="sub">${esc(T(c.no_claims_reason.en, c.no_claims_reason.el))}</div>` : ''}</div>`}</div>`;
   }
   async function page() {

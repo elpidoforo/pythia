@@ -4,6 +4,8 @@
   const { $, esc, api, msg, syn } = PY;
   // EN and GR strings come from T(en, el). Server notes are English; trs() gives the Greek for the fixed and the patterned ones and leaves the rest as sent.
   const T = (en, el) => (PY.lang() === 'el' ? el : en);
+  // Greek is a machine draft: a native Greek-speaking scout must review it in context before it is called reviewed. Unknown text stays English.
+  const MKEY = { m_prog_passes: 'προωθητικές πάσες', m_aerials_won: 'κερδισμένες αερομαχίες', m_def_actions: 'αμυντικές ενέργειες', m_final_third_passes: 'πάσες στο τελευταίο τρίτο', m_av90: 'AV90' };
   const RULES = [
     [/^Synthetic sample: invented players/, () => 'Συνθετικό δείγμα: επινοημένοι παίκτες και αριθμοί, όχι πραγματικά πρόσωπα'],
     [/^Cross-league comparison ignores league strength/, () => 'Η σύγκριση μεταξύ πρωταθλημάτων αγνοεί τη δύναμη του πρωταθλήματος: κάθε παίκτης τυποποιείται έναντι της δικής του θέσης και ομάδας πρωταθλημάτων, άρα υψηλό z σε πιο αδύναμο πρωτάθλημα μετράει όσο σε πιο δυνατό.'],
@@ -20,14 +22,20 @@
     [/^Action value \(AV90\) is highly correlated/, () => 'Η αξία ενεργειών (AV90) έχει υψηλή συσχέτιση με τις προωθητικές πάσες: συσχετισμένες, όχι ανεξάρτητες, άρα η προωθητική πάσα μετράει περίπου δύο φορές. Η συσχέτιση για την εμφανιζόμενη ομάδα υπολογίζεται στον κώδικα και αναφέρεται σε κάθε αποτέλεσμα.'],
     [/^Cosine compares the shape of a profile/, () => 'Το συνημίτονο συγκρίνει το σχήμα ενός προφίλ, όχι το μέγεθός του. Στόχος κοντά στον μέσο όρο ή γείτονας με πολύ διαφορετικό μέγεθος σημειώνεται ως "προφίλ χαμηλής αντίθεσης" και η απόστασή του φαίνεται δίπλα στο συνημίτονο.'],
     [/^Not validated on real football data/, () => 'Δεν έχει επικυρωθεί σε πραγματικά δεδομένα ποδοσφαίρου. Το δείγμα εδώ είναι συνθετικό.'],
+    [/^proposed for our product \(idea from the MIT-licensed Paulj1989\/player-similarities; no code copied\)$/, () => 'προτεινόμενο για το προϊόν μας (ιδέα από το Paulj1989/player-similarities με άδεια MIT· δεν αντιγράφηκε κώδικας)'],
+    [/^(\d+) min is below the (\d+) min threshold$/, (m) => `${m[1]} λεπτά, κάτω από το όριο των ${m[2]} λεπτών`],
+    [/^only (\d+) usable players in group "([^"]*)"; at least (\d+) are needed to standardise$/, (m) => `μόνο ${m[1]} αξιοποιήσιμοι παίκτες στην ομάδα "${m[2]}"· χρειάζονται τουλάχιστον ${m[3]} για τυποποίηση`],
+    [/^missing metric: (.+)$/, (m) => 'λείπει μετρική: ' + m[1].split(', ').map(k => MKEY[k] || k).join(', ')],
+    [/^(.+) has no season row for (.+), so no similarity is shown\.$/, (m) => `Ο παίκτης ${m[1]} δεν έχει γραμμή σεζόν για ${m[2]}, άρα δεν εμφανίζεται ομοιότητα.`],
     [/^No other usable player/, () => 'Δεν υπάρχει άλλος αξιοποιήσιμος παίκτης στην ίδια θέση για σύγκριση.'],
   ];
   const trs = (x) => { x = String(x ?? ''); if (PY.lang() === 'el') for (const [re, fn] of RULES) { const m = re.exec(x); if (m) return fn(m); } return x; };
+  PY.greek = PY.greek || {}; PY.greek.similar = trs;
   const ui = { id: null, k: 5, min: 900 };
   const SHORT = (k) => ({ m_prog_passes: T('Prog. passes', 'Προωθ. πάσες'), m_aerials_won: T('Aerials won', 'Κερδισμένα αερ.'), m_def_actions: T('Def. actions', 'Αμυντ. ενέργειες'), m_final_third_passes: T('Final-3rd passes', 'Πάσες τελ. τρίτου'), m_av90: 'AV/90' })[k];
   const zs = (v) => (v == null ? `<span class="rt-unk">${esc(T('unknown', 'άγνωστο'))}</span>` : (v > 0 ? '+' : '') + v.toFixed(2));
   function result(r) {
-    if (r.abstain) return `<div class="banner">${esc(T('Abstains', 'Δεν υπολογίστηκε'))}: ${esc(r.reason)}</div>`;
+    if (r.abstain) return `<div class="banner">${esc(T('Abstains', 'Δεν υπολογίστηκε'))}: ${esc(trs(r.reason))}</div>`;
     const keys = r.metrics, t = r.target;
     return `<div class="sub">${esc(t.name)} · ${esc(t.position)} · ${esc(t.league || '')} · ${t.minutes} ${esc(T('min', 'λεπτά'))}. ${esc(T('Values are z-scores within position and league group.', 'Οι τιμές είναι z-scores εντός θέσης και ομάδας πρωταθλημάτων.'))}${t.low_contrast ? ` <span class="pill p-gold">${esc(T('low-contrast profile', 'προφίλ χαμηλής αντίθεσης'))}</span>` : ''}</div>
     <table style="margin-top:8px"><thead><tr><th>#</th><th>${esc(T('Player', 'Παίκτης'))}</th><th>${esc(T('League', 'Πρωτάθλημα'))}</th><th class="rt-num">${esc(T('Min', 'Λεπτά'))}</th><th class="rt-num">${esc(T('Cosine', 'Συνημίτονο'))}</th><th class="rt-num" title="${esc(T('Euclidean distance between the z profiles; smaller is closer, and it shows size differences that cosine hides', 'Ευκλείδεια απόσταση των προφίλ z· μικρότερη σημαίνει πιο κοντά και δείχνει διαφορές μεγέθους που κρύβει το συνημίτονο'))}">${esc(T('Distance', 'Απόσταση'))}</th>${keys.map(k => `<th class="rt-num">${esc(SHORT(k))}<div class="sub">z (${esc(T('raw', 'ακατ.'))})</div></th>`).join('')}</tr></thead><tbody>
@@ -38,13 +46,13 @@
   }
   function excluded(list) {
     if (!list.length) return `<span class="sub">${esc(T('None.', 'Κανένας.'))}</span>`;
-    return `<div class="ta-insuff" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px 14px;font-size:12px">${list.slice(0, 18).map(x => `<div style="padding:5px 8px;border-radius:8px;border:1px dashed rgba(242,184,75,.35);color:var(--mut)"><b style="color:var(--text)">${esc(x.name)}</b> ${x.minutes ?? esc(T('unknown', 'άγνωστο'))} ${esc(T('min', 'λεπτά'))}<br>${esc(x.reasons[0])}</div>`).join('')}</div>${list.length > 18 ? `<div class="sub">+${list.length - 18} ${esc(T('more not shown', 'ακόμη δεν εμφανίζονται'))}</div>` : ''}`;
+    return `<div class="ta-insuff" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px 14px;font-size:12px">${list.slice(0, 18).map(x => `<div style="padding:5px 8px;border-radius:8px;border:1px dashed rgba(242,184,75,.35);color:var(--mut)"><b style="color:var(--text)">${esc(x.name)}</b> ${x.minutes ?? esc(T('unknown', 'άγνωστο'))} ${esc(T('min', 'λεπτά'))}<br>${esc(trs(x.reasons[0]))}</div>`).join('')}</div>${list.length > 18 ? `<div class="sub">+${list.length - 18} ${esc(T('more not shown', 'ακόμη δεν εμφανίζονται'))}</div>` : ''}`;
   }
   PY.register('similar', 'Similar Players', 62, 'Recruit', async () => {
     const o = await api('/similar/overview?min_minutes=' + ui.min), usable = o.players.filter(p => p.usable);
     if (!usable.find(p => p.id === ui.id)) ui.id = (o.example && o.example.player_id) || (usable[0] && usable[0].id) || null;
     PY.shell('similar', `${PY.head(T('Similar Player Finder', 'Εύρεση Παρόμοιων Παικτών'), T('Find players with a similar per-90 profile, standardised within position and league group. Treat a match as a place to start looking, never as a replacement verdict.', 'Βρείτε παίκτες με παρόμοιο προφίλ ανά 90, τυποποιημένο εντός θέσης και ομάδας πρωταθλημάτων. Μια ταύτιση είναι σημείο εκκίνησης της αναζήτησης, ποτέ ετυμηγορία αντικατάστασης.'))}
-    <div class="rt-wrap"><div class="row" style="gap:8px"><span class="pill p-violet">${esc(o.evidence_label)}</span>${syn}</div>
+    <div class="rt-wrap"><div class="row" style="gap:8px"><span class="pill p-violet">${esc(trs(o.evidence_label))}</span>${syn}</div>
       <div class="card"><div class="rt-ctl"><label>${esc(T('Player', 'Παίκτης'))} <select id="sm-p">${usable.map(p => `<option value="${esc(p.id)}" ${p.id === ui.id ? 'selected' : ''}>${esc(p.name)} (${esc(p.position)}, ${esc(p.league_group || '')})</option>`).join('')}</select></label>
         <label>${esc(T('Neighbours', 'Γείτονες'))} <select id="sm-k">${[3, 5, 8, 12].map(k => `<option ${k === ui.k ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
         <label>${esc(T('Minimum minutes', 'Ελάχιστα λεπτά'))} <input id="sm-m" type="number" min="0" max="5000" step="100" value="${ui.min}" style="width:90px"></label>

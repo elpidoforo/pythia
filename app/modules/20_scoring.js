@@ -7,6 +7,37 @@ CREATE TABLE arbitration (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, brief_id
 CREATE TABLE flags (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, player_id TEXT NOT NULL, kind TEXT NOT NULL, detail TEXT NOT NULL, evidence_label TEXT NOT NULL, raised_by TEXT NOT NULL, ts TEXT NOT NULL);
 CREATE TABLE video_verdicts (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, player_id TEXT NOT NULL, clip_ref TEXT NOT NULL, verdict TEXT NOT NULL, note TEXT, scout_id TEXT NOT NULL, ts TEXT NOT NULL);
 `);
+const A = require('./87_assignments');
+function playerOrThrow(tenant, id) { const p = q.get('SELECT id FROM players WHERE id=? AND tenant_id=?', id, tenant); if (!p) throw new HttpError(404, 'Player not found'); return p; }
+const httpUrl = (u) => (typeof u === 'string' && /^https?:\/\//i.test(u) ? u : null);
+// Fixture is the match id where the clip index records one; the timestamp is the minute. Unknown stays null, never zero.
+function clipsFor(tenant, pid) {
+  try { require('../lib/collectors').ensure('clips', tenant); } catch { /* synthetic clip index is optional */ }
+  const url = (ref) => { const t = q.get("SELECT clip_url FROM cliptag_tags WHERE tenant_id=? AND clip_ref=? AND clip_url IS NOT NULL ORDER BY rowid DESC LIMIT 1", tenant, ref); return t ? httpUrl(t.clip_url) : null; };
+  const out = q.all('SELECT id, clip_ref, match_id, minute, tag, length_s, has_video, is_synthetic FROM clips WHERE tenant_id=? AND player_id=? ORDER BY id', tenant, pid)
+    .map(c => ({ id: c.id, clip_ref: c.clip_ref, fixture: c.match_id || null, minute: c.minute == null ? null : c.minute, tag: c.tag, length_s: c.length_s, has_video: !!c.has_video, is_synthetic: !!c.is_synthetic, url: url(c.clip_ref), source: 'clip index' }));
+  const seen = new Set(out.map(c => c.clip_ref));
+  for (const t of q.all('SELECT clip_ref, MIN(minute) AS minute FROM cliptag_tags WHERE tenant_id=? AND player_id=? GROUP BY clip_ref ORDER BY clip_ref', tenant, pid)) {
+    if (seen.has(t.clip_ref)) continue;
+    const row = q.get('SELECT match_id, is_synthetic FROM clips WHERE tenant_id=? AND clip_ref=?', tenant, t.clip_ref);
+    out.push({ id: null, clip_ref: t.clip_ref, fixture: row ? row.match_id || null : null, minute: t.minute, tag: null, length_s: null, has_video: false, is_synthetic: row ? !!row.is_synthetic : false, url: url(t.clip_ref), source: 'clip tagger' });
+  }
+  return out;
+}
+// A verdict names a clip (by clip index id or by clip_ref) that is tied to this player. A clip tied only to another player is refused.
+function tiedClip(tenant, pid, body) {
+  const ref = body.clip_id ? (q.get('SELECT clip_ref FROM clips WHERE id=? AND tenant_id=?', String(body.clip_id), tenant) || {}).clip_ref : (typeof body.clip_ref === 'string' ? body.clip_ref.trim() : '');
+  if (!ref) throw new HttpError(422, 'A verdict needs a clip tied to this player. Choose one of the player\'s clips, or request film.', { code: 'clip_required' });
+  const mine = clipsFor(tenant, pid).find(c => c.clip_ref === ref);
+  if (mine) return mine;
+  const other = q.get('SELECT player_id FROM clips WHERE tenant_id=? AND clip_ref=?', tenant, ref) || q.get('SELECT player_id FROM cliptag_tags WHERE tenant_id=? AND clip_ref=? AND player_id IS NOT NULL LIMIT 1', tenant, ref);
+  if (other) throw new HttpError(422, 'That clip belongs to another player and cannot support this verdict', { code: 'clip_other_player' });
+  throw new HttpError(422, 'That clip is not tied to this player. Choose one of the player\'s clips, or request film.', { code: 'clip_not_tied' });
+}
+function filmRequests(tenant, pid) {
+  return q.all("SELECT t.id, t.status, t.owner, t.due_date, t.created_at, u.name AS owner_name, u.role AS owner_role FROM assignment_tasks t LEFT JOIN users u ON u.id=t.owner AND u.tenant_id=t.tenant_id WHERE t.tenant_id=? AND t.kind='missing_film' AND t.player_id=? ORDER BY t.rowid DESC", tenant, pid)
+    .map(t => ({ ...t, due_known: !!t.due_date, due_date: t.due_date || null }));
+}
 const LABELS = ['club-confirmed', 'vendor-described', 'research-method', 'proposed for our product', 'unknown'];
 const LEGACY = { proposed: 'proposed for our product' }; // old label, same meaning
 // Transparent baseline "model score": z-scored role metrics, 0-100. Not a forecast. Computed from the player's latest season.
@@ -61,12 +92,33 @@ function register(router) {
     const id = uid('fl'); q.run('INSERT INTO flags VALUES(?,?,?,?,?,?,?,?)', id, tenant, params.id, body.kind || 'general', body.detail, body.evidence_label, user.id, now());
     audit.log(tenant, user.id, 'flag.raise', 'player', params.id, { kind: body.kind, label: body.evidence_label }); return { id };
   });
-  router.post('/players/:id/verdicts', 'video.clip', ({ tenant, user, params, body }) => {
-    if (!q.get('SELECT 1 AS x FROM players WHERE id=? AND tenant_id=?', params.id, tenant)) throw new HttpError(404, 'Player not found');
-    if (!['pass', 'watch', 'reject'].includes(body.verdict)) throw new HttpError(400, 'verdict pass|watch|reject');
-    const id = uid('vv'); q.run('INSERT INTO video_verdicts VALUES(?,?,?,?,?,?,?,?)', id, tenant, params.id, body.clip_ref || 'unreferenced', body.verdict, body.note || null, user.id, now());
-    audit.log(tenant, user.id, 'video.verdict', 'player', params.id, { verdict: body.verdict }); return { id };
+  // Clips that may support a verdict for this player: clip rows for the player, plus clip refs tagged to the player in the Clip Tagger.
+  router.get('/players/:id/clips', 'video.view', ({ tenant, user, params }) => {
+    playerOrThrow(tenant, params.id);
+    return { player_id: params.id, clips: clipsFor(tenant, params.id), film_requests: filmRequests(tenant, params.id), can_request: auth.can(user, 'video.clip'),
+      note: 'Only clips tied to this player can support the verdict. A clip reference is metadata; the server never opens it.' };
   });
-  router.get('/players/:id/verdicts', 'video.view', ({ tenant, params }) => q.all('SELECT * FROM video_verdicts WHERE player_id=? AND tenant_id=?', params.id, tenant));
+  router.post('/players/:id/verdicts', 'video.clip', ({ tenant, user, params, body }) => {
+    playerOrThrow(tenant, params.id); body = body || {};
+    if (!['pass', 'watch', 'reject'].includes(body.verdict)) throw new HttpError(400, 'verdict pass|watch|reject');
+    const clip = tiedClip(tenant, params.id, body);
+    if (body.note != null && (typeof body.note !== 'string' || body.note.length > 500)) throw new HttpError(422, 'note must be text of at most 500 characters');
+    const note = body.note ? body.note : null, id = uid('vv');
+    q.tx(() => { q.run('INSERT INTO video_verdicts VALUES(?,?,?,?,?,?,?,?)', id, tenant, params.id, clip.clip_ref, body.verdict, note, user.id, now());
+      audit.log(tenant, user.id, 'video.verdict', 'player', params.id, { verdict: body.verdict, clip_ref: clip.clip_ref }); });
+    return { id, clip };
+  });
+  // No linked footage: ask for it through the Assignments queue (kind missing_film). The requester owns the task; the due date may stay unknown.
+  router.post('/players/:id/film-request', 'video.clip', ({ tenant, user, params, body }) => {
+    playerOrThrow(tenant, params.id); body = body || {};
+    const open = q.get("SELECT id FROM assignment_tasks WHERE tenant_id=? AND kind='missing_film' AND player_id=? AND status IN ('open','in_progress','handed_over') ORDER BY rowid LIMIT 1", tenant, params.id);
+    if (open) return { id: open.id, created: false, film_requests: filmRequests(tenant, params.id) };
+    const r = A.createTask(tenant, user, { kind: 'missing_film', player_id: params.id, owner: user.id, due_date: body.due_date || null, note: body.note }, { anyOwnerRole: true });
+    return { id: r.id, created: true, due_known: r.due_known, film_requests: filmRequests(tenant, params.id) };
+  });
+  router.get('/players/:id/verdicts', 'video.view', ({ tenant, params }) => q.all('SELECT * FROM video_verdicts WHERE player_id=? AND tenant_id=? ORDER BY ts DESC, rowid DESC', params.id, tenant).map(v => {
+    const u = q.get('SELECT name, role FROM users WHERE id=? AND tenant_id=?', v.scout_id, tenant), c = clipsFor(tenant, params.id).find(x => x.clip_ref === v.clip_ref);
+    return { ...v, scout_name: u ? u.name : null, scout_role: u ? u.role : null, clip: c || null, clip_tied: !!c };
+  }));
 }
 module.exports = { register, modelScore };

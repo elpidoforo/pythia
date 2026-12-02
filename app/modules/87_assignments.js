@@ -184,6 +184,18 @@ function ensure(tenant) {
 }
 
 // ---------------------------------------------------------------- routes
+// Shared by POST /assignments and the scouting "request film" action. opts.anyOwnerRole lets the requester own the task even without a club-side
+// analyst role (a scout asking for film owns that request; nothing restricted is attached by creating a task).
+function createTask(tenant, user, b, opts = {}) {
+  const kind = b.kind == null ? 'missing_film' : b.kind; if (!KINDS.includes(kind)) throw new HttpError(422, `kind must be one of ${KINDS.join(', ')}`);
+  const player = b.player_id ? q.get('SELECT id,name FROM players WHERE id=? AND tenant_id=?', String(b.player_id), tenant) : null; if (b.player_id && !player) throw new HttpError(422, 'player_id is not a player of this workspace');
+  if (kind === 'missing_film' && !player) throw new HttpError(422, 'A missing-film task needs the player it is about');
+  const title = cleanText(b.title, 160, 'title', kind === 'other'), owner = opts.anyOwnerRole ? (userRow(tenant, b.owner) || ownerOrThrow(tenant, b.owner, 'owner')) : ownerOrThrow(tenant, b.owner, 'owner'), due = dueOrThrow(b.due_date), note = cleanText(b.note, 500, 'note', false);
+  const id = uid('asg'), ts = now();
+  q.tx(() => { overCap('assignments', q.get('SELECT COUNT(*) AS n FROM assignment_tasks WHERE tenant_id=?', tenant).n, CAPS.tasks()); q.run('INSERT INTO assignment_tasks VALUES(?,?,?,?,?,?,?,?,?,?,?,?,0,NULL)', id, tenant, kind, title, player ? player.id : null, owner.id, due, 'open', note, user.id, ts, ts);
+    audit.log(tenant, user.id, 'assignments.create', 'assignment', id, { kind, player_id: player ? player.id : null, owner: owner.id, due_date: due }); });
+  return { ok: true, id, status: 'open', due_known: due != null, note: due == null ? 'Due date is unknown. It is shown as unknown and never counted as overdue.' : null };
+}
 function register(router) {
   router.get('/assignments/overview', 'assignments.view', ({ tenant, user, query }) => {
     ensure(tenant);
@@ -223,16 +235,7 @@ function register(router) {
     const u = q.get('SELECT * FROM assignment_uploads WHERE id=? AND tenant_id=?', id, tenant), rights = uploadRights_(tenant, u);
     return { ok: true, id, restricted: !!u.restricted, rights, location: rights.restricted ? 'club_queue' : 'shared_uploads' };
   });
-  router.post('/assignments', 'assignments.write', ({ tenant, user, body }) => {
-    const b = body || {}, kind = b.kind == null ? 'missing_film' : b.kind; if (!KINDS.includes(kind)) throw new HttpError(422, `kind must be one of ${KINDS.join(', ')}`);
-    const player = b.player_id ? q.get('SELECT id,name FROM players WHERE id=? AND tenant_id=?', String(b.player_id), tenant) : null; if (b.player_id && !player) throw new HttpError(422, 'player_id is not a player of this workspace');
-    if (kind === 'missing_film' && !player) throw new HttpError(422, 'A missing-film task needs the player it is about');
-    const title = cleanText(b.title, 160, 'title', kind === 'other'), owner = ownerOrThrow(tenant, b.owner, 'owner'), due = dueOrThrow(b.due_date), note = cleanText(b.note, 500, 'note', false);
-    const id = uid('asg'), ts = now();
-    q.tx(() => { overCap('assignments', q.get('SELECT COUNT(*) AS n FROM assignment_tasks WHERE tenant_id=?', tenant).n, CAPS.tasks()); q.run('INSERT INTO assignment_tasks VALUES(?,?,?,?,?,?,?,?,?,?,?,?,0,NULL)', id, tenant, kind, title, player ? player.id : null, owner.id, due, 'open', note, user.id, ts, ts);
-      audit.log(tenant, user.id, 'assignments.create', 'assignment', id, { kind, player_id: player ? player.id : null, owner: owner.id, due_date: due }); });
-    return { ok: true, id, status: 'open', due_known: due != null, note: due == null ? 'Due date is unknown. It is shown as unknown and never counted as overdue.' : null };
-  });
+  router.post('/assignments', 'assignments.write', ({ tenant, user, body }) => createTask(tenant, user, body || {}));
   router.get('/assignments/:id', 'assignments.view', ({ tenant, user, params, query }) => { ensure(tenant); const t = getTask(tenant, params.id), clock = clockFor(tenant, query); return { clock, task: taskView(tenant, t, clock.as_of, true, auth.can(user, 'player.view')), notes: NOTES }; });
   router.post('/assignments/:id/evidence', 'assignments.write', ({ tenant, user, params, body }) => {
     const t = getTask(tenant, params.id), b = body || {}; if (t.status === 'done') throw new HttpError(422, 'A done task takes no new evidence');
@@ -282,4 +285,4 @@ function register(router) {
     return { ok: true, id, seq, from_owner: t.owner, to_owner: to.id, due_date: due, evidence: ok, withheld, status: 'handed_over' };
   });
 }
-module.exports = { register, ensure, effective, workload, uploadRights, validDate, latestDataDate, CLUB_ROLES };
+module.exports = { register, ensure, createTask, resolveRef, effective, workload, uploadRights, validDate, latestDataDate, CLUB_ROLES };

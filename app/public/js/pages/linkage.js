@@ -27,6 +27,7 @@
     [/^Precision and recall below/, () => 'Η ακρίβεια και η ανάκληση παρακάτω υπολογίζονται έναντι συνθετικής αλήθειας που παρήγαγε η ίδια η ενότητα, με θόρυβο της επιλογής της. Δείχνουν τη μέθοδο σε επινοημένα δεδομένα και δεν λένε τίποτα για ακρίβεια σε πραγματικά δεδομένα συλλόγου ή πρωταθλήματος.'],
   ];
   const trs = (x) => { x = String(x ?? ''); if (PY.lang() !== 'el') return x; for (const [re, fn] of EL_RULES) { const m = re.exec(x); if (m) return fn(m); } return x; };
+  PY.greek = PY.greek || {}; PY.greek.linkage = trs;
   const FIELD_EL = { name: 'όνομα', dob: 'ημ. γέννησης', club: 'σύλλογος' }, LEVEL_EL = { different: 'διαφορετικό', fuzzy: 'αδύναμη ομοιότητα', close: 'κοντινό', exact: 'ίδιο', partial: 'μερικό', same: 'ίδιος' };
   const fld = (x) => (PY.lang() === 'el' && FIELD_EL[x]) || x, lvl = (x) => (PY.lang() === 'el' && LEVEL_EL[x]) || x;
   const COL = { match: 'p-teal', review: 'p-gold', 'non-match': 'p-grey', abstain: 'p-red' };

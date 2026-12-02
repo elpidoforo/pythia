@@ -1,9 +1,30 @@
 'use strict';
 // Rights Register (restricted data not exportable), Identity Resolver (unmatched held), Coverage Auditor, Club-Owned Export, Vortex data.
-const { q, migrate } = require('../lib/db'); const { uid, now, HttpError } = require('../lib/util'); const audit = require('../lib/audit');
+const auth = require('../lib/auth'); const { q, migrate } = require('../lib/db'); const { uid, now, HttpError } = require('../lib/util'); const audit = require('../lib/audit');
 migrate('rights_001', `CREATE TABLE identity_queue (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, source_id TEXT NOT NULL, raw_name TEXT NOT NULL, raw_dob TEXT, candidate_player_id TEXT, status TEXT NOT NULL, ts TEXT NOT NULL);`);
 function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, ''); }
 const fs = require('node:fs'), path = require('node:path');
+// Own-squad centre-backs (ids sq_*) are excluded; only CB records are drawn. Names need player.view; minors are initials unless minor.view.
+const STAGES_V = ['unassigned', 'long_list', 'shortlist', 'approached', 'negotiating', 'signed', 'rejected'];
+function vortexView(tenant, user, briefId) {
+  let brief = null;
+  if (briefId) { brief = q.get('SELECT id,title FROM briefs WHERE id=? AND tenant_id=?', String(briefId), tenant); if (!brief) throw new HttpError(404, 'Brief not found'); }
+  const see = auth.can(user, 'player.view');
+  const players = q.all("SELECT p.id,p.name,p.position,p.minor,c.name AS club FROM players p LEFT JOIN clubs c ON c.id=p.club_id WHERE p.tenant_id=? AND p.position='CB' AND p.id NOT LIKE 'sq\\_%' ESCAPE '\\' ORDER BY p.id", tenant);
+  const fr = brief ? q.all('SELECT player_id,stage,owner FROM funnel WHERE tenant_id=? AND brief_id=?', tenant, brief.id) : q.all('SELECT player_id,stage,owner FROM funnel WHERE tenant_id=?', tenant);
+  const fun = Object.fromEntries(fr.map(f => [f.player_id, f]));
+  const cols = q.all('PRAGMA table_info(decisions)').map(c => c.name), hasReview = cols.includes('review_date');
+  const dots = players.map(p => ({ id: see ? p.id : auth.aliasId(tenant, p.id), name: see ? auth.playerName(user, p) : null, stage: fun[p.id] ? fun[p.id].stage : 'unassigned' }));
+  const short = players.filter(p => fun[p.id] && fun[p.id].stage === 'shortlist');
+  const rows = !see ? [] : short.map(p => {
+    const d = q.get(`SELECT state,ts,reason${hasReview ? ',review_date' : ''} FROM decisions WHERE tenant_id=?${brief ? ' AND brief_id=?' : ''} AND player_id=? ORDER BY ts DESC, rowid DESC LIMIT 1`, ...[tenant, ...(brief ? [brief.id] : []), p.id]);
+    return { id: p.id, name: auth.playerName(user, p), initials_only: auth.isMinor(p) && !auth.can(user, 'minor.view'), club: p.club || null, position: p.position || null, stage: 'shortlist', owner: fun[p.id].owner || null,
+      next_action: d && d.review_date ? { kind: 'review', date: d.review_date } : null, last_decision: d ? { state: d.state, ts: d.ts, reason: d.reason || null } : null };
+  });
+  return { is_synthetic: true, stages: STAGES_V, dots,
+    scope: { position: 'CB', own_squad_excluded: true, brief: brief ? { id: brief.id, title: brief.title } : null },
+    shortlist: { count: short.length, names_hidden: !see, rows } };
+}
 function register(router) {
   // Reference registry of REAL data sources researched on 2 Dec 2026 (not workspace data, not synthetic). Read-only.
   router.get('/registry', 'rights.view', () => {
@@ -40,11 +61,7 @@ function register(router) {
     audit.log(tenant, user.id, 'export.players', 'export', null, { rows: rows.length, withheld_sources: restricted });
     return { is_synthetic: true, exported_rows: rows.length, withheld_sources: restricted, withheld_note: 'Rows from sources whose licence does not allow export are excluded. Synthetic sample data: not real players.', rows };
   });
-  // Vortex: one dot per real record in the DB, positioned by funnel stage.
-  router.get('/vortex', 'pool.view', ({ tenant }) => {
-    const players = q.all("SELECT id,name FROM players WHERE tenant_id=? AND position='CB' AND id NOT LIKE 'sq\\_%' ESCAPE '\\'", tenant);
-    const stage = Object.fromEntries(q.all('SELECT player_id,stage FROM funnel WHERE tenant_id=?', tenant).map(f => [f.player_id, f.stage]));
-    return { is_synthetic: true, stages: ['unassigned', 'long_list', 'shortlist', 'approached', 'negotiating', 'signed', 'rejected'], dots: players.map(p => ({ id: p.id, name: p.name, stage: stage[p.id] || 'unassigned' })) };
-  });
+  // Vortex: one dot per real record in the DB, positioned by funnel stage. ?brief=ID limits the stage to that brief's funnel and adds the named shortlist.
+  router.get('/vortex', 'pool.view', ({ tenant, user, query }) => vortexView(tenant, user, query && query.brief));
 }
-module.exports = { register };
+module.exports = { register, vortexView };

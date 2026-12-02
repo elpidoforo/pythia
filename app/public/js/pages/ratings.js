@@ -4,20 +4,44 @@
   const { esc, api, syn } = PY;
   // EN and GR strings come from T(en, el). Server text (labels, scale note, not-shown list) is English; trs() gives the Greek for the fixed ones and leaves the rest as sent.
   const T = (en, el) => (PY.lang() === 'el' ? el : en);
-  const SRV = [
-    ['Synthetic sample: invented League A results', 'Συνθετικό δείγμα: επινοημένα αποτελέσματα του Πρωταθλήματος Α (η γεννήτρια δεν δίνει σε καμία ομάδα ενσωματωμένη δύναμη, άρα οι διαφορές βαθμολογίας είναι τυχαίες), όχι πραγματικοί αγώνες'],
-    ['Real open fixtures from t_open', 'Πραγματικές ανοιχτές αναμετρήσεις από το t_open, προσαρμοσμένες ξεχωριστά από το συνθετικό δείγμα. Κάθε ομάδα δηλώνει την πηγή και την άδειά της.'],
-    ['No real open fixtures ingested', 'Δεν έχουν εισαχθεί ακόμη πραγματικές ανοιχτές αναμετρήσεις (τρέξτε την τροφοδοσία αναμετρήσεων). Τίποτα δεν εμφανίζεται στη θέση τους.'],
-    ['attack > 0 scores more', 'attack > 0 σκοράρει περισσότερο από τον μέσο όρο, defence > 0 δέχεται λιγότερα· και τα δύο σε λογαριθμική κλίμακα γκολ. net = attack + defence.'],
-    ['Attacking per-90 metrics', 'Επιθετικές μετρικές ανά 90: προσαρμοσμένο = ακατέργαστο / opp_defence_factor (παράγοντας > 1 σημαίνει ότι η ομάδα αντιμετώπισε πιο ευάλωτες άμυνες από τον μέσο όρο, άρα οι ακατέργαστοι αριθμοί υποβαθμίζονται). Οι παράγοντες χρησιμοποιούν τους αγώνες της προσαρμογής· τα λεπτά και οι αγώνες στις γραμμές παικτών μπορεί να διαφέρουν.'],
-    ['Ratings come from final scores', 'Οι βαθμολογίες προκύπτουν μόνο από τελικά σκορ. Δεν βλέπουν ποιότητα ευκαιριών, συνθέσεις, τραυματισμούς, τακτική ή κόκκινες κάρτες.'],
-    ['A rating describes the results', 'Μια βαθμολογία περιγράφει τα αποτελέσματα αυτών των δεδομένων. Δεν είναι πρόβλεψη δύναμης για την επόμενη σεζόν και δεν έχει επικυρωθεί σε πραγματικά δεδομένα ποδοσφαίρου.'],
-    ['Intervals are bootstrap intervals', 'Τα διαστήματα είναι bootstrap πάνω στους αγώνες αυτών των δεδομένων: θόρυβος δειγματοληψίας υπό το μοντέλο μόνο. Αγνοούν το σφάλμα του μοντέλου.'],
-    ['The player adjustment is', 'Η προσαρμογή παίκτη είναι διαφανής κλιμάκωση με βάση τη δυσκολία προγράμματος, όχι μετρημένη αιτιώδης επίδραση. Οι ακατέργαστοι αριθμοί φαίνονται πάντα.'],
-    ['A score prediction for two named clubs', 'Πρόβλεψη σκορ για δύο ονομασμένες ομάδες δίνεται μόνο όταν τα διαστήματα bootstrap για τους ρυθμούς σκοραρίσματος των δύο πλευρών ξεχωρίζουν· αν επικαλύπτονται, η υπηρεσία δεν υπολογίζει και το λέει, αντί να δώσει πιθανότητα νίκης που τα δεδομένα δεν στηρίζουν.'],
-    ['Defensive per-90 metrics are not adjusted', 'Οι αμυντικές μετρικές ανά 90 δεν προσαρμόζονται: η κατεύθυνση της επίδρασης του προγράμματος δεν έχει τεκμηριωθεί εδώ, γι\' αυτό η προσαρμοσμένη τιμή μένει άγνωστη αντί να μαντευτεί.'],
+  const SRV = {
+    'Synthetic sample: invented League A results (the generator gives no team a built-in strength, so any rating gaps are chance), not real matches': 'Συνθετικό δείγμα: επινοημένα αποτελέσματα του Πρωταθλήματος Α (η γεννήτρια δεν δίνει σε καμία ομάδα ενσωματωμένη δύναμη, άρα οι διαφορές βαθμολογίας είναι τυχαίες), όχι πραγματικοί αγώνες',
+    'Real open fixtures from t_open, fitted separately from the synthetic sample. Each group names its source and licence.': 'Πραγματικές ανοιχτές αναμετρήσεις από το t_open, προσαρμοσμένες ξεχωριστά από το συνθετικό δείγμα. Κάθε ομάδα δηλώνει την πηγή και την άδειά της.',
+    'No real open fixtures ingested yet (run the fixtures feed). Nothing is shown in their place.': 'Δεν έχουν εισαχθεί ακόμη πραγματικές ανοιχτές αναμετρήσεις (τρέξτε την τροφοδοσία αναμετρήσεων). Τίποτα δεν εμφανίζεται στη θέση τους.',
+    'attack > 0 scores more than the league average, defence > 0 concedes less; both on a log-goals scale. net = attack + defence.': 'attack > 0 σκοράρει περισσότερο από τον μέσο όρο, defence > 0 δέχεται λιγότερα· και τα δύο σε λογαριθμική κλίμακα γκολ. net = attack + defence.',
+    'Attacking per-90 metrics: adjusted = raw / opp_defence_factor (factor > 1 means the club faced leakier defences than average, so its raw numbers are scaled down). Factors use the fixtures in the fit; minutes and match counts in the player rows may differ.': 'Επιθετικές μετρικές ανά 90: προσαρμοσμένο = ακατέργαστο / opp_defence_factor (παράγοντας > 1 σημαίνει ότι η ομάδα αντιμετώπισε πιο ευάλωτες άμυνες από τον μέσο όρο, άρα οι ακατέργαστοι αριθμοί υποβαθμίζονται). Οι παράγοντες χρησιμοποιούν τους αγώνες της προσαρμογής· τα λεπτά και οι αγώνες στις γραμμές παικτών μπορεί να διαφέρουν.',
+    'Ratings come from final scores only. They do not see chance quality, lineups, injuries, tactics or red cards.': 'Οι βαθμολογίες προκύπτουν μόνο από τελικά σκορ. Δεν βλέπουν ποιότητα ευκαιριών, συνθέσεις, τραυματισμούς, τακτική ή κόκκινες κάρτες.',
+    'A rating describes the results in this data. It is not a forecast of strength next season and has not been validated on real football data.': 'Μια βαθμολογία περιγράφει τα αποτελέσματα αυτών των δεδομένων. Δεν είναι πρόβλεψη δύναμης για την επόμενη σεζόν και δεν έχει επικυρωθεί σε πραγματικά δεδομένα ποδοσφαίρου.',
+    'Intervals are bootstrap intervals over the matches in this data: sampling noise under the model only. They ignore model error.': 'Τα διαστήματα είναι bootstrap πάνω στους αγώνες αυτών των δεδομένων: θόρυβος δειγματοληψίας υπό το μοντέλο μόνο. Αγνοούν το σφάλμα του μοντέλου.',
+    'The player adjustment is a transparent scaling by schedule strength, not a measured causal effect. Raw numbers always stay visible.': 'Η προσαρμογή παίκτη είναι διαφανής κλιμάκωση με βάση τη δυσκολία προγράμματος, όχι μετρημένη αιτιώδης επίδραση. Οι ακατέργαστοι αριθμοί φαίνονται πάντα.',
+    'A score prediction for two named clubs is given only when the bootstrap intervals for the two sides\' scoring rates separate; if they overlap the endpoint abstains and says so, instead of returning a win probability the data cannot support.': 'Πρόβλεψη σκορ για δύο ονομασμένες ομάδες δίνεται μόνο όταν τα διαστήματα bootstrap για τους ρυθμούς σκοραρίσματος των δύο πλευρών ξεχωρίζουν· αν επικαλύπτονται, η υπηρεσία δεν υπολογίζει και το λέει, αντί να δώσει πιθανότητα νίκης που τα δεδομένα δεν στηρίζουν.',
+    'Defensive per-90 metrics are not adjusted: the direction of the schedule effect on them is not established here, so the adjusted value is left unknown rather than guessed.': 'Οι αμυντικές μετρικές ανά 90 δεν προσαρμόζονται: η κατεύθυνση της επίδρασης του προγράμματος δεν έχει τεκμηριωθεί εδώ, γι\' αυτό η προσαρμοσμένη τιμή μένει άγνωστη αντί να μαντευτεί.',
+  };
+  Object.assign(SRV, {
+    'research-method (Dixon and Coles 1997, reimplemented from the paper)': 'μέθοδος έρευνας (Dixon και Coles 1997, επαναϋλοποίηση από την εργασία)',
+    'proposed for our product': 'προτεινόμενο για το προϊόν μας',
+    'Bootstrap over matches, same model. Sampling noise only; it ignores model error and does not validate the ratings.': 'Bootstrap πάνω στους αγώνες, ίδιο μοντέλο. Μόνο θόρυβος δειγματοληψίας· αγνοεί το σφάλμα του μοντέλου και δεν επικυρώνει τις βαθμολογίες.',
+    'schedule effect on defensive volume not established; left unknown': 'η επίδραση του προγράμματος στον αμυντικό όγκο δεν έχει τεκμηριωθεί· παραμένει άγνωστη',
+    'Dixon-Coles 1997 (reimplemented from the paper; gradient-ascent fit)': 'Dixon-Coles 1997 (επαναϋλοποίηση από την εργασία· προσαρμογή με gradient ascent)',
+    'raw value unknown': 'η ακατέργαστη τιμή είναι άγνωστη',
+    'club not in the fitted league': 'η ομάδα δεν ανήκει στο πρωτάθλημα που προσαρμόστηκε',
+    'No team ratings, so no schedule factor can be computed.': 'Δεν υπάρχουν βαθμολογίες ομάδων, άρα δεν υπολογίζεται παράγοντας προγράμματος.',
+    'No synthetic League A fixtures in this workspace.': 'Δεν υπάρχουν συνθετικοί αγώνες του Πρωταθλήματος Α σε αυτόν τον χώρο εργασίας.',
+    'No fitted ratings.': 'Δεν υπάρχουν προσαρμοσμένες βαθμολογίες.',
+    'Home and away are the same club.': 'Η γηπεδούχος και η φιλοξενούμενη είναι η ίδια ομάδα.',
+    'No bootstrap intervals for these teams, so the uncertainty of a prediction cannot be stated and none is given.': 'Δεν υπάρχουν διαστήματα bootstrap για αυτές τις ομάδες, άρα η αβεβαιότητα μιας πρόβλεψης δεν μπορεί να δηλωθεί και δεν δίνεται πρόβλεψη.',
+    'The teams do not form one connected league (some groups never played the others), so their ratings cannot be put on one scale.': 'Οι ομάδες δεν αποτελούν ένα συνδεδεμένο πρωτάθλημα (κάποιες ομάδες δεν έπαιξαν ποτέ με τις άλλες), άρα οι βαθμολογίες τους δεν μπορούν να μπουν σε μία κλίμακα.',
+  });
+  const RULES = [
+    [/^Only (\d+) teams with usable results; at least (\d+) are needed to separate attack from defence\.$/, (m) => `Μόνο ${m[1]} ομάδες με χρήσιμα αποτελέσματα· χρειάζονται τουλάχιστον ${m[2]} για να ξεχωρίσει η επίθεση από την άμυνα.`],
+    [/^(\d+) of (\d+) teams have fewer than (\d+) usable matches \(fewest: (\d+)\)\. Ratings from so few results would be noise, so none are produced\.$/, (m) => `${m[1]} από ${m[2]} ομάδες έχουν λιγότερους από ${m[3]} χρήσιμους αγώνες (λιγότεροι: ${m[4]}). Βαθμολογίες από τόσο λίγα αποτελέσματα θα ήταν θόρυβος, γι' αυτό δεν παράγονται.`],
+    [/^No rating for (.+): the team is not in the fitted league\.$/, (m) => `Δεν υπάρχει βαθμολογία για ${m[1]}: η ομάδα δεν ανήκει στο πρωτάθλημα που προσαρμόστηκε.`],
+    [/^No rating for (.+)\.$/, (m) => `Δεν υπάρχει βαθμολογία για ${m[1]}.`],
+    [/^(.+) has no fixtures in the fit\.$/, (m) => `Η ομάδα ${m[1]} δεν έχει αγώνες στην προσαρμογή.`],
+    [/^The (\d+)% intervals for the two sides' scoring rates overlap \(home ([\d.]+ to [\d.]+), away ([\d.]+ to [\d.]+) goals\), so these ratings cannot separate the teams and no win probability is given\.$/, (m) => `Τα διαστήματα ${m[1]}% για τους ρυθμούς σκοραρίσματος των δύο ομάδων επικαλύπτονται (γηπεδούχος ${m[2].replace(' to ', ' έως ')}, φιλοξενούμενη ${m[3].replace(' to ', ' έως ')} γκολ), άρα οι βαθμολογίες δεν μπορούν να ξεχωρίσουν τις ομάδες και δεν δίνεται πιθανότητα νίκης.`],
   ];
-  const trs = (x) => { x = String(x ?? ''); if (PY.lang() === 'el') for (const [k, v] of SRV) if (x.startsWith(k)) return v; return x; };
+  const trs = (x) => { x = String(x ?? ''); if (PY.lang() !== 'el') return x; if (SRV[x]) return SRV[x]; for (const [re, fn] of RULES) { const m = re.exec(x); if (m) return fn(m); } return x; };
+  PY.greek = PY.greek || {}; PY.greek.ratings = trs; // Greek is a machine draft: a native Greek-speaking scout must review it in context before it is called reviewed.
   const unk = () => `<span class="rt-unk">${esc(T('unknown', 'άγνωστο'))}</span>`;
   const f = (v, d = 2) => (v == null ? unk() : Number(v).toFixed(d));
   const sg = (v, d = 2) => (v == null ? unk() : (v > 0 ? '+' : '') + Number(v).toFixed(d));
@@ -37,7 +61,7 @@
     return s + '</svg>';
   }
   function fitBlock(r, title) {
-    if (r.abstain) return `<div class="banner">${esc(T('Abstains', 'Δεν υπολογίστηκε'))}: ${esc(r.reason)}</div>`;
+    if (r.abstain) return `<div class="banner">${esc(T('Abstains', 'Δεν υπολογίστηκε'))}: ${esc(trs(r.reason))}</div>`;
     const ha = r.home_advantage;
     return `<div class="rt-kpis"><div class="k"><b>${r.n_matches}</b><span>${esc(T('matches used in', 'αγώνες σε'))} ${r.n_teams} ${esc(T('teams', 'ομάδες'))}${r.excluded && (r.excluded.unknown_goals || r.excluded.invalid) ? ` (${r.excluded.unknown_goals + r.excluded.invalid} ${esc(T('left out: score unknown or invalid', 'εκτός: άγνωστο ή άκυρο σκορ'))})` : ''}</span></div>
       <div class="k"><b>${sg(ha)}</b><span>${esc(T('home advantage (log goals)', 'πλεονέκτημα έδρας (λογ. γκολ)'))} ${ivs(r.home_advantage_interval)}</span></div>
@@ -49,8 +73,8 @@
     ${r.teams.map(t => `<tr><td>${t.rank}</td><td>${esc(t.team)}</td><td class="rt-num">${t.matches}</td><td class="rt-num">${sg(t.attack)}<div class="sub">${ivs(t.attack_interval)}</div></td><td class="rt-num">${sg(t.defence)}<div class="sub">${ivs(t.defence_interval)}</div></td><td class="rt-num">${sg(t.net)}</td><td class="rt-num">${f(t.opp_attack_factor, 3)}</td><td class="rt-num">${f(t.opp_defence_factor, 3)}</td></tr>`).join('')}</tbody></table>`;
   }
   function adjBlock(a) {
-    if (!a || a.abstain) return `<div class="banner">${esc(T('Abstains', 'Δεν υπολογίστηκε'))}: ${esc((a && a.reason) || T('no adjustment available', 'δεν υπάρχει διαθέσιμη προσαρμογή'))}</div>`;
-    const cell = (m) => `<td class="rt-num">${f(m.raw, 2)}</td><td class="rt-num">${m.adjusted == null ? '<span class="rt-unk" title="' + esc(m.reason || '') + '">' + esc(T('unknown', 'άγνωστο')) + '</span>' : m.adjusted.toFixed(2)}</td>`;
+    if (!a || a.abstain) return `<div class="banner">${esc(T('Abstains', 'Δεν υπολογίστηκε'))}: ${esc(trs(a && a.reason) || T('no adjustment available', 'δεν υπάρχει διαθέσιμη προσαρμογή'))}</div>`;
+    const cell = (m) => `<td class="rt-num">${f(m.raw, 2)}</td><td class="rt-num">${m.adjusted == null ? '<span class="rt-unk" title="' + esc(trs(m.reason || '')) + '">' + esc(T('unknown', 'άγνωστο')) + '</span>' : m.adjusted.toFixed(2)}</td>`;
     return `<div class="sub">${esc(trs(a.rule))} ${esc(T('Season', 'Σεζόν'))} ${esc(a.season)}. ${esc(T('Raw values are never replaced. Showing', 'Οι ακατέργαστες τιμές δεν αντικαθίστανται ποτέ. Εμφανίζονται'))} ${a.players.length} ${esc(T('of', 'από'))} ${a.n_players} ${esc(T('League A players.', 'παίκτες του Πρωταθλήματος Α.'))}</div>
     <div class="rt-scroll"><table><thead><tr><th rowspan="2">${esc(T('Player', 'Παίκτης'))}</th><th rowspan="2">${esc(T('Club', 'Σύλλογος'))}</th><th rowspan="2" class="rt-num">${esc(T('Min', 'Λεπτά'))}</th><th rowspan="2" class="rt-num">${esc(T('Factor', 'Παράγοντας'))}</th>${ADJ.map(k => `<th colspan="2" class="rt-num">${esc(SHORT(k))}</th>`).join('')}${RAW_ONLY.map(k => `<th colspan="2" class="rt-num">${esc(SHORT(k))}</th>`).join('')}</tr>
     <tr>${[...ADJ, ...RAW_ONLY].map(() => `<th class="rt-num">${esc(T('raw', 'ακατ.'))}</th><th class="rt-num">${esc(T('adj.', 'προσ.'))}</th>`).join('')}</tr></thead><tbody>
@@ -64,7 +88,7 @@
   PY.register('ratings', 'Schedule-Adjusted Form', 61, 'Recruit', async () => {
     const o = await api('/ratings/overview'), s = o.synthetic;
     PY.shell('ratings', `${PY.head(T('Schedule-Adjusted Form', 'Φόρμα Προσαρμοσμένη στο Πρόγραμμα'), T('Team attack and defence ratings from results (Dixon-Coles), and how they would adjust a player\'s raw per-90 numbers. Read the intervals first: gaps smaller than them are noise.', 'Βαθμολογίες επίθεσης και άμυνας ομάδων από αποτελέσματα (Dixon-Coles) και πώς θα προσάρμοζαν τους ακατέργαστους αριθμούς ανά 90 ενός παίκτη. Διαβάστε πρώτα τα διαστήματα: διαφορές μικρότερες από αυτά είναι θόρυβος.'))}
-    <div class="rt-wrap"><div class="row" style="gap:8px"><span class="pill p-violet">${esc(o.evidence_labels.model)}</span><span class="pill p-violet">${esc(o.evidence_labels.adjustment)} (${esc(T('player adjustment', 'προσαρμογή παίκτη'))})</span>${syn}</div>
+    <div class="rt-wrap"><div class="row" style="gap:8px"><span class="pill p-violet">${esc(trs(o.evidence_labels.model))}</span><span class="pill p-violet">${esc(trs(o.evidence_labels.adjustment))} (${esc(T('player adjustment', 'προσαρμογή παίκτη'))})</span>${syn}</div>
       <div class="card"><h3>${esc(T('League A ratings', 'Βαθμολογίες Πρωταθλήματος Α'))} <span class="pill p-gold">${esc(T('Synthetic sample', 'Συνθετικό δείγμα'))}</span></h3><div class="sub">${esc(trs(s.label || s.reason || ''))}</div>${s.abstain && !s.teams ? `<div class="banner">${esc(T('Abstains', 'Δεν υπολογίστηκε'))}: ${esc(s.reason)}</div>` : fitBlock(s)}</div>
       <div class="card"><h3>${esc(T('Adjusting a player\'s raw per-90 numbers', 'Προσαρμογή των ακατέργαστων αριθμών ανά 90 ενός παίκτη'))} <span class="pill p-gold">${esc(T('Synthetic sample', 'Συνθετικό δείγμα'))}</span></h3>${adjBlock(s.player_adjustment)}</div>
       <div class="card"><h3>${esc(T('Real open fixtures', 'Πραγματικές ανοιχτές αναμετρήσεις'))} <span class="pill p-teal">${esc(T('t_open, kept separate', 't_open, διατηρούνται χωριστά'))}</span></h3><div class="sub">${esc(trs(o.real.label))}</div>${realBlock(o.real)}</div>

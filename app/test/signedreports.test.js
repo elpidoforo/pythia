@@ -113,7 +113,7 @@ test('optional HMAC signing: with PYTHIA_REPORT_KEY set new reports carry a chec
 test('real tenant t_open: empty state with an honest message, no sample data, no synthetic seeding', async () => {
   q.run("INSERT OR IGNORE INTO tenants(id,name,is_synthetic) VALUES('t_open','Open real data (t_open)',0)"); q.run("INSERT OR IGNORE INTO users VALUES('u_open_an','t_open','Open analyst','analyst')");
   assert.strictEqual(SR.ensure('t_open'), false); assert.strictEqual(q.get("SELECT COUNT(*) n FROM signed_reports WHERE tenant_id='t_open'").n, 0);
-  const r = await get('/signedreports', 'u_open_an'); assert.strictEqual(r.status, 200); assert.strictEqual(r.body.is_synthetic, false); assert.strictEqual(r.body.empty, true); assert.deepStrictEqual(r.body.reports, []); assert.match(r.body.message, /No signed reports exist/); assert.doesNotMatch(r.body.label + r.body.message, /Synthetic sample/);
+  const r = await get('/signedreports', 'u_open_an'); assert.strictEqual(r.status, 200); assert.strictEqual(r.body.is_synthetic, false); assert.strictEqual(r.body.empty, true); assert.deepStrictEqual(r.body.reports, []); assert.match(r.body.message, /No frozen reports exist/); assert.doesNotMatch(r.body.label + r.body.message, /Synthetic sample/);
   assert.strictEqual((await get('/signedreports', 'u_open_an')).body.reports.length, 0, 'a second read still creates nothing');
   assert.strictEqual((await get('/signedreports/players', 'u_open_an')).body.empty, true);
   assert.strictEqual((await post('/signedreports', { player_id: 'p_001' }, 'u_open_an')).status, 404, 'no demo player is reachable from the real tenant');
@@ -189,9 +189,9 @@ test('audit rows are written in the same transaction as the report; chain and au
   for (const id of ids) assert.ok(q.get("SELECT 1 x FROM audit WHERE entity_id=? AND action IN ('signedreport.create','signedreport.correct')", id), id + ' has an audit row');
   assert.strictEqual(require('../lib/audit').verify('t_demo').ok, true);
 });
-test('page file: registers Signed Reports, order 64, group Prove, bilingual helper, no guillemets', () => {
+test('page file: registers Frozen Reports, order 64, group Prove, bilingual helper, no guillemets', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'pages', 'signedreports.js'), 'utf8');
-  assert.match(src, /PY\.register\('signedreports', 'Signed Reports', 64, 'Prove'/); assert.match(src, /const T = \(en, el\)/); assert.ok(!/[«»]/.test(src) && !/[«»]/.test(fs.readFileSync(path.join(__dirname, '..', 'modules', '86_signedreports.js'), 'utf8')));
+  assert.match(src, /PY\.register\('signedreports', 'Frozen Reports', 64, 'Prove'/); assert.match(src, /const T = \(en, el\)/); assert.ok(!/[«»]/.test(src) && !/[«»]/.test(fs.readFileSync(path.join(__dirname, '..', 'modules', '86_signedreports.js'), 'utf8')));
 
 });
 test('SR-2: a minor is shown by initials only unless the role has minor.view (sporting director only)', async () => {
@@ -207,5 +207,18 @@ test('SR-2: a minor is shown by initials only unless the role has minor.view (sp
     assert.strictEqual(q.get("SELECT content_hash FROM signed_reports WHERE id='sr_syn_002'").content_hash, hash0); assert.strictEqual((await get('/signedreports/sr_syn_002/verify', 'u_an')).body.tamper, false, 'masking is display only');
   } finally { q.run('UPDATE players SET minor=0 WHERE id=?', pid); }
   assert.strictEqual((await get('/signedreports/sr_syn_002?recipient=minor-check', 'u_an')).body.body.player.name, full, 'an unflagged player is shown in full');
+});
+test('Frozen Reports (review item 11): list shows version links both ways; page leads with author, date, version, latest correction; hashes are collapsed; honest unsigned wording stays', async () => {
+  const list = (await get('/signedreports')).body.reports, corr = list.find(r => r.kind === 'correction'), orig = list.find(r => r.id === corr.supersedes);
+  assert.strictEqual(corr.supersedes_version, orig.version, 'a correction says which version it corrects'); assert.ok(orig.superseded_by.some(x => x.id === corr.id && x.version === corr.version && typeof x.created_at === 'string'), 'the original names the correction version');
+  assert.strictEqual(list.find(r => r.kind === 'report' && !r.superseded).supersedes_version, null);
+  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'pages', 'signedreports.js'), 'utf8'), app = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'app.js'), 'utf8');
+  assert.doesNotMatch(src.replace(/^\/\/.*$/gm, ''), /Signed Reports|Υπογεγραμμένες Αναφορές/, 'no old label in the page'); assert.doesNotMatch(app, /Υπογεγραμμένες Αναφορές/);
+  assert.match(src, /Frozen Reports/); assert.match(src, /Παγωμένες Αναφορές/); assert.match(app, /signedreports: 'Παγωμένες Αναφορές'/);
+  assert.match(src, /Superseded by version/); assert.match(src, /Corrects version/); assert.match(src, /Διορθώνει την έκδοση/); assert.match(src, /Αντικαταστάθηκε από την έκδοση/);
+  assert.match(src, /<details id="sr-vd"/); assert.ok(src.indexOf('${summary(sel)}') > 0 && src.indexOf('${summary(sel)}') < src.indexOf('${verification(sel)}'), 'the author/date/version summary comes before the verification details'); assert.match(src, /author', 'συντάκτης'/);
+  assert.match(src, /Latest correction/);
+  assert.match(src, /unsigned unless PYTHIA_REPORT_KEY is set/); assert.match(src, /not a cryptographic signature/);
+  assert.doesNotMatch(src, /SHA-256<\/th>/, 'the hash is no longer a column of the report list');
 });
 test('teardown', () => { server.close(); });

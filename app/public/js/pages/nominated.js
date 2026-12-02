@@ -20,8 +20,8 @@
   }
   function scoreBox(n) {
     const s = n.score || {};
-    const body = s.hidden ? esc(s.reason) : s.abstain ? `${esc(T('Abstains', 'Δεν απαντά'))}: ${esc(s.reason)}` : s.score == null ? esc(T('No season data: score unknown.', 'Χωρίς δεδομένα σεζόν: βαθμολογία άγνωστη.')) : `<b>${esc(s.score)}</b> <span class="sub">${esc(s.season)} · ${esc(s.minutes)} min · ${esc(s.method)}</span>`;
-    return `<div class="sub">${esc(T('Model score (unchanged by any exception)', 'Βαθμολογία μοντέλου (δεν αλλάζει από καμία εξαίρεση)'))}: ${body}</div><div class="sub">${esc(T('Evidence label', 'Ετικέτα τεκμηρίου'))}: <span class="pill p-violet">${esc(n.evidence_label)}</span></div>`;
+    const body = s.hidden ? esc(trs(s.reason)) : s.abstain ? `${esc(T('Abstains', 'Δεν απαντά'))}: ${esc(trs(s.reason))}` : s.score == null ? esc(T('No season data: score unknown.', 'Χωρίς δεδομένα σεζόν: βαθμολογία άγνωστη.')) : `<b>${esc(s.score)}</b> <span class="sub">${esc(s.season)} · ${esc(s.minutes)} min · ${esc(trs(s.method))}</span>`;
+    return `<div class="sub">${esc(T('Model score (unchanged by any exception)', 'Βαθμολογία μοντέλου (δεν αλλάζει από καμία εξαίρεση)'))}: ${body}</div><div class="sub">${esc(T('Evidence label', 'Ετικέτα τεκμηρίου'))}: <span class="pill p-violet">${esc(trs(n.evidence_label))}</span></div>`;
   }
   function exceptionBox(n, canWrite) {
     const e = n.exception, r = n.response; if (!e) return '';
@@ -46,6 +46,26 @@
       ${n.exception ? '' : n.club_reason ? `<div class="sub" style="margin-top:6px">${esc(T('Club reason', 'Λόγος ομάδας'))}: ${esc(n.club_reason)}</div>` : ''}
       <div style="margin-top:8px">${exceptionBox(n, canWrite)}</div>${respondForm(n, canWrite)}</div>`;
   }
+  // Greek for the server's not-shown list, evidence label and reasons, keyed by the exact English string; unknown text stays English.
+  // Machine draft: a native Greek-speaking scout must review it in context before it is called reviewed.
+  const EL = {
+    'A nomination exception does not change the player\'s search result, score or rank. It is a record beside them.': 'Η εξαίρεση μιας πρότασης δεν αλλάζει το αποτέλεσμα αναζήτησης, τη βαθμολογία ή την κατάταξη του παίκτη. Είναι καταγραφή δίπλα τους.',
+    'A filter with missing data is shown as unknown. It is not counted as a pass and not as a fail.': 'Φίλτρο με ελλιπή δεδομένα εμφανίζεται ως άγνωστο. Δεν μετράει ούτε ως επιτυχία ούτε ως αποτυχία.',
+    'The fee budget is not checked per player: no asking fee is stored. The Decision Room checks fee ranges.': 'Το budget αμοιβής μεταγραφής δεν ελέγχεται ανά παίκτη: δεν αποθηκεύεται ζητούμενο ποσό. Η Αίθουσα Αποφάσεων ελέγχει τα εύρη αμοιβών.',
+    'The club reason is the nominator\'s own words. Pythia has not verified it.': 'Ο λόγος της ομάδας είναι τα δικά της λόγια που πρότεινε τον παίκτη. Η Pythia δεν τον έχει επαληθεύσει.',
+    'A player flagged as a minor is shown by initials only, unless your role may view minors (sporting director).': 'Παίκτης που σημειώνεται ως ανήλικος εμφανίζεται μόνο με αρχικά, εκτός αν ο ρόλος σας μπορεί να βλέπει ανηλίκους (αθλητικός διευθυντής).',
+    'Response cadence is days from nomination to the analyst response; it is not a measure of the quality of the assessment.': 'Ο ρυθμός απάντησης είναι οι ημέρες από την πρόταση έως την απάντηση του αναλυτή· δεν μετρά την ποιότητα της αξιολόγησης.',
+    'proposed for our product (filter re-check on the brief spec; club reason is club-stated and not verified by Pythia)': 'προτεινόμενο για το προϊόν μας (επανέλεγχος φίλτρων με βάση τις προδιαγραφές του brief· ο λόγος της ομάδας είναι δήλωση της ομάδας και δεν επαληθεύεται από την Pythia)',
+    'Club-stated; not verified by Pythia.': 'Δήλωση της ομάδας· δεν επαληθεύεται από την Pythia.',
+    'Recorded beside the search result. It does not change the filters, the score or the rank.': 'Καταγράφεται δίπλα στο αποτέλεσμα αναζήτησης. Δεν αλλάζει τα φίλτρα, τη βαθμολογία ή την κατάταξη.',
+    'Transparent z-score baseline of 4 role metrics (synthetic data). Not a forecast.': 'Διαφανής βάση z-score σε 4 μετρικές ρόλου (συνθετικά δεδομένα). Δεν είναι πρόβλεψη.',
+    'Your role cannot view player scores.': 'Ο ρόλος σας δεν μπορεί να βλέπει βαθμολογίες παικτών.',
+  };
+  const RULES = [
+    [/^Only (\d+) responses?; a median needs at least (\d+)\. No figure is shown\.$/, (m) => `Μόνο ${m[1]} ${m[1] === '1' ? 'απάντηση' : 'απαντήσεις'}· η διάμεσος χρειάζεται τουλάχιστον ${m[2]}. Δεν εμφανίζεται αριθμός.`],
+  ];
+  const trs = (x) => { x = String(x ?? ''); if (PY.lang() !== 'el') return x; if (EL[x]) return EL[x]; for (const [re, fn] of RULES) { const m = re.exec(x); if (m) return fn(m); } return x; };
+  PY.greek = PY.greek || {}; PY.greek.nominated = trs;
   const num = (v) => (v == null ? esc(T('unknown', 'άγνωστο')) : esc(v));
   function cadenceCard(c) {
     const row = (name, x) => `<tr><td>${name}</td><td class="rt-num">${x.responded}</td><td class="rt-num">${x.pending}</td><td class="rt-num">${x.abstain ? `<span class="rt-unk">${esc(T('abstains', 'δεν απαντά'))}</span>` : esc(x.median_days)}</td><td class="rt-num">${x.abstain ? '-' : esc(x.min_days) + ' to ' + esc(x.max_days)}</td><td class="sub">${x.abstain ? esc(T(`Only ${x.responded} response${x.responded === 1 ? '' : 's'}; at least ${c.min_responses} are needed.`, `Μόνο ${x.responded} ${x.responded === 1 ? 'απάντηση' : 'απαντήσεις'}· χρειάζονται τουλάχιστον ${c.min_responses}.`)) : ''}${x.invalid ? ' ' + esc(T(`${x.invalid} with an invalid date left out.`, `${x.invalid} με άκυρη ημερομηνία εξαιρέθηκαν.`)) : ''}</td></tr>`;
@@ -66,7 +86,7 @@
   PY.register('nominated', 'Nominated Players', 66, 'Recruit', async () => {
     const o = await api('/nominated' + (ui.brief ? '?brief_id=' + encodeURIComponent(ui.brief) : '')), cur = o.nominations.find(n => n.id === ui.open) || o.nominations[0] || null;
     PY.shell('nominated', `${PY.head(T('Nominated Players', 'Προτεινόμενοι παίκτες'), T('A club names a player for a brief. The brief filters are re-run and any exception is recorded beside the result.', 'Μια ομάδα προτείνει παίκτη για ένα brief. Τα φίλτρα του brief εκτελούνται ξανά και κάθε εξαίρεση καταγράφεται δίπλα στο αποτέλεσμα.'))}
-    <div class="rt-wrap"><div class="row" style="gap:8px"><span class="pill p-violet">${esc(o.evidence_label)}</span>${o.is_synthetic ? syn : ''}</div>
+    <div class="rt-wrap"><div class="row" style="gap:8px"><span class="pill p-violet">${esc(trs(o.evidence_label))}</span>${o.is_synthetic ? syn : ''}</div>
       ${o.is_synthetic ? `<div class="banner">${esc(T('Synthetic sample: invented players, clubs and nominations, not real people.', 'Συνθετικό δείγμα: επινοημένοι παίκτες, ομάδες και προτάσεις, όχι πραγματικά πρόσωπα.'))}</div>` : ''}
       ${o.empty ? `<div class="banner">${esc(T('No nominations have been recorded in this workspace. Nothing is invented to fill the gap.', 'Δεν έχουν καταγραφεί προτάσεις σε αυτόν τον χώρο εργασίας. Δεν επινοείται τίποτα για να καλυφθεί το κενό.'))}</div>` : ''}
       <div class="card"><div class="rt-ctl"><label>${esc(T('Brief', 'Brief'))} <select id="nm-f"><option value="">${esc(T('All briefs', 'Όλα τα brief'))}</option>${o.briefs.map(b => `<option value="${esc(b.id)}" ${b.id === ui.brief ? 'selected' : ''}>${esc(b.title)}</option>`).join('')}</select></label><span class="pill">${o.nominations.length} ${esc(T('nominations', 'προτάσεις'))}</span></div>
@@ -74,7 +94,7 @@
       ${o.nominations.length ? `<table style="margin-top:8px"><thead><tr><th>${esc(T('Player', 'Παίκτης'))}</th><th>${esc(T('Nominated by', 'Προτάθηκε από'))}</th><th>${esc(T('Search result', 'Αποτέλεσμα αναζήτησης'))}</th><th>${esc(T('Exception', 'Εξαίρεση'))}</th><th>${esc(T('Status', 'Κατάσταση'))}</th></tr></thead><tbody>
       ${o.nominations.map(n => `<tr class="nm-row" data-id="${esc(n.id)}" style="cursor:pointer;${cur && n.id === cur.id ? 'background:rgba(52,211,181,.1)' : ''}"><td>${esc(n.player.name || n.player.id)}<div class="sub">${esc(n.player.position || '')}</div></td><td>${esc(n.club)}<div class="sub">${esc(dt(n.nominated_at))}</div></td><td>${pill(VERDICT, n.search_result.verdict)}</td><td>${n.exception ? `<span class="pill p-red">${esc(T('Exception', 'Εξαίρεση'))}</span>` : '-'}</td><td>${pill(STATE, n.status)}</td></tr>`).join('')}</tbody></table>` : ''}</div>
       ${cur ? detail(cur, o.can_write) : ''}${nominateCard(o)}${cadenceCard(o.cadence)}
-      <div class="rt-note"><b>${esc(T('What this does not show', 'Τι δεν δείχνει'))}</b><ul>${o.not_shown.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div></div>`);
+      <div class="rt-note"><b>${esc(T('What this does not show', 'Τι δεν δείχνει'))}</b><ul>${o.not_shown.map(x => `<li>${esc(trs(x))}</li>`).join('')}</ul></div></div>`);
     $('#nm-f').onchange = (e) => { ui.brief = e.target.value; ui.open = null; PY.render(); };
     document.querySelectorAll('.nm-row').forEach(r => { r.onclick = () => { ui.open = r.dataset.id; PY.render(); }; });
     if ($('#nm-n')) $('#nm-n').onclick = async () => { try { const n = await api('/nominated', { brief_id: $('#nm-b').value, player_id: $('#nm-p').value, club: $('#nm-c').value, reason: $('#nm-s').value }); ui.open = n.id; PY.render(); } catch (e) { msg($('#nm-e1'), e); } };

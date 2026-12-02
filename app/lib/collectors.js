@@ -36,6 +36,7 @@ const GEN = {
   claimrec_synth(tenant) { require('../modules/89_claimrec').ensure(tenant); },
   evidenceprofile_synth(tenant) { require('../modules/90_evidenceprofile').ensure(tenant); },
   leaguebridge_synth(tenant) { require('../modules/91_leaguebridge').ensure(tenant); },
+  decisionpack_synth(tenant) { require('../modules/92_decisionpack').ensure(tenant); },
   uncertainty_synth(tenant) { require('../modules/80_uncertainty').ensure(tenant); },
   clips(tenant) {
     if (has('clips', tenant)) return;

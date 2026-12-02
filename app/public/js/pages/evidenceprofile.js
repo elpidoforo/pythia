@@ -13,7 +13,9 @@
   const f2 = (v) => (v == null ? `<span class="rt-unk">${esc(T('unknown', 'άγνωστο'))}</span>` : Number(v).toFixed(2));
   const nm = (p) => (p.name ? esc(p.name) : esc(p.id) + ` <span class="sub">${esc(T('name hidden for your role', 'όνομα κρυφό για τον ρόλο σας'))}</span>`);
   // Server reasons are English; the common patterns get Greek here, anything else is shown as sent.
+  // Greek is a machine draft: a native Greek-speaking scout must review it in context before it is called reviewed. Unknown text stays English.
   const RS = [
+    [/^research method \(idea from Mahmudlu/, () => 'μέθοδος έρευνας (ιδέα από Mahmudlu et al. arXiv 2511.23072 και Andorra and Goebel arXiv 2412.05911· δεν δημοσιεύθηκε κώδικας, επαναϋλοποιήθηκε από τη γενική μέθοδο, οι εξισώσεις δεν έχουν επαληθευτεί με τις εργασίες)'],
     [/^no stored value for this metric/, () => 'Δεν υπάρχει αποθηκευμένη τιμή για αυτή τη μετρική (άγνωστο, όχι μηδέν): δεν γίνεται εκτίμηση.'],
     [/^(\d+) minutes is below the (\d+) minute threshold/, (m) => `${m[1]} λεπτά είναι κάτω από το όριο των ${m[2]} λεπτών: εμφανίζεται η ακατέργαστη τιμή, χωρίς εκτίμηση ή κρίση.`],
     [/^group prior not fitted: only (\d+) players with this metric in the group; need (\d+)/, (m) => `Το προηγούμενο της ομάδας δεν προσαρμόστηκε: μόνο ${m[1]} παίκτες με αυτή τη μετρική στην ομάδα· χρειάζονται ${m[2]}.`],
@@ -40,6 +42,7 @@
     [/^Not validated on real football data/, () => 'Δεν έχει επικυρωθεί σε πραγματικά δεδομένα ποδοσφαίρου. Το δείγμα εδώ είναι συνθετικό.'],
   ];
   const trs = (x) => { x = String(x ?? ''); if (PY.lang() === 'el') for (const [re, fn] of RS) { const m = re.exec(x); if (m) return fn(m); } return x; };
+  PY.greek = PY.greek || {}; PY.greek.evidenceprofile = trs;
 
   // Interval bar as inline SVG. Each row has its own scale. Line = interval, filled dot = shrunken estimate, hollow ring = raw value, dashed vertical = group mean.
   function bar(m) {
@@ -88,7 +91,7 @@
     if (ui.other && (!o.players.find(p => p.id === ui.other) || ui.other === ui.id)) ui.other = '';
     const opt = (p, sel) => `<option value="${esc(p.id)}" ${p.id === sel ? 'selected' : ''}>${esc(p.name || p.id)} (${esc(p.position || '')}, ${esc(p.league_group || '')})</option>`;
     PY.shell('evidenceprofile', `${PY.head(T('Evidence Profile', 'Προφίλ Τεκμηρίων'), T('How much does the evidence behind each per-90 number really support? Each metric is shown with the minutes behind it, a cautious estimate, an interval and a plain verdict. There is no overall rating.', 'Πόσο στηρίζουν πραγματικά τα τεκμήρια κάθε αριθμό ανά 90; Κάθε μετρική εμφανίζεται με τα λεπτά πίσω της, μια προσεκτική εκτίμηση, ένα διάστημα και μια απλή κρίση. Δεν υπάρχει συνολική βαθμολογία.'))}
-    <div class="rt-wrap"><div class="row" style="gap:8px"><span class="pill p-violet" style="white-space:normal;max-width:100%;height:auto;line-height:1.35;overflow-wrap:anywhere">${esc(o.evidence_label)}</span>${o.is_synthetic ? syn : ''}</div>
+    <div class="rt-wrap"><div class="row" style="gap:8px"><span class="pill p-violet" style="white-space:normal;max-width:100%;height:auto;line-height:1.35;overflow-wrap:anywhere">${esc(trs(o.evidence_label))}</span>${o.is_synthetic ? syn : ''}</div>
       ${o.is_synthetic ? `<div class="banner">${esc(T('Synthetic sample: invented players and numbers, not real people. The method is real; the numbers show it working, nothing more.', 'Συνθετικό δείγμα: επινοημένοι παίκτες και αριθμοί, όχι πραγματικά πρόσωπα. Η μέθοδος είναι πραγματική· οι αριθμοί δείχνουν ότι λειτουργεί, τίποτα περισσότερο.'))}</div>` : ''}
       ${o.empty ? `<div class="banner">${esc(trs(o.empty_note))}</div>` : `
       <div class="card"><div class="rt-ctl"><label>${esc(T('Player', 'Παίκτης'))} <select id="ep-p">${o.players.map(p => opt(p, ui.id)).join('')}</select></label>

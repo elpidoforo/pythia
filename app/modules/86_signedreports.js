@@ -1,5 +1,5 @@
 'use strict';
-// Signed Reports (feature F31): a frozen, dated report on one player, built from rows already in the platform; export rights are
+// Frozen Reports (feature F31; was shown as Signed Reports, internal keys, routes and table names keep the old name): a frozen, dated report on one player, built from rows already in the platform; export rights are
 // rechecked every time a report is retrieved; a correction is a NEW report that supersedes the original, once per recipient.
 //
 // HONEST LIMITS (also shown on the page):
@@ -126,7 +126,7 @@ function issue(tenant, author, playerId, opts = {}) {
         const newest = q.get("SELECT * FROM signed_reports WHERE tenant_id=? AND player_id=? AND kind='report' ORDER BY seq DESC LIMIT 1", tenant, playerId);
         if (newest && newest.content_hash === sha256(body)) return { ...newest, existing: true };
       }
-      if (opts.cap != null) { if (q.get('SELECT COUNT(*) AS n FROM signed_reports WHERE tenant_id=?', tenant).n >= opts.cap) throw new HttpError(429, 'This workspace has reached its limit of signed reports.'); }
+      if (opts.cap != null) { if (q.get('SELECT COUNT(*) AS n FROM signed_reports WHERE tenant_id=?', tenant).n >= opts.cap) throw new HttpError(429, 'This workspace has reached its limit of frozen reports.'); }
       const prev = q.get('SELECT chain_hash FROM signed_reports WHERE tenant_id=? ORDER BY seq DESC LIMIT 1', tenant);
       const n = opts.original ? q.get('SELECT COUNT(*) AS n FROM signed_reports WHERE tenant_id=? AND supersedes=?', tenant, opts.original.id).n : 0;
       if (opts.original && opts.correctionCap != null && n >= opts.correctionCap) throw new HttpError(429, 'This report has reached its limit of corrections.');
@@ -210,18 +210,19 @@ function ensure(tenant) {
 
 // ------------------------------------------------------------------ routes
 function register(router) {
-  const EMPTY_REAL = 'No signed reports exist in this workspace yet. Nothing is shown until a report is created from real player rows; no sample data is mixed in.';
+  const EMPTY_REAL = 'No frozen reports exist in this workspace yet. Nothing is shown until a report is created from real player rows; no sample data is mixed in.';
   const needPlayerView = (user) => { if (!auth.can(user, 'player.view')) throw new HttpError(403, 'Your role cannot view player details (player.view). You can still verify reports, read the chain and the retrieval log.'); };
   router.get('/signedreports', 'signedreport.view', ({ tenant, user, query }) => {
     ensure(tenant); const syn = isSyn(tenant), { limit, offset } = pageParams(query), seePlayers = auth.can(user, 'player.view');
     const where = query.player_id ? 'tenant_id=? AND player_id=?' : 'tenant_id=?', args = query.player_id ? [tenant, String(query.player_id)] : [tenant];
     const total = q.get(`SELECT COUNT(*) AS n FROM signed_reports WHERE ${where}`, ...args).n;
     const rows = q.all(`SELECT * FROM signed_reports WHERE ${where} ORDER BY seq DESC LIMIT ? OFFSET ?`, ...args, limit, offset);
-    const sup = {}; for (const r of q.all('SELECT id,supersedes,correction_recipient FROM signed_reports WHERE tenant_id=? AND supersedes IS NOT NULL ORDER BY seq', tenant)) (sup[r.supersedes] = sup[r.supersedes] || []).push({ id: r.id, recipient: r.correction_recipient });
+    const sup = {}, verOf = {}; for (const r of q.all('SELECT id,version FROM signed_reports WHERE tenant_id=?', tenant)) verOf[r.id] = r.version; // lookup only: lets the page say "Corrects version M" / "Superseded by version N"
+    for (const r of q.all('SELECT id,supersedes,correction_recipient,correction_reason,created_at,version FROM signed_reports WHERE tenant_id=? AND supersedes IS NOT NULL ORDER BY seq', tenant)) (sup[r.supersedes] = sup[r.supersedes] || []).push({ id: r.id, recipient: r.correction_recipient, version: r.version, created_at: r.created_at, correction_reason: r.correction_reason });
     const names = seePlayers ? Object.fromEntries(q.all('SELECT id,name,minor FROM players WHERE tenant_id=?', tenant).map(p => [p.id, auth.playerName(user, p)])) : {};
     return { is_synthetic: syn, label: syn ? SYN_LABEL : 'Real tenant: no sample data', empty: total === 0, message: total ? null : (syn ? 'No reports yet. Create one from a player.' : EMPTY_REAL), note: KIND_NOTE, signing: modeNow(), not_shown: NOT_SHOWN,
       total, limit, offset, truncated: offset + rows.length < total, player_names_hidden: !seePlayers,
-      reports: rows.map(r => ({ ...meta(r), player_name: names[r.player_id] ?? null, superseded: !!sup[r.id], superseded_by: sup[r.id] || [] })) };
+      reports: rows.map(r => ({ ...meta(r), player_name: names[r.player_id] ?? null, superseded: !!sup[r.id], superseded_by: sup[r.id] || [], supersedes_version: r.supersedes ? (verOf[r.supersedes] ?? null) : null })) };
   });
   router.get('/signedreports/players', 'signedreport.view', ({ tenant, user }) => {
     needPlayerView(user);

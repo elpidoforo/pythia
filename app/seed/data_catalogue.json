@@ -302,7 +302,7 @@
     },
     {
       "key": "signedreports_synth",
-      "name": "Signed reports, retrievals and corrections (hash-chained)",
+      "name": "Frozen reports, retrievals and corrections (hash-chained)",
       "tables": [
         "signed_reports",
         "signed_report_retrievals"
@@ -401,6 +401,23 @@
         "status": "runnable",
         "source": "Computed from the workspace's own player_seasons rows: a mover is a player with a season row in competition X and a row in competition Y in the next season. No outside source is needed once season rows with per-90 metrics exist for the same players in more than one competition.",
         "blocked_by": "Needs real season rows with the five per-90 metrics for players who changed competition; the open feeds currently ingested give fixtures and identities, not per-player per-90 season rows. A real tenant such as t_open shows an honest empty state."
+      }
+    },
+    {
+      "key": "decisionpack_synth",
+      "name": "Decision Pack: saved one-page comparisons of up to three finalists for one locked brief, with the director's typed closing call",
+      "tables": [
+        "decisionpack_packs",
+        "decisionpack_calls"
+      ],
+      "tools": [
+        "decisionpack"
+      ],
+      "synthetic": "Seeded on first visit by modules/92_decisionpack.js, deterministic: one pack labelled 'Synthetic sample' for an invented locked brief and three invented shortlisted CB players taken from the existing synthetic funnel. To give the pack something to compare, the seed also writes a few labelled synthetic rows into existing tables of the demo tenant only: that brief and its funnel rows, four decision-log entries (two recommendations that agree, one recommendation and one rejection that disagree), one video verdict, one clip link and one missing-film task. No closing call is written: the 'who to watch' fields stay empty until a person types them. Demo tenant only, is_synthetic=1.",
+      "real": {
+        "status": "club-owned",
+        "source": "Created by the club's own use: a director or analyst picks a locked brief and up to three players on its funnel shortlist, and the pack is assembled from rows already in the workspace (brief spec, funnel, decision log, video verdicts, clips, assignment tasks, player and season rows, disclosed transfers). Each pack is saved as a frozen snapshot with a content hash; regenerating makes a new version. The closing call is typed by a person.",
+        "blocked_by": "Nothing to collect from outside. The pack is only as complete as the records behind it: a real workspace has no Evidence Profile yet (so strengths read 'none established'), no stored asking fee per player, and fewer than 10 disclosed fees may leave the fee range unknown."
       }
     }
   ],
@@ -624,6 +641,18 @@
         "leaguebridge_synth"
       ],
       "reason": "League Bridge. For each ordered pair of competitions, finds movers (season rows in both, consecutive seasons) in player_seasons plus the labelled synthetic sample in bridge_movers, and computes a shrunk after/before factor with an interval for each of the five per-90 metrics; abstains under 5 movers, warns under 10, never chains through a third league, and projects one player's metric only where the pair has its own direct movers."
+    },
+    "decisionpack": {
+      "datasets": [
+        "decision_log",
+        "players_stats",
+        "clips",
+        "assignments_synth",
+        "nominated_synth",
+        "transfers",
+        "decisionpack_synth"
+      ],
+      "reason": "Decision Pack. One page for the meeting: up to three finalists from the funnel shortlist of one locked brief, side by side. Brief fit (filters met, failed, unknown, from the same filter code as Nominated Players), deal cost (the lib/deal.js purchase or loan scenario from the brief's own terms and the stored wage, plus a fee range from disclosed transfers; unknown stays unknown), one strength (only an Evidence Profile verdict above average), one concern (a recorded objection or rejection, a below-average metric, or missing film), playable clips (count and how many have a link), scout agreement (from the decision log and video verdicts) and the next action (from the funnel and Assignments). No overall score and no ranking. Packs are saved as hashed, append-only snapshots; the director's closing call (who to watch, why, what would change it) is typed by a person and kept append-only."
     }
   }
 }

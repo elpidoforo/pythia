@@ -22,6 +22,12 @@ CREATE TABLE open_people (id INTEGER PRIMARY KEY AUTOINCREMENT, tenant_id TEXT N
 CREATE INDEX open_people_idx ON open_people(tenant_id, source);
 `);
 
+// Per-fixture coverage support: free-text status note from the source (for example "[awarded]") and per-dataset header reconciliation.
+migrate('feeds_003_coverage', `
+ALTER TABLE open_fixtures ADD COLUMN status_note TEXT;
+CREATE TABLE open_datasets (tenant_id TEXT NOT NULL, source TEXT NOT NULL, dataset TEXT NOT NULL, declared_matches INTEGER, parsed_matches INTEGER NOT NULL, last_ok_at TEXT NOT NULL, PRIMARY KEY (tenant_id, source, dataset));
+`);
+
 // ---------- small helpers ----------
 function parseCSV(text) {
   const rows = []; let row = [], f = '', inQ = false;
@@ -74,13 +80,18 @@ async function fetchText(url, { fetch: f = globalThis.fetch, timeoutMs = 20000, 
 // ---------- idempotent upserts keyed by (tenant, source, source_id) ----------
 function upsertFixture(tenant, a, r) {
   const ex = q.get('SELECT id FROM open_fixtures WHERE tenant_id=? AND source=? AND source_id=?', tenant, a.id, r.source_id);
-  q.run(`INSERT INTO open_fixtures(tenant_id,source,source_id,dataset,competition,season,round,match_date,kickoff,home,away,home_goals,away_goals,status,has_events,licence,attribution,ingested_at)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
-    ON CONFLICT(tenant_id,source,source_id) DO UPDATE SET dataset=excluded.dataset,competition=excluded.competition,season=excluded.season,round=excluded.round,match_date=excluded.match_date,kickoff=excluded.kickoff,home=excluded.home,away=excluded.away,home_goals=excluded.home_goals,away_goals=excluded.away_goals,status=excluded.status,has_events=MAX(has_events,excluded.has_events),licence=excluded.licence,attribution=excluded.attribution,ingested_at=excluded.ingested_at`,
-    tenant, a.id, r.source_id, r.dataset ?? null, r.competition ?? null, r.season ?? null, r.round ?? null, r.match_date ?? null, r.kickoff ?? null, r.home, r.away, r.home_goals ?? null, r.away_goals ?? null, r.status, r.has_events ? 1 : 0, a.licence, a.attribution, now());
+  q.run(`INSERT INTO open_fixtures(tenant_id,source,source_id,dataset,competition,season,round,match_date,kickoff,home,away,home_goals,away_goals,status,has_events,licence,attribution,ingested_at,status_note)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(tenant_id,source,source_id) DO UPDATE SET status_note=excluded.status_note,dataset=excluded.dataset,competition=excluded.competition,season=excluded.season,round=excluded.round,match_date=excluded.match_date,kickoff=excluded.kickoff,home=excluded.home,away=excluded.away,home_goals=excluded.home_goals,away_goals=excluded.away_goals,status=excluded.status,has_events=MAX(has_events,excluded.has_events),licence=excluded.licence,attribution=excluded.attribution,ingested_at=excluded.ingested_at`,
+    tenant, a.id, r.source_id, r.dataset ?? null, r.competition ?? null, r.season ?? null, r.round ?? null, r.match_date ?? null, r.kickoff ?? null, r.home, r.away, r.home_goals ?? null, r.away_goals ?? null, r.status, r.has_events ? 1 : 0, a.licence, a.attribution, now(), r.status_note ?? null);
   return ex ? 'updated' : 'new';
 }
+// Player minutes may only exist for a match that was played. An awarded (decided off the pitch) or postponed fixture has a scoreline
+// or none, but no minutes: they must never be derived from it.
+const MINUTES_ALLOWED = (status) => status !== 'awarded' && status !== 'postponed';
 function upsertPlayerMatch(tenant, a, r) {
+  const fx = q.get('SELECT status FROM open_fixtures WHERE tenant_id=? AND source=? AND source_id=?', tenant, a.id, r.match_source_id);
+  if (fx && !MINUTES_ALLOWED(fx.status)) throw new Error(`Refusing player minutes for a ${fx.status} fixture (${r.match_source_id})`);
   const ex = q.get('SELECT id FROM open_player_matches WHERE tenant_id=? AND source=? AND source_id=?', tenant, a.id, r.source_id);
   q.run(`INSERT INTO open_player_matches(tenant_id,source,source_id,match_source_id,player_ref,player_name,team,minutes,goals,shots,passes,passes_completed,tackles,interceptions,pressures,licence,attribution,ingested_at)
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
@@ -182,7 +193,7 @@ const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8,
 function parseFootballTxt(text, seasonStartYear) {
   const out = { competition: null, declared: null, matches: [] }; let round = null, date = null, lastMonth = null, year = seasonStartYear;
   for (const raw of String(text).split(/\r?\n/)) {
-    const line = raw.replace(/\s+$/, ''); const dm = /^#\s*Matches\s+(\d+)/.exec(line); if (dm) out.declared = +dm[1];
+    let line = raw.replace(/\s+$/, ''); const dm = /^#\s*Matches\s+(\d+)/.exec(line); if (dm) out.declared = +dm[1];
     if (!line.trim() || line.trim().startsWith('#')) continue;
     let m;
     if ((m = /^=\s+(.+)$/.exec(line))) { out.competition = m[1].trim(); continue; }
@@ -192,16 +203,27 @@ function parseFootballTxt(text, seasonStartYear) {
       if (m[3]) year = +m[3]; else if (lastMonth != null && mo < lastMonth) year += 1;
       lastMonth = mo; date = `${year}-${String(mo).padStart(2, '0')}-${String(+m[2]).padStart(2, '0')}`; continue;
     }
+    let tail = null; const bm = /\s*(\[[^\]]*\])\s*$/.exec(line); if (bm) { tail = bm[1]; line = line.slice(0, bm.index); }
     if ((m = /^\s+(?:(\d{1,2}[:.]\d{2})\s+)?(.+?)\s+v\s+(.+?)(?:\s+(\d+)-(\d+)(?:\s*\((\d+)-(\d+)\))?(.*))?$/.exec(line)) && date) {
       const home = m[2].trim(), away = m[3].trim(); if (!home || !away) continue;
       let hg = m[4] != null ? +m[4] : null, ag = m[5] != null ? +m[5] : null, note = (m[8] || '').trim() || null, pens = null;
       // Shoot-out lines read "4-3 pen. 0-0 a.e.t. (0-0)": the first score is the penalties, the match score is the one after "pen.".
       const pm = /^pen\.\s*(\d+)-(\d+)/i.exec(note || '');
       if (pm) { pens = [hg, ag]; hg = +pm[1]; ag = +pm[2]; note = `penalties ${pens[0]}-${pens[1]}`; }
+      if (tail) note = note ? `${note} ${tail}` : tail;
       out.matches.push({ date, time: m[1] ? m[1].replace('.', ':') : null, round, home, away, hg, ag, pens, note });
     }
   }
   return out;
+}
+// Source note -> fixture status. A score with no note means played; no score and no note means a fixture with no result yet ("scheduled").
+// "[awarded]" (also walkover / forfeit / w/o) means the result was decided off the pitch: the scoreline is real, minutes are not.
+function fixtureStatus(note, hasScore) {
+  const n = String(note || '').toLowerCase();
+  if (/awarded|walkover|forfeit|\bw\/o\b|\bawd\b/.test(n)) return 'awarded';
+  if (/postponed|\bppd\b/.test(n)) return 'postponed';
+  if (/abandoned|cancel+ed|suspended/.test(n)) return 'unknown';
+  return hasScore ? 'played' : 'scheduled';
 }
 const openfootballTxt = {
   id: 'openfootball_txt', name: 'openfootball/europe (Football.TXT, includes Cyprus)',
@@ -217,9 +239,19 @@ const openfootballTxt = {
     const pm = /^([a-z0-9_-]+)\/(\d{4})-(\d{2})_([a-z0-9_]+)\.txt$/i.exec(p); if (!pm) throw new Error('Invalid path');
     const j = this.parse(await this.fetchText(OFT_BASE + p, { fetch: f }), +pm[2]); const c = counter(); const season = `${pm[2]}-${pm[3]}`;
     if (!j.matches.length) throw new Error('openfootball_txt: no matches parsed; the file format may have changed');
-    q.tx(() => { for (const m of j.matches) {
-      c.add(upsertFixture(tenant, this, { source_id: `${p}|${m.date}|${m.home}|${m.away}`, dataset: p, competition: j.competition || p, season, round: m.round, match_date: m.date, kickoff: m.time, home: m.home, away: m.away, home_goals: m.hg, away_goals: m.ag, status: m.hg != null ? 'played' : 'scheduled', has_events: false }));
-    } });
+    q.tx(() => {
+      // Reconcile: a fixture re-dated in the source (same dataset, round, home, away) keeps its row instead of becoming a second one.
+      const keep = new Set(j.matches.map(m => `${p}|${m.date}|${m.home}|${m.away}`));
+      for (const m of j.matches) {
+        const sid = `${p}|${m.date}|${m.home}|${m.away}`;
+        if (!q.get('SELECT 1 AS x FROM open_fixtures WHERE tenant_id=? AND source=? AND source_id=?', tenant, this.id, sid)) {
+          const old = q.all('SELECT id,source_id FROM open_fixtures WHERE tenant_id=? AND source=? AND dataset=? AND home=? AND away=? AND round IS ?', tenant, this.id, p, m.home, m.away, m.round).filter(o => !keep.has(o.source_id));
+          if (old.length === 1) q.run('UPDATE open_fixtures SET source_id=? WHERE id=? AND tenant_id=?', sid, old[0].id, tenant);
+        }
+        c.add(upsertFixture(tenant, this, { source_id: sid, dataset: p, competition: j.competition || p, season, round: m.round, match_date: m.date, kickoff: m.time, home: m.home, away: m.away, home_goals: m.hg, away_goals: m.ag, status: fixtureStatus(m.note, m.hg != null), status_note: m.note, has_events: false }));
+      }
+      q.run('INSERT INTO open_datasets(tenant_id,source,dataset,declared_matches,parsed_matches,last_ok_at) VALUES(?,?,?,?,?,?) ON CONFLICT(tenant_id,source,dataset) DO UPDATE SET declared_matches=excluded.declared_matches,parsed_matches=excluded.parsed_matches,last_ok_at=excluded.last_ok_at', tenant, this.id, p, j.declared ?? null, j.matches.length, now());
+    });
     return { ...pick(c), detail: `${j.competition || p}: ${c.rows} fixtures${j.declared != null && j.declared !== j.matches.length ? `. WARNING: file header declares ${j.declared} matches but ${j.matches.length} were read; check the parser` : j.declared != null ? ' (matches the file header count)' : ''}` };
   },
 };
@@ -384,4 +416,35 @@ function describe(a, tenant = OPEN_TENANT) {
 const listFeeds = (tenant) => ADAPTERS.map(a => describe(a, tenant));
 const listRuns = (tenant = OPEN_TENANT, limit = 50) => q.all('SELECT id,feed_id,started,finished,status,rows,rows_new,rows_updated,error,actor FROM feed_runs WHERE tenant_id=? ORDER BY started DESC, rowid DESC LIMIT ?', tenant, Math.min(200, Math.max(1, limit)));
 
-module.exports = { parseFootballTxt, OPEN_TENANT, ADAPTERS, byId, isEnabled, runFeed, listFeeds, listRuns, setFetch, fetchText, parseCSV, isoDate };
+// ---------- per-fixture coverage ----------
+// Every field is marked on its own: known (we hold it), unknown (the source could provide it but we do not hold it yet) or
+// not_available (this source or this kind of fixture does not provide it). Never a zero stand-in.
+const CAPS = { statsbomb: { lineups: true, minutes: true, events: true } };
+const fld = (state, value, why) => ({ state, ...(value !== undefined ? { value } : {}), ...(why ? { why } : {}) });
+function coverageFor(row, ctx = {}) {
+  const cap = CAPS[row.source] || {}, played = row.status === 'played', offPitch = row.status === 'awarded' || row.status === 'postponed';
+  const nPlayers = ctx.player_rows || 0;
+  const field = (name, have) => offPitch ? fld('not_available', undefined, `no match was played (${row.status})`)
+    : !cap[name] ? fld('not_available', undefined, 'this source does not provide it')
+    : have ? fld('known') : fld('unknown', undefined, played ? 'not imported yet' : 'match not known to be played');
+  const status = ['played', 'awarded', 'postponed'].includes(row.status) ? fld('known', row.status) : fld('unknown', 'unknown', row.status === 'scheduled' ? 'no result in the source yet' : 'status not stated by the source');
+  return { fixture_id: `${row.source}:${row.source_id}`, source: row.source, dataset: row.dataset, season: row.season, round: row.round, match_date: row.match_date, home: row.home, away: row.away,
+    score: row.home_goals != null && row.away_goals != null ? { home: row.home_goals, away: row.away_goals, basis: row.status === 'awarded' ? 'awarded result, not played' : 'played' } : fld('unknown'),
+    status_note: row.status_note ?? null, status, lineups: field('lineups', nPlayers > 0), minutes: field('minutes', nPlayers > 0), events: field('events', !!row.has_events),
+    video_rights: fld('unknown', undefined, 'no rights record for this fixture'), last_import: row.ingested_at || null, licence: row.licence, attribution: row.attribution };
+}
+function summarize(rows) {
+  const out = {}; for (const k of ['status', 'lineups', 'minutes', 'events', 'video_rights']) { out[k] = { known: 0, unknown: 0, not_available: 0 }; for (const r of rows) out[k][r[k].state]++; }
+  out.by_status = {}; for (const r of rows) out.by_status[r.status.value] = (out.by_status[r.status.value] || 0) + 1;
+  return out;
+}
+function fixtureCoverage(tenant, { source, dataset, season, limit = 300 } = {}) {
+  const w = ['tenant_id=?'], a = [tenant]; for (const [k, v] of Object.entries({ source, dataset, season })) if (v) { w.push(`${k}=?`); a.push(v); }
+  const fx = q.all(`SELECT * FROM open_fixtures WHERE ${w.join(' AND ')} ORDER BY match_date, id`, ...a);
+  const cnt = Object.fromEntries(q.all('SELECT source, match_source_id, COUNT(*) AS n FROM open_player_matches WHERE tenant_id=? GROUP BY source, match_source_id', tenant).map(r => [r.source + '\u0000' + r.match_source_id, r.n]));
+  const rows = fx.map(r => coverageFor(r, { player_rows: cnt[r.source + '\u0000' + r.source_id] || 0 }));
+  const ds = q.all('SELECT d.source,d.dataset,d.declared_matches,d.parsed_matches,d.last_ok_at,(SELECT COUNT(*) FROM open_fixtures f WHERE f.tenant_id=d.tenant_id AND f.source=d.source AND f.dataset=d.dataset) AS stored FROM open_datasets d WHERE d.tenant_id=? ORDER BY d.source, d.dataset', tenant).filter(d => (!source || d.source === source) && (!dataset || d.dataset === dataset));
+  return { total: rows.length, summary: summarize(rows), datasets: ds, rows: rows.slice(0, Math.min(1000, Math.max(1, +limit || 300))) };
+}
+
+module.exports = { upsertPlayerMatch, fixtureStatus, coverageFor, fixtureCoverage, MINUTES_ALLOWED, parseFootballTxt, OPEN_TENANT, ADAPTERS, byId, isEnabled, runFeed, listFeeds, listRuns, setFetch, fetchText, parseCSV, isoDate };
