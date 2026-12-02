@@ -16,6 +16,7 @@ function serveStatic(res, p) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
+    if (url.pathname === '/js/pages.json') { const d = path.join(PUB, 'js', 'pages'); const l = fs.existsSync(d) ? fs.readdirSync(d).filter(f => f.endsWith('.js')).sort() : []; res.writeHead(200, { 'content-type': 'application/json' }); return res.end(JSON.stringify(l)); }
     if (url.pathname === '/healthz') { res.writeHead(200); return res.end('ok'); }
     if (url.pathname.startsWith('/api/')) {
       let raw = ''; for await (const c of req) { raw += c; if (raw.length > 1e6) throw new HttpError(413, 'Too large'); }

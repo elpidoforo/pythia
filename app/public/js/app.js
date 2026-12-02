@@ -7,13 +7,15 @@ async function api(path, body, method) {
   const r = await fetch('/api' + path, { method: method || (body ? 'POST' : 'GET'), headers: { 'content-type': 'application/json', 'x-pythia-user': me() }, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json(); if (!r.ok) { const e = new Error(j.error || r.statusText); e.data = j; throw e; } return j;
 }
-const NAV = [['home', 'Home'], ['brief', 'Brief Builder'], ['scouting', 'Scouting'], ['forecast', 'Forecast & Fees'], ['decisions', 'Funnel & Decisions'], ['vortex', 'Recruitment Vortex'], ['sources', 'Sources & Rights'], ['ledger', 'Validation Ledger'], ['chat', 'Pythia Chat']];
+const NAV = []; // filled by PY.register: [key, label, order, group]
+const BASE = [['home', 'Home', 0, 'Start'], ['brief', 'Brief Builder', 10, 'Recruit'], ['scouting', 'Scouting', 20, 'Recruit'], ['forecast', 'Forecast & Fees', 30, 'Decide'], ['decisions', 'Funnel & Decisions', 40, 'Decide'], ['vortex', 'Recruitment Vortex', 50, 'Recruit'], ['sources', 'Sources & Rights', 60, 'Data'], ['ledger', 'Validation Ledger', 70, 'Prove'], ['chat', 'Pythia Chat', 90, 'Start']];
+BASE.forEach(b => NAV.push(b));
 const syn = '<span class="syn">Synthetic sample</span>';
 let state = { brief: null, player: null };
 const pages = {};
 const msg = (el, e) => { el.innerHTML = e ? `<div class="err">${esc(e.message)}${e.data?.missing ? ' — missing: ' + e.data.missing.join(', ') : ''}${e.data?.reasons ? ' — ' + e.data.reasons.join('; ') : ''}</div>` : ''; };
 function shell(route, inner) {
-  $('#app').innerHTML = `<aside class="side"><img src="/logo_full.svg" alt="Pythia">${NAV.map(([k, l]) => `<a class="nav ${k === route ? 'on' : ''}" href="#/${k}"><i></i><span>${l}</span></a>`).join('')}
+  $('#app').innerHTML = `<aside class="side"><img src="/logo_full.svg" alt="Pythia">${[...NAV].sort((a, b) => a[2] - b[2]).map(([k, l, , g]) => `<a class="nav ${k === route ? 'on' : ''}" href="#/${k}" title="${esc(g || '')}"><i></i><span>${l}</span></a>`).join('')}
   <div style="margin-top:auto"><div class="sub">Viewing as</div><select id="who">${USERS.map(([id, n]) => `<option value="${id}" ${id === me() ? 'selected' : ''}>${n}</option>`).join('')}</select></div></aside><main class="main" id="main">${inner}</main>`;
   $('#who').onchange = (e) => { document.cookie = 'pythia_user=' + e.target.value + ';path=/'; render(); };
 }
@@ -157,4 +159,10 @@ async function render() {
   const r = (location.hash.replace('#/', '') || 'home'); const p = pages[r] || pages.home;
   try { await p(); } catch (e) { shell(r, `<div class="err">${esc(e.message)}</div>`); }
 }
-addEventListener('hashchange', render); render();
+// Plug-in contract: files in public/js/pages/*.js call PY.register(key, label, order, group, asyncPageFn).
+window.PY = { $, esc, dt, syn, head, shell, api, state, msg, USERS, me, render,
+  register(key, label, order, group, fn) { pages[key] = fn; if (!NAV.find(n => n[0] === key)) NAV.push([key, label, order, group]); } };
+(async () => {
+  try { const list = await (await fetch('/js/pages.json')).json(); for (const f of list) await new Promise(r => { const sc = document.createElement('script'); sc.src = '/js/pages/' + f; sc.onload = sc.onerror = r; document.body.appendChild(sc); }); } catch {}
+  addEventListener('hashchange', render); render();
+})();
