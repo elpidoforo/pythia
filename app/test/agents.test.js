@@ -29,7 +29,7 @@ test('scheduler is off by default and only starts with PYTHIA_AGENTS=on', () => 
   agents.stop(); delete process.env.PYTHIA_AGENTS; assert.strictEqual(agents.schedulerRunning(), false);
 });
 test('agent rows are created with the contracted columns; network agents start disabled', async () => {
-  const r = (await call('/agents')).body; assert.strictEqual(r.agents.length, 6);
+  const r = (await call('/agents')).body; assert.strictEqual(r.agents.length, 6 + require('../lib/collectors').CATALOGUE.datasets.length);
   const by = Object.fromEntries(r.agents.map(a => [a.key, a])); assert.strictEqual(by.fixtures.enabled, false); assert.strictEqual(by.identity.enabled, false); assert.strictEqual(by.licence.enabled, true);
   const cols = q.all('PRAGMA table_info(agent_proposals)').map(c => c.name).join(','); assert.strictEqual(cols, 'id,tenant_id,agent_key,kind,title,url,detail,evidence_label,status,decided_by,decided_at,created_at');
   assert.strictEqual(q.all('PRAGMA table_info(agent_runs)').map(c => c.name).join(','), 'id,tenant_id,agent_key,started,finished,status,items_new,items_seen,error,note');

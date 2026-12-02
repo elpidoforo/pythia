@@ -55,8 +55,8 @@ function build(tenant) {
     const agents = safe(() => q.all(`SELECT * FROM agents WHERE 1=1${scope(ac)} ORDER BY ${ac.has('name') ? 'name' : 'rowid'}`, ...sarg(ac)), []);
     for (const a of agents) {
       const key = a.key ?? a.id; if (key == null) continue;
-      const kind = KINDS.has(a.kind) && a.kind !== 'synthetic' ? a.kind : 'open';
-      const port = { id: 'agent:' + key, label: a.name || String(key), kind, enabled: a.enabled === undefined ? false : !!a.enabled, items_total: null, items_recent: [], recent_7d: null, last_run: iso(a.last_run), last_status: a.status || null, is_synthetic: false };
+      const syn = a.kind === 'synthetic_collector', kind = syn ? 'synthetic' : (KINDS.has(a.kind) && a.kind !== 'synthetic' ? a.kind : 'open');
+      const port = { id: 'agent:' + key, label: a.name || String(key), kind, enabled: a.enabled === undefined ? false : !!a.enabled, items_total: null, items_recent: [], recent_7d: null, last_run: iso(a.last_run), last_status: a.status || null, is_synthetic: syn };
       if (tableExists('agent_proposals') && pc.has('agent_key')) {
         port.items_total = count('agent_proposals', `agent_key=?${scope(pc)}`, key, ...sarg(pc));
         const tcol = pc.has('title') ? 'title' : null, acol = pc.has('created_at') ? 'created_at' : null;

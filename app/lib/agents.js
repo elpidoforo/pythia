@@ -149,6 +149,20 @@ const DEFS = {
     },
   },
 };
+// One synthetic collector per dataset in seed/data_catalogue.json. Synthetic mode only ever writes to a synthetic tenant. The real-source plan is
+// recorded in the catalogue and shown on the Data Catalogue page: a dataset whose real status is "blocked" cannot be collected yet, whatever this agent does.
+const collectors = require('./collectors');
+for (const ds of collectors.CATALOGUE.datasets) {
+  DEFS['collect_' + ds.key] = {
+    name: 'Collector: ' + ds.name, kind: 'synthetic_collector', interval_min: 10080, enabled: 1, network: false,
+    description: `Synthetic mode: makes sure the demo version of "${ds.name}" exists and reports row counts. Real mode: ${ds.real.status}${ds.real.blocked_by ? ' (' + ds.real.blocked_by + ')' : ''}. Source plan: ${ds.real.source}.`,
+    async run(ctx) {
+      const r = collectors.ensure(ds.key, ctx.tenant); if (r.skipped) return { items_new: 0, items_seen: 0, note: r.note };
+      const total = Object.values(r.counts).reduce((a, n) => a + (n || 0), 0);
+      return { items_new: 0, items_seen: total, note: `Synthetic ${ds.key}: ${Object.entries(r.counts).map(([t, n]) => `${t} ${n}`).join(', ')}. Real source: ${ds.real.status}.` };
+    },
+  };
+}
 const KEYS = Object.keys(DEFS);
 const intervalFor = (k) => envInt('PYTHIA_AGENT_INTERVAL_' + k.toUpperCase(), 0) || DEFS[k].interval_min;
 
