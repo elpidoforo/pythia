@@ -9,6 +9,6 @@
   },
   "scripts": {
     "start": "node --no-warnings server.js",
-    "test": "node --no-warnings --test test/platform.test.js test/toolsB.test.js test/feeds.test.js test/toolsA.test.js test/reactor.test.js test/decisionroom.test.js test/agents.test.js test/xt.test.js"
+    "test": "node --no-warnings --test test/platform.test.js test/toolsB.test.js test/feeds.test.js test/toolsA.test.js test/reactor.test.js test/decisionroom.test.js test/agents.test.js test/xt.test.js test/showcase.test.js"
   }
 }

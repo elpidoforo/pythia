@@ -1,0 +1,51 @@
+'use strict';
+// SYNTHETIC showcase scenario for the demo tenant only: scouting scores with disagreements, flags, clip verdicts, held identity
+// records, decisions, and a Validation Ledger with matured outcomes. Every row is invented. Nothing here is a real person or result.
+// Idempotent: runs once, only if the demo tenant has no scores yet.
+const { q } = require('../lib/db'); const { rng, uid, sha256, now } = require('../lib/util'); const audit = require('../lib/audit');
+const T = 't_demo';
+function seedShowcase() {
+  if (!q.get('SELECT 1 AS x FROM tenants WHERE id=? AND is_synthetic=1', T)) return false;
+  if (q.get('SELECT 1 AS x FROM scouts_scores WHERE tenant_id=?', T)) return false;
+  const brief = q.get('SELECT id FROM briefs WHERE tenant_id=? ORDER BY rowid LIMIT 1', T); if (!brief) return false;
+  const r = rng(20261203), tag = 'Synthetic sample: ';
+  const cbs = q.all("SELECT id FROM players WHERE tenant_id=? AND position='CB' AND id LIKE 'p\\_%' ESCAPE '\\' ORDER BY id LIMIT 10", T).map(p => p.id);
+  q.tx(() => {
+    // 1. Independent scoring: two scouts per player; three players with a spread large enough to trigger arbitration, one resolved.
+    cbs.forEach((pid, i) => {
+      const a = 55 + r.int(0, 25), b = i < 3 ? Math.max(5, a - 20 - r.int(0, 8)) : Math.min(100, a + r.int(-8, 8));
+      const ts = '2026-11-' + String(10 + i).padStart(2, '0') + 'T09:00:00.000Z';
+      q.run('INSERT INTO scouts_scores VALUES(?,?,?,?,?,?,?,?)', uid('ss'), T, brief.id, pid, 'u_s1', a, tag + 'scored before seeing the model', ts);
+      q.run('INSERT INTO scouts_scores VALUES(?,?,?,?,?,?,?,?)', uid('ss'), T, brief.id, pid, 'u_s2', b, tag + 'scored independently', ts);
+      if (Math.abs(a - b) >= 15) q.run('INSERT INTO arbitration VALUES(?,?,?,?,?,?,?,?)', uid('ar'), T, brief.id, pid, Math.abs(a - b), i === 0 ? 'Second viewing agreed on the lower score; recorded as watch.' : null, i === 0 ? 'u_sd' : null, ts);
+    });
+    // 2. Flags with evidence labels.
+    [['injury', 'availability: reported knock, return date unknown', 'unknown'], ['contract', 'contract end date taken from the club list', 'club-confirmed'], ['character', 'one coach reference, not corroborated', 'vendor-described'], ['tactical', 'strong in a back three only, from clip review', 'research-method'], ['transfer', 'agent says open to a move; unverified', 'unknown']]
+      .forEach(([k, d, l], i) => q.run('INSERT INTO flags VALUES(?,?,?,?,?,?,?,?)', uid('fl'), T, cbs[i], k, tag + d, l, 'u_s1', '2026-11-2' + i + 'T10:00:00.000Z'));
+    // 3. Clip verdicts.
+    cbs.slice(0, 6).forEach((pid, i) => q.run('INSERT INTO video_verdicts VALUES(?,?,?,?,?,?,?,?)', uid('vv'), T, pid, `demo-clip-${i + 1}`, ['pass', 'watch', 'reject'][i % 3], tag + 'clip reviewed', i % 2 ? 'u_s2' : 'u_s1', '2026-11-1' + i + 'T12:00:00.000Z'));
+    // 4. Held identity records (unmatched or ambiguous), so the identity queue and the Decision Room's block rule can be shown.
+    [['Player A1', '2000-05-14', cbs[0], 'held'], ['Plyr B2 (spelling variant)', null, null, 'held'], ['Player C3', '1999-02-03', cbs[2], 'matched']]
+      .forEach(([n, dob, cand, st]) => q.run('INSERT INTO identity_queue VALUES(?,?,?,?,?,?,?,?)', uid('iq'), T, 's_demo_events', n, dob, cand, st, '2026-11-18T08:00:00.000Z'));
+    // 5. Decisions, including a rejection with its reason.
+    [[cbs[1], 'shown', null], [cbs[1], 'recommended', null], [cbs[3], 'recommended', null], [cbs[4], 'rejected', 'Wage expectation above the brief ceiling (synthetic example).']]
+      .forEach(([pid, st, why], i) => q.run('INSERT INTO decisions VALUES(?,?,?,?,?,?,?,?)', uid('d'), brief.id, T, pid, st, why, 'u_sd', '2026-11-2' + (i + 1) + 'T15:00:00.000Z'));
+  });
+  // 6. Validation Ledger: frozen in early 2025 with the real forecaster, outcomes synthetic (prediction plus noise), so maturity and
+  // the gate can be shown. Done outside the transaction because forecast() reads the model.
+  const { forecast } = require('../modules/30_forecast');
+  const players = q.all("SELECT id FROM players WHERE tenant_id=? AND position='CB' ORDER BY id", T).map(p => p.id);
+  const clubs = q.all('SELECT id FROM clubs WHERE tenant_id=? ORDER BY id', T).map(c => c.id);
+  let n = 0; const dests = new Set();
+  for (let i = 0; i < players.length && n < 36; i++) {
+    const club = clubs[(i * 7) % clubs.length]; let f; try { f = forecast(T, 'A', players[i], club); } catch { continue; }
+    if (f.abstain) continue;
+    const frozen = `2025-0${2 + (n % 4)}-1${n % 9}T10:00:00.000Z`, payload = JSON.stringify(f);
+    const sd = Math.max(20, (f.interval_90[1] - f.interval_90[0]) / 3.29), out = Math.max(0, Math.round(f.predicted_minutes + r.normal() * sd));
+    q.run('INSERT INTO frozen_forecasts VALUES(?,?,?,?,?,?,?,?,?,?,?)', uid('ff'), T, brief.id, players[i], club, 'A', frozen, payload, sha256(payload + frozen), out, '2025-12-01T10:00:00.000Z');
+    dests.add(club); n++;
+  }
+  audit.log(T, 'system', 'showcase.seed', 'tenant', T, { scores: cbs.length * 2, ledger_entries: n, destination_clubs: dests.size, synthetic: true });
+  return true;
+}
+module.exports = { seedShowcase };

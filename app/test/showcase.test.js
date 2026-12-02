@@ -1,0 +1,18 @@
+'use strict';
+const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pythia-showcase-')); process.env.DATA_DIR = dir; process.env.PYTHIA_DB = path.join(dir, 't.db');
+const test = require('node:test'); const assert = require('node:assert');
+const { server } = require('../server'); const { q } = require('../lib/db'); const { seedShowcase } = require('../seed/showcase');
+let base; test.before(() => new Promise(r => server.listen(0, () => { base = `http://localhost:${server.address().port}/api`; r(); })));
+test.after(() => server.close());
+test('showcase scenario is synthetic, idempotent, and gives the demo tools something to show', async () => {
+  assert.strictEqual(seedShowcase(), true); assert.strictEqual(seedShowcase(), false);
+  assert.strictEqual(q.get('SELECT COUNT(*) n FROM scouts_scores').n, 20); assert.ok(q.get('SELECT COUNT(*) n FROM arbitration').n >= 3);
+  assert.ok(q.all("SELECT detail FROM flags").every(f => f.detail.startsWith('Synthetic sample: ')));
+  assert.ok(q.get("SELECT COUNT(*) n FROM arbitration WHERE resolution IS NULL").n >= 1);
+  const rej = q.get("SELECT reason FROM decisions WHERE state='rejected'"); assert.ok(rej.reason.length > 3);
+  const l = await (await fetch(base + '/ledger', { headers: { 'x-pythia-user': 'u_an' } })).json();
+  assert.strictEqual(l.is_synthetic_demo, true); assert.strictEqual(l.entries.length, 36); assert.strictEqual(l.gate_met, true);
+  assert.ok(l.entries.every(e => e.outcome_minutes != null)); assert.ok(l.scores !== null);
+  assert.ok(q.get("SELECT COUNT(*) n FROM audit WHERE action='showcase.seed'").n === 1);
+});
