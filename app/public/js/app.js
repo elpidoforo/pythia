@@ -1,6 +1,6 @@
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const USERS = [['u_sd', 'Sporting Director'], ['u_an', 'Analyst'], ['u_s1', 'Scout 1'], ['u_s2', 'Scout 2'], ['u_hc', 'Head Coach'], ['u_ad', 'Admin']];
 const me = () => (document.cookie.match(/pythia_user=([^;]+)/) || [])[1] || 'u_sd';
 async function api(path, body, method) {
@@ -14,7 +14,7 @@ BASE.forEach(b => NAV.push(b));
 const syn = '<span class="syn">Synthetic sample</span>';
 let state = { brief: null, player: null };
 const pages = {};
-const msg = (el, e) => { el.innerHTML = e ? `<div class="err">${esc(e.message)}${e.data?.missing ? ' — missing: ' + e.data.missing.join(', ') : ''}${e.data?.reasons ? ' — ' + e.data.reasons.join('; ') : ''}</div>` : ''; };
+const msg = (el, e) => { el.innerHTML = e ? `<div class="err">${esc(e.message)}${e.data?.missing ? ' — missing: ' + e.data.missing.map(esc).join(', ') : ''}${e.data?.reasons ? ' — ' + e.data.reasons.map(esc).join('; ') : ''}</div>` : ''; };
 
 /* ---------- storage + motion helpers ---------- */
 const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage blocked */ } } };

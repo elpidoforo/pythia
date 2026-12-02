@@ -30,6 +30,9 @@ const GEN = {
     q.tx(() => { for (const e of ev) q.run('INSERT INTO match_events(tenant_id,match_id,player_id,kind,x,y,x1,y1,ok,goal,is_synthetic) VALUES(?,?,?,?,?,?,?,?,?,?,1)', tenant, 'sm_' + String(e.match + 1).padStart(2, '0'), players[e.player], e.kind, e.x, e.y, e.x1 ?? null, e.y1 ?? null, e.ok === undefined ? null : (e.ok ? 1 : 0), e.goal === undefined ? null : (e.goal ? 1 : 0)); });
   },
   identity_sources(tenant) { require('../modules/81_linkage').ensureSeed(tenant); },
+  signedreports_synth(tenant) { require('../modules/86_signedreports').ensure(tenant); },
+  assignments_synth(tenant) { require('../modules/87_assignments').ensure(tenant); },
+  nominated_synth(tenant) { require('../modules/88_nominated').ensure(tenant); },
   uncertainty_synth(tenant) { require('../modules/80_uncertainty').ensure(tenant); },
   clips(tenant) {
     if (has('clips', tenant)) return;

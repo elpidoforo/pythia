@@ -299,6 +299,60 @@
         "adapter": null,
         "blocked_by": "Linking needs two or more real sources. Only Wikidata (one source, so nothing to link across) is runnable today; no second player-level Cyprus source with confirmed terms exists yet. Real linkage would also need a human to approve each source first and a pilot club to review the queue."
       }
+    },
+    {
+      "key": "signedreports_synth",
+      "name": "Signed reports, retrievals and corrections (hash-chained)",
+      "tables": [
+        "signed_reports",
+        "signed_report_retrievals"
+      ],
+      "tools": [
+        "signedreports"
+      ],
+      "synthetic": "Seeded by modules/86_signedreports.js ensure(tenant), deterministic: 3 frozen reports on the first three synthetic players (fixed ids sr_syn_001 to 003, fixed 2026-11 timestamps) plus one correction (sr_syn_004) with an invented reason. Demo tenant only, is_synthetic=1, label 'Synthetic sample'.",
+      "real": {
+        "status": "club-owned",
+        "source": "Created by the club's own use: a report is frozen from player rows already in the workspace; retrievals and corrections are recorded as they happen. Nothing is collected from outside.",
+        "adapter": null,
+        "blocked_by": null
+      }
+    },
+    {
+      "key": "assignments_synth",
+      "name": "Analyst tasks, evidence references, uploads and handover history",
+      "tables": [
+        "assignment_tasks",
+        "assignment_evidence",
+        "assignment_handovers",
+        "assignment_uploads"
+      ],
+      "tools": [
+        "assignments"
+      ],
+      "synthetic": "Seeded by modules/87_assignments.js on first visit, deterministic: 8 invented tasks (7 missing-film, 1 rights check) on synthetic players, 4 invented uploads (3 restricted with different rights outcomes, 1 open), 8 evidence references and 1 handover. Rows are is_synthetic=1, label 'Synthetic sample', demo tenant only.",
+      "real": {
+        "status": "club-owned",
+        "source": "Created by the club's own use: analysts and the sporting director create tasks, attach references to existing rows, register uploads (a reference string, no file) and hand tasks over.",
+        "blocked_by": "Nothing to collect from outside. Needs the club to enter its tasks. Restricted uploads need a linked Rights Register source before they can be shared on a task."
+      }
+    },
+    {
+      "key": "nominated_synth",
+      "name": "Club nominations of named players, with exceptions and analyst responses",
+      "tables": [
+        "nominations",
+        "nomination_responses"
+      ],
+      "tools": [
+        "nominated"
+      ],
+      "synthetic": "Seeded on first visit by modules/88_nominated.js, deterministic: one locked sample brief (role, age band, wage ceiling) and 14 invented nominations from 4 invented clubs, mixing pass, fail and unknown filter outcomes, with 9 analyst responses (assess or decline) and 5 pending, so response cadence has real spread and some clubs abstain. All rows are in the demo tenant, is_synthetic=1, label 'Synthetic sample'.",
+      "real": {
+        "status": "club-owned",
+        "source": "Created by the club's own use: a nomination is entered by an analyst when a club names a player against a brief, and the analyst response is recorded with who and when. Filter results are recomputed from the brief spec and the stored player record.",
+        "blocked_by": "Nothing to collect from outside. Needs real clubs to nominate players against real briefs. Wage and age filters stay unknown where the player record lacks them."
+      }
     }
   ],
   "tools": {
@@ -477,6 +531,29 @@
         "identity"
       ],
       "reason": "Probabilistic identity linking over invented multi-source player records, plus the existing identity queue. Humans confirm; nothing auto-merges."
+    },
+    "signedreports": {
+      "datasets": [
+        "players_stats",
+        "signedreports_synth"
+      ],
+      "reason": "Freezes a dated report from a player's stored season rows (players_stats) and records every retrieval. Export rights are rechecked against the Sources & Rights register at each retrieval. The report tables are club-owned records created by use; the synthetic seed is the demo tenant only."
+    },
+    "assignments": {
+      "datasets": [
+        "assignments_synth",
+        "clips",
+        "sources_rights",
+        "players_stats"
+      ],
+      "reason": "Analyst tasks, evidence references and handover history. Tasks, uploads and handovers are club-owned data created by the club's own use (tables assignment_tasks, assignment_evidence, assignment_handovers, assignment_uploads; tenant-scoped, handover history append-only). Evidence points to existing player, clip and source rows; restricted uploads are checked against the Rights Register."
+    },
+    "nominated": {
+      "datasets": [
+        "players_stats",
+        "nominated_synth"
+      ],
+      "reason": "Nominated Players. Re-runs the brief's role, style, age and wage filters on a club-nominated player (from the stored player record), records any failed filter as an exception beside the search result, and computes response cadence by club from the nomination and response timestamps in nominated_synth. The fee budget is not checked per player because no asking fee is stored."
     }
   }
 }
