@@ -47,6 +47,16 @@ CREATE TRIGGER decisionpack_outcomes_no_update BEFORE UPDATE ON decisionpack_out
 CREATE TRIGGER decisionpack_outcomes_no_delete BEFORE DELETE ON decisionpack_outcomes BEGIN SELECT RAISE(ABORT, 'decisionpack_outcomes is append-only'); END;
 `);
 
+// R3-07: explicit no-selection outcomes. return_to_search and request_evidence, each with an owner and a next action; the candidate is optional. The v1 table is kept as it was (append-only archive) and copied here.
+migrate('decisionpack_003', `
+CREATE TABLE decisionpack_outcomes2 (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, pack_id TEXT NOT NULL, brief_id TEXT NOT NULL, seq INTEGER NOT NULL, outcome TEXT NOT NULL CHECK (outcome IN ('return_to_search','request_evidence')), reason TEXT NOT NULL,
+  owner TEXT, next_action TEXT, candidate_player_id TEXT, evidence_needed TEXT, created_by TEXT NOT NULL, created_at TEXT NOT NULL, UNIQUE(pack_id, seq));
+CREATE INDEX decisionpack_outcomes2_t ON decisionpack_outcomes2(tenant_id, pack_id);
+CREATE TRIGGER decisionpack_outcomes2_no_update BEFORE UPDATE ON decisionpack_outcomes2 BEGIN SELECT RAISE(ABORT, 'decisionpack_outcomes2 is append-only'); END;
+CREATE TRIGGER decisionpack_outcomes2_no_delete BEFORE DELETE ON decisionpack_outcomes2 BEGIN SELECT RAISE(ABORT, 'decisionpack_outcomes2 is append-only'); END;
+INSERT INTO decisionpack_outcomes2 (id,tenant_id,pack_id,brief_id,seq,outcome,reason,owner,next_action,candidate_player_id,evidence_needed,created_by,created_at) SELECT id,tenant_id,pack_id,brief_id,seq,outcome,reason,NULL,NULL,NULL,NULL,created_by,created_at FROM decisionpack_outcomes;
+`);
+
 const PB = require('./96_playback');
 const PERMS = { sporting_director: ['decisionpack.view', 'decisionpack.write'], analyst: ['decisionpack.view', 'decisionpack.write'], admin: ['decisionpack.view'], head_coach: ['decisionpack.view'] };
 const SYN = 'Synthetic sample', SCHEMA = 'pythia.decision_pack.v1', DAY = 86400000;
@@ -188,7 +198,11 @@ function finalistBlock(tenant, brief, p, ev, at, comparators) {
   const filters = N.evaluateFilters(brief.spec, p, onDate, { hideWage: false }), clips = clipsOf(tenant, p.id), ops = opinionsOf(tenant, brief.id, p.id, at), tasks = tasksOf(tenant, p.id), j = judgeMetrics(ev.metrics);
   clips.open_film_tasks = tasks.filter(t => ACTIVE.includes(t.status) && t.kind === 'missing_film').length; // the missing-film task, apart from the stored link and the playable count
   const club = p.club_id ? (q.get('SELECT name FROM clubs WHERE id=? AND tenant_id=?', p.club_id, tenant) || {}).name || null : null;
-  const concerns = [...ops.objections.map(o => ({ kind: 'objection', ...o })), ...j.concerns.map(m => ({ kind: 'metric', ...m })), ...(clips.count === 0 ? [{ kind: 'no_clips' }] : clips.playable === 0 ? [{ kind: 'no_playable_link', player_status: clips.player_status }] : [])];
+  // R3-05: missing evidence and weak performance are separate classes (class: objection | missing_evidence | performance). An OPEN missing-film task is the first missing-evidence item, with its owner and due date;
+  // the generic film-gap lines follow it. Once the task closes, a new pack shows only what is still missing. Saved packs are never rewritten.
+  const openFilm = tasks.filter(t => ACTIVE.includes(t.status) && t.kind === 'missing_film');
+  const concerns = [...ops.objections.map(o => ({ kind: 'objection', class: 'objection', ...o })), ...openFilm.map(t => ({ kind: 'open_film_task', class: 'missing_evidence', task_id: t.id, title: t.title, owner: t.owner, due_date: A.validDate(t.due_date) ? t.due_date : null, status: t.status })),
+    ...j.concerns.map(m => ({ kind: 'metric', class: 'performance', ...m })), ...(clips.count === 0 ? [{ kind: 'no_clips', class: 'missing_evidence' }] : clips.playable === 0 ? [{ kind: 'no_playable_link', class: 'missing_evidence', player_status: clips.player_status }] : [])];
   const elig = X.eligibilityFor(tenant, brief.id, p.id, at), exc = X.activeExceptionsFor(tenant, brief.id, p.id, at), role = comparators && comparators.has(p.id) ? 'comparator' : 'active';
   const block = { player: { id: p.id, name: p.name, position: p.position || null, minor: Number(p.minor) === 1, club, age_on_pack_date: p.dob ? +ageOn(p.dob, onDate).toFixed(1) : null },
     funnel: { stage: f ? f.stage : null, owner: f ? f.owner : null, updated_at: f ? f.updated_at : null, latest_decision: ops.latest_decision },
@@ -235,7 +249,7 @@ function legacyVerdictNote(tenant, f, o) {
 }
 function present(row, user, full) {
   const body = JSON.parse(row.body), tenant = row.tenant_id, seePlayers = auth.can(user, 'player.view'), fees = auth.can(user, 'fees.view'), seeTasks = auth.can(user, 'assignments.view') && seePlayers, seeMinors = auth.can(user, 'minor.view');
-  const verified = sha256(row.body) === row.content_hash, calls = q.all('SELECT * FROM decisionpack_calls WHERE tenant_id=? AND pack_id=? ORDER BY seq', tenant, row.id), outs = q.all('SELECT * FROM decisionpack_outcomes WHERE tenant_id=? AND pack_id=? ORDER BY seq', tenant, row.id);
+  const verified = sha256(row.body) === row.content_hash, calls = q.all('SELECT * FROM decisionpack_calls WHERE tenant_id=? AND pack_id=? ORDER BY seq', tenant, row.id), outs = q.all('SELECT * FROM decisionpack_outcomes2 WHERE tenant_id=? AND pack_id=? ORDER BY seq', tenant, row.id);
   const mask = {};
   const finalists = body.finalists.map(f => {
     const live = q.get('SELECT name,minor FROM players WHERE id=? AND tenant_id=?', f.player.id, tenant), minor = !!(f.player.minor || (live && auth.isMinor(live))), minorMasked = minor && !seeMinors, name = f.player.name;
@@ -252,7 +266,7 @@ function present(row, user, full) {
     const hideNum = (m) => (seePlayers ? m : { ...m, shrunk: null, lower: null, upper: null, pool_mean: null, minutes: null });
     const evMetrics = f.evidence.metrics.map(hideNum);
     const strengthItems = f.strength.items.map(hideNum);
-    const concernItems = f.concern.items.map(c => (c.kind === 'objection' ? { ...c, reason: seeText ? c.reason : null, objection: seeText ? c.objection : null, reason_withheld: !seeText && (c.reason != null || c.objection != null) } : c.kind === 'metric' ? hideNum(c) : c));
+    const concernItems = f.concern.items.map(c => (c.kind === 'objection' ? { ...c, reason: seeText ? c.reason : null, objection: seeText ? c.objection : null, reason_withheld: !seeText && (c.reason != null || c.objection != null) } : c.kind === 'metric' ? hideNum(c) : c.kind === 'open_film_task' ? { ...c, title: seeTasks && !minorMasked ? c.title : null, title_withheld: !(seeTasks && !minorMasked) } : c));
     const opinions = f.scouts.opinions.map(o => ({ ...o, reason: seeText ? o.reason : null, reason_withheld: !seeText && o.reason != null, ...legacyVerdictNote(tenant, f, o) }));
     // The table label of lib/scoutviews.js. A pack saved with one keeps it. A pack saved before has the old "same direction" wording in its saved code: it is not rewritten; the read adds the
     // table label with a dated note, computed from the saved opinions after removing verdicts whose clip is not tied to the player (those must not be classified).
@@ -274,7 +288,9 @@ function present(row, user, full) {
     finalists: full ? finalists : finalists.map(f => ({ player: f.player, pack_role: f.pack_role })), calls_total: calls.length, outcome_total: outs.length, latest_outcome: outs.length ? outs[outs.length - 1].outcome : null, latest_call: callRows.length ? callRows[callRows.length - 1] : null };
   if (!full) return out;
   const sib = q.all('SELECT id,version,created_at FROM decisionpack_packs WHERE tenant_id=? AND brief_id=? ORDER BY version', tenant, row.brief_id);
-  return { ...out, schema: body.schema, generated_at: body.generated_at, brief: briefOut, order_note: body.order_note, eligibility_rule: body.eligibility_rule || null, eligibility_as_of: body.eligibility_as_of || null, eligibility_tie_break: body.eligibility_tie_break || null, scout_pending_question: SV.PENDING_QUESTION, recorded_before_shared_rule: !body.eligibility_rule, outcomes: outs.map(o => ({ id: o.id, seq: o.seq, outcome: o.outcome, reason: seePlayers ? o.reason : null, text_withheld: !seePlayers, created_by: o.created_by, created_at: o.created_at })), reopen_brief: { brief_id: row.brief_id, route: '#/brief', how: 'Editing a locked brief makes a new draft version; the locked version this pack used is never changed.' }, calls: callRows, versions: sib.map(s => ({ id: s.id, version: s.version, created_at: s.created_at, current: s.id === row.id })), latest_version: sib.length ? sib[sib.length - 1].version : row.version, not_shown: NOT_SHOWN };
+  return { ...out, schema: body.schema, generated_at: body.generated_at, brief: briefOut, order_note: body.order_note, eligibility_rule: body.eligibility_rule || null, eligibility_as_of: body.eligibility_as_of || null, eligibility_tie_break: body.eligibility_tie_break || null, scout_pending_question: SV.PENDING_QUESTION, recorded_before_shared_rule: !body.eligibility_rule, outcomes: outs.map(o => { const cm = o.candidate_player_id ? (mask[o.candidate_player_id] || { pid: auth.aliasId(tenant, o.candidate_player_id) }) : null; const t = seePlayers && !(cm && cm.initials);
+      return { id: o.id, seq: o.seq, outcome: o.outcome, reason: t ? o.reason : null, owner: t ? o.owner : null, next_action: t ? o.next_action : null, evidence_needed: t ? o.evidence_needed : null, candidate_player_id: cm ? cm.pid : null, candidate_name: cm ? cm.name || null : null, text_withheld: !seePlayers, created_by: o.created_by, created_at: o.created_at }; }),
+    closing_state: outs.length || calls.length ? 'explicit' : 'blank_draft', current_closing: (() => { const all = [...outs.map(o => ({ kind: 'outcome', seq: o.seq, ts: o.created_at })), ...calls.map(c => ({ kind: 'call', seq: c.seq, ts: c.created_at }))].sort((a, b) => (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : a.kind === b.kind ? a.seq - b.seq : a.kind === 'call' ? -1 : 1)); return all.length ? all[all.length - 1] : null; })(), addendum_note: 'Meeting entries (closing call and outcomes) are dated addenda. They never change the saved pack: the pack content hash covers the pack only. Each entry has its own number and time.', reopen_brief: { brief_id: row.brief_id, route: '#/brief', how: 'Editing a locked brief makes a new draft version; the locked version this pack used is never changed.' }, calls: callRows, versions: sib.map(s => ({ id: s.id, version: s.version, created_at: s.created_at, current: s.id === row.id })), latest_version: sib.length ? sib[sib.length - 1].version : row.version, not_shown: NOT_SHOWN };
 }
 const getPack = (tenant, id) => { const r = q.get('SELECT * FROM decisionpack_packs WHERE id=? AND tenant_id=?', id, tenant); if (!r) throw new HttpError(404, 'Pack not found'); return r; };
 const pageParams = (query) => {
@@ -370,22 +386,34 @@ function register(router) {
     });
     return present(getPack(tenant, made.id), user, true);
   });
-  // P2/P8: record that the meeting selected nobody. A person types the reason; Pythia never fills it. Append-only, audited in the same transaction, capped.
+  // P2/P8 + R3-07: record an explicit no-selection outcome (return_to_search or request_evidence). A person types the reason, the owner and the next action; Pythia never fills them. The candidate is optional.
+  // Append-only, audited in the same transaction, capped. A pack with no entry is a blank draft, not a decision.
   router.post('/decisionpack/:id/outcome', W, ({ tenant, user, params, body }) => {
-    body = body || {}; const row = getPack(tenant, params.id);
-    if (body.outcome !== 'return_to_search') throw new HttpError(422, 'outcome must be return_to_search');
-    const reason = text(body.reason, 'reason'), ts = now();
+    body = body || {}; const row = getPack(tenant, params.id), pb = JSON.parse(row.body);
+    if (!['return_to_search', 'request_evidence'].includes(body.outcome)) throw new HttpError(422, 'outcome must be return_to_search or request_evidence');
+    const reason = text(body.reason, 'reason'), owner = text(body.owner, 'owner'), nextAction = text(body.next_action, 'next_action'), ts = now();
+    const evidence = body.outcome === 'request_evidence' ? text(body.evidence_needed, 'evidence_needed') : (body.evidence_needed == null || body.evidence_needed === '' ? null : text(body.evidence_needed, 'evidence_needed'));
+    let cand = null; if (body.candidate_player_id != null && body.candidate_player_id !== '') { if (typeof body.candidate_player_id !== 'string' || !pb.finalists.some(f => f.player.id === body.candidate_player_id)) throw new HttpError(422, 'candidate_player_id must be one of the finalists of this pack'); cand = body.candidate_player_id; }
+    if (cand && pb.finalists.some(f => f.player.id === cand && f.pack_role === 'comparator')) throw new HttpError(422, 'A comparator is reference only and cannot be named as the candidate.', { code: 'comparator_not_selectable' });
     q.tx(() => {
-      const n = q.get('SELECT COUNT(*) AS n, COALESCE(MAX(seq),0) AS m FROM decisionpack_outcomes WHERE tenant_id=? AND pack_id=?', tenant, row.id);
+      const n = q.get('SELECT COUNT(*) AS n, COALESCE(MAX(seq),0) AS m FROM decisionpack_outcomes2 WHERE tenant_id=? AND pack_id=?', tenant, row.id);
       if (n.n >= CAPS.outcomes()) throw new HttpError(429, `This pack has reached its limit of recorded outcomes (${CAPS.outcomes()}).`);
-      q.run('INSERT INTO decisionpack_outcomes VALUES(?,?,?,?,?,?,?,?,?)', uid('dpo'), tenant, row.id, row.brief_id, n.m + 1, 'return_to_search', reason, user.id, ts);
-      audit.log(tenant, user.id, 'decisionpack.outcome', 'brief', row.brief_id, { pack: row.id, version: row.version, seq: n.m + 1, outcome: 'return_to_search', reason_sha256: sha256(reason) });
+      q.run('INSERT INTO decisionpack_outcomes2 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)', uid('dpo'), tenant, row.id, row.brief_id, n.m + 1, body.outcome, reason, owner, nextAction, cand, evidence, user.id, ts);
+      audit.log(tenant, user.id, 'decisionpack.outcome', 'brief', row.brief_id, { pack: row.id, version: row.version, seq: n.m + 1, outcome: body.outcome, candidate: cand, reason_sha256: sha256(reason), owner_sha256: sha256(owner), next_action_sha256: sha256(nextAction) });
     });
     return present(row, user, true);
+  });
+  // R3-06: a durable address for a saved pack version: brief id + version number. The same pack, whatever the session.
+  router.get('/decisionpack/brief/:briefId/v/:n', V, ({ tenant, user, params }) => {
+    if (!/^\d+$/.test(params.n)) throw new HttpError(422, 'version must be a whole number');
+    const r = q.get('SELECT * FROM decisionpack_packs WHERE tenant_id=? AND brief_id=? AND version=?', tenant, params.briefId, Number(params.n)); if (!r) throw new HttpError(404, 'Pack not found');
+    return present(r, user, true);
   });
   router.post('/decisionpack/:id/call', W, ({ tenant, user, params, body }) => {
     body = body || {}; const row = getPack(tenant, params.id), pb = JSON.parse(row.body);
     if (typeof body.watch_player_id !== 'string' || !pb.finalists.some(f => f.player.id === body.watch_player_id)) throw new HttpError(422, 'watch_player_id must be one of the finalists of this pack');
+    // R4-2: a rejected comparator is a reference, never the closing choice. Packs saved before roles existed have no pack_role and count as active.
+    if (pb.finalists.some(f => f.player.id === body.watch_player_id && f.pack_role === 'comparator')) throw new HttpError(422, 'A comparator is reference only and cannot be the closing choice. Pick an active finalist, or record a no-selection outcome.', { code: 'comparator_not_selectable' });
     const why = text(body.why, 'why'), change = text(body.evidence_change, 'evidence_change'), ts = now();
     q.tx(() => {
       const n = q.get('SELECT COUNT(*) AS n, COALESCE(MAX(seq),0) AS m FROM decisionpack_calls WHERE tenant_id=? AND pack_id=?', tenant, row.id);

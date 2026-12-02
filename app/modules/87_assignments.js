@@ -122,7 +122,7 @@ const handoversFor = (tenant, taskId, canPlayer = true) => q.all('SELECT * FROM 
 function taskView(tenant, t, asOf, withDetail, canPlayer = true) {
   const p = canPlayer && t.player_id ? q.get('SELECT name FROM players WHERE id=? AND tenant_id=?', t.player_id, tenant) : null, owner = userRow(tenant, t.owner);
   const base = { id: t.id, kind: t.kind, title: t.title, player_id: t.player_id, player_name: p ? p.name : null, owner: t.owner, owner_name: owner ? owner.name : null, created_by: t.created_by, created_at: t.created_at, updated_at: t.updated_at, note: t.note,
-    is_synthetic: !!t.is_synthetic, label: t.label, ...effective(t, asOf), evidence_count: (q.get('SELECT COUNT(*) AS n FROM assignment_evidence WHERE tenant_id=? AND task_id=?', tenant, t.id) || {}).n, handover_count: (q.get('SELECT COUNT(*) AS n FROM assignment_handovers WHERE tenant_id=? AND task_id=?', tenant, t.id) || {}).n };
+    is_synthetic: !!t.is_synthetic, label: t.label, ...completionOf(tenant, t.id), ...effective(t, asOf), evidence_count: (q.get('SELECT COUNT(*) AS n FROM assignment_evidence WHERE tenant_id=? AND task_id=?', tenant, t.id) || {}).n, handover_count: (q.get('SELECT COUNT(*) AS n FROM assignment_handovers WHERE tenant_id=? AND task_id=?', tenant, t.id) || {}).n };
   return withDetail ? { ...base, evidence: evidenceFor(tenant, t.id, canPlayer), handovers: handoversFor(tenant, t.id, canPlayer) } : base;
 }
 function getTask(tenant, id) { const t = q.get('SELECT * FROM assignment_tasks WHERE id=? AND tenant_id=?', id, tenant); if (!t) throw new HttpError(404, 'Task not found'); return t; }
@@ -133,6 +133,25 @@ function checkEvidence(tenant, kind, refId) {
   const ref = typeof refId === 'string' && refId ? resolveRef(tenant, kind, refId) : null;
   if (!ref) throw new HttpError(422, 'Evidence must reference an existing row of this workspace (player, clip, source or upload)');
   return ref;
+}
+
+// R4-3: a finished film task says whether film was supplied or the search ended without footage, and why. Old rows keep NULL ("completion type not recorded").
+migrate('assignments_002', `
+CREATE TABLE assignment_completions (task_id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('film_supplied','ended_without_footage')), reason TEXT, by_user TEXT NOT NULL, ts TEXT NOT NULL);
+CREATE TRIGGER assignment_completions_no_update BEFORE UPDATE ON assignment_completions BEGIN SELECT RAISE(ABORT, 'assignment_completions is append-only'); END;
+CREATE TRIGGER assignment_completions_no_delete BEFORE DELETE ON assignment_completions BEGIN SELECT RAISE(ABORT, 'assignment_completions is append-only'); END;
+`);
+const COMPLETION = ['film_supplied', 'ended_without_footage'];
+const completionOf = (tenant, id) => { const c = q.get('SELECT kind, reason FROM assignment_completions WHERE tenant_id=? AND task_id=?', tenant, id); return { completion_kind: c ? c.kind : null, completion_reason: c ? c.reason : null }; };
+// Film is "supplied" only when a piece of evidence identifies THIS player, names the recording and carries a permitted use: a clip of the player, or an upload for the player whose rights allow sharing.
+// A source reference (for example "Synthetic event data") is a lead, never film; a player reference only names who the task is about.
+// A clip counts only when it is this player's and the same decision Scouting uses says it is playable and authorized now (restricted, no-video or unlicensed clips do not).
+function clipPlayable(tenant, clipId, playerId) {
+  const c = q.get('SELECT clip_ref FROM clips WHERE tenant_id=? AND id=? AND player_id=?', tenant, clipId, playerId); if (!c) return false;
+  try { const PB = require('./96_playback'); return PB.filmStatus(tenant, c.clip_ref, { at: now(), grants: PB.grantsOf(tenant) }).status === 'playable_authorized'; } catch { return false; }
+}
+function qualifyingFilm(tenant, task, ev) {
+  return ev.filter(e => e.exists && !(e.rights && !e.rights.allowed) && ((e.kind === 'clip' && clipPlayable(tenant, e.ref_id, task.player_id)) || (e.kind === 'upload' && !!q.get('SELECT 1 AS x FROM assignment_uploads WHERE tenant_id=? AND id=? AND player_id=?', tenant, e.ref_id, task.player_id))));
 }
 
 const NOTES = [
@@ -257,8 +276,13 @@ function register(router) {
     if (!STORED_STATUSES.includes(to)) throw new HttpError(422, `status must be one of ${STORED_STATUSES.filter(s => s !== 'handed_over').join(', ')}`);
     if (to === t.status) return { ok: true, id: t.id, status: to, unchanged: true };
     if (!MOVES[t.status].includes(to)) throw new HttpError(422, `A ${t.status} task cannot move to ${to}`);
-    if (to === 'done' && t.kind === 'missing_film' && !evidenceFor(tenant, t.id).some(e => e.exists && FILM_EVIDENCE.includes(e.kind) && !(e.rights && !e.rights.allowed))) throw new HttpError(422, 'A missing-film task needs a clip, upload or source reference as evidence before it is done; a reference to the player alone does not show any film', { code: 'film_evidence_missing' });
-    const ts = now(); q.tx(() => { q.run('UPDATE assignment_tasks SET status=?, updated_at=? WHERE id=? AND tenant_id=?', to, ts, t.id, tenant); audit.log(tenant, user.id, 'assignments.status', 'assignment', t.id, { from: t.status, to }); });
+    let ckind = null, creason = null;
+    if (to === 'done' && t.kind === 'missing_film') {
+      const b = body || {}; ckind = b.completion == null || b.completion === '' ? 'film_supplied' : b.completion; if (!COMPLETION.includes(ckind)) throw new HttpError(422, `completion must be one of ${COMPLETION.join(', ')}`, { code: 'completion_invalid' });
+      if (ckind === 'film_supplied') { if (!qualifyingFilm(tenant, t, evidenceFor(tenant, t.id)).length) throw new HttpError(422, 'Film supplied needs a clip of this player or an upload for this player that the club may share. A source such as event data, or a reference to the player alone, is a lead and does not show any film. If no footage was found, end the search without footage and give the reason.', { code: 'film_evidence_missing' }); }
+      else { creason = cleanText(b.completion_reason, 500, 'completion_reason', true); }
+    }
+    const ts = now(); q.tx(() => { q.run('UPDATE assignment_tasks SET status=?, updated_at=? WHERE id=? AND tenant_id=?', to, ts, t.id, tenant); if (ckind) q.run('INSERT INTO assignment_completions VALUES(?,?,?,?,?,?)', t.id, tenant, ckind, creason, user.id, ts); audit.log(tenant, user.id, 'assignments.status', 'assignment', t.id, { from: t.status, to, completion: ckind }); });
     return { ok: true, id: t.id, status: to };
   });
   router.post('/assignments/:id/handover', 'assignments.write', ({ tenant, user, params, body }) => {

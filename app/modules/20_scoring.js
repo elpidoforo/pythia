@@ -41,7 +41,7 @@ function tiedClip(tenant, pid, body) {
   throw new HttpError(422, 'That clip is not tied to this player. Choose one of the player\'s clips, or request film.', { code: 'clip_not_tied' });
 }
 function filmRequests(tenant, pid) {
-  return q.all("SELECT t.id, t.status, t.owner, t.due_date, t.created_at, u.name AS owner_name, u.role AS owner_role FROM assignment_tasks t LEFT JOIN users u ON u.id=t.owner AND u.tenant_id=t.tenant_id WHERE t.tenant_id=? AND t.kind='missing_film' AND t.player_id=? ORDER BY t.rowid DESC", tenant, pid)
+  return q.all("SELECT t.id, t.status, t.owner, t.due_date, t.created_at, c.kind AS completion_kind, c.reason AS completion_reason, u.name AS owner_name, u.role AS owner_role FROM assignment_tasks t LEFT JOIN assignment_completions c ON c.task_id=t.id AND c.tenant_id=t.tenant_id LEFT JOIN users u ON u.id=t.owner AND u.tenant_id=t.tenant_id WHERE t.tenant_id=? AND t.kind='missing_film' AND t.player_id=? ORDER BY t.rowid DESC", tenant, pid)
     .map(t => ({ ...t, due_known: !!t.due_date, due_date: t.due_date || null }));
 }
 const LABELS = ['club-confirmed', 'vendor-described', 'research-method', 'proposed for our product', 'unknown'];

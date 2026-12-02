@@ -20,6 +20,8 @@ ALTER TABLE decisions ADD COLUMN is_synthetic INTEGER NOT NULL DEFAULT 0;
 `);
 const SYN = 'Synthetic sample';
 // One-off repair of the seeded sample rows (synthetic tenants only), run before the append-only triggers exist.
+// A reopening must FOLLOW the rejection it resolves (R4-4): never earlier than it, whatever the sample date.
+const reopenTs = (rejTs) => { const fixed = '2026-11-26T10:00:00.000Z'; return String(rejTs) < fixed ? fixed : new Date(Date.parse(rejTs) + 3600000).toISOString(); };
 function backfillSample() {
   const rows = q.all("SELECT d.* FROM decisions d JOIN tenants t ON t.id=d.tenant_id WHERE t.is_synthetic=1 AND d.state='recommended' AND (d.reason IS NULL OR d.reason='') AND d.evidence_ref IS NULL");
   for (const d of rows) {
@@ -30,7 +32,7 @@ function backfillSample() {
   for (const d of q.all("SELECT d.* FROM decisions d JOIN tenants t ON t.id=d.tenant_id WHERE t.is_synthetic=1 AND d.state='rejected'")) {
     const last = q.get('SELECT state FROM decisions WHERE brief_id=? AND player_id=? ORDER BY ts DESC, rowid DESC LIMIT 1', d.brief_id, d.player_id);
     const f = q.get('SELECT stage, owner FROM funnel WHERE brief_id=? AND player_id=?', d.brief_id, d.player_id);
-    if (last && last.state === 'rejected' && f && f.stage !== 'rejected') q.run('INSERT INTO decisions(id,brief_id,tenant_id,player_id,state,reason,actor,ts,owner,reopens_id,is_synthetic) VALUES(?,?,?,?,?,?,?,?,?,?,1)', uid('d'), d.brief_id, d.tenant_id, d.player_id, 'reopened', SYN + ': negotiations resumed after the wage position was revisited; example of a dated reopening.', 'u_sd', '2026-11-26T10:00:00.000Z', f.owner || 'u_sd', d.id);
+    if (last && last.state === 'rejected' && f && f.stage !== 'rejected') q.run('INSERT INTO decisions(id,brief_id,tenant_id,player_id,state,reason,actor,ts,owner,reopens_id,is_synthetic) VALUES(?,?,?,?,?,?,?,?,?,?,1)', uid('d'), d.brief_id, d.tenant_id, d.player_id, 'reopened', SYN + ': negotiations resumed after the wage position was revisited; example of a dated reopening.', 'u_sd', reopenTs(d.ts), f.owner || 'u_sd', d.id);
   }
 }
 try { q.tx(backfillSample); } catch (e) { console.warn('briefs backfill skipped:', e.message); }
