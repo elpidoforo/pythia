@@ -37,6 +37,10 @@ const GEN = {
   evidenceprofile_synth(tenant) { require('../modules/90_evidenceprofile').ensure(tenant); },
   leaguebridge_synth(tenant) { require('../modules/91_leaguebridge').ensure(tenant); },
   decisionpack_synth(tenant) { require('../modules/92_decisionpack').ensure(tenant); },
+  youthformat_synth(tenant) { require('../modules/94_youthformat').ensure(tenant); },
+  cohortcoverage_synth(tenant) { require('../modules/95_cohortcoverage').ensure(tenant); },
+  playback_synth(tenant) { require('../modules/96_playback').ensure(tenant); },
+  observation_synth(tenant) { require('../modules/93_observation').ensure(tenant); },
   uncertainty_synth(tenant) { require('../modules/80_uncertainty').ensure(tenant); },
   clips(tenant) {
     if (has('clips', tenant)) return;

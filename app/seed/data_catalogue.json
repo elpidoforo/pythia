@@ -419,6 +419,76 @@
         "source": "Created by the club's own use: a director or analyst picks a locked brief and up to three players on its funnel shortlist, and the pack is assembled from rows already in the workspace (brief spec, funnel, decision log, video verdicts, clips, assignment tasks, player and season rows, disclosed transfers). Each pack is saved as a frozen snapshot with a content hash; regenerating makes a new version. The closing call is typed by a person.",
         "blocked_by": "Nothing to collect from outside. The pack is only as complete as the records behind it: a real workspace has no Evidence Profile yet (so strengths read 'none established'), no stored asking fee per player, and fewer than 10 disclosed fees may leave the fee range unknown."
       }
+    },
+    {
+      "key": "youthformat_synth",
+      "name": "Youth Formats: match length by season, age category and competition, each with its source and evidence label",
+      "tables": [
+        "youthformat_rows"
+      ],
+      "tools": [
+        "youthformat"
+      ],
+      "synthetic": "Seeded on first visit by modules/94_youthformat.js, deterministic, demo tenant only (is_synthetic=1, labelled 'Synthetic sample'): two U15 rows whose lengths are quoted from the handoff files, not invented: 70 minutes for 2018/19 (Sources.csv id 5.5) and 80 minutes for 2025/26 (Sources.csv id 5.6), both with the competition recorded as 'Not named in the handoff' and the evidence label 'cited in the handoff sources, not independently verified'. No other length is stored anywhere in the code.",
+      "real": {
+        "status": "club-owned",
+        "source": "Entered by the club's own staff: each row is a season, an age category, a competition and a length in minutes, with either a typed citation (document and page) or a label saying it is an assumption. Rows are append-only; a newer row for the same key supersedes the older one. The Cyprus FA youth competition rules (handoff sources 5.5 for 2018/19 and 5.6 for 2025/26) are the places to read the lengths; no adapter reads them.",
+        "blocked_by": "The current rules for each competition, including girls' competitions, were not found in the handoff and are not stored. The regulations were not read here, and the handoff does not name the competition for the 70 and 80 minute lengths. A real workspace starts empty and the calculator says 'unknown: no rule for this season/category' until a row is entered."
+      }
+    },
+    {
+      "key": "cohortcoverage_synth",
+      "name": "Cohort Coverage: peers of women's cohorts (competition, season, age group, gender) with a few per-90 metrics, and the observation tasks raised from them",
+      "tables": [
+        "cohort_peers",
+        "cohort_tasks"
+      ],
+      "tools": [
+        "cohortcoverage"
+      ],
+      "synthetic": "Seeded on first visit by modules/95_cohortcoverage.js, deterministic, demo tenant only (is_synthetic=1, labelled 'Synthetic sample'): 37 INVENTED women's players in five invented cohorts of 14, 10, 9, 3 and 1 peers (Synthetic Women's League A and Cup B, seasons 2024/25 and 2025/26, age groups Senior, U19 and U17), with invented per-90 values for progressive passes, defensive actions and aerials won, some deliberately unknown, and some minors so that initials-only display is exercised. The sizes sit on both sides of the minimum of 10 on purpose. No row describes a real player, club or competition. cohort_tasks starts empty: a task is made only by a person.",
+      "real": {
+        "status": "blocked",
+        "source": "A licensed Cyprus women's player sample (per-player per-90 values with competition, season, age group and gender) from a data provider or from the association. Nothing is collected from outside in this build and there is no import route.",
+        "blocked_by": "No licensed Cyprus women's sample is held. Whether any provider covers Cyprus women's football, and on what licence, is unknown (Feature_Register F26: 'Cyprus women's licensed sample'). A real workspace such as t_open therefore shows an honest empty state that names the missing sample."
+      }
+    },
+    {
+      "key": "playback_synth",
+      "name": "Tagged Playback: grants typed in per source (link, embed, clip, download), playlists of tagged clips for a player or brief, and the opens requested",
+      "tables": [
+        "playback_grants",
+        "playback_playlists",
+        "playback_items",
+        "playback_opens"
+      ],
+      "tools": [
+        "playback"
+      ],
+      "synthetic": "Seeded on first visit by modules/96_playback.js, deterministic, demo tenant only, is_synthetic=1, labelled 'Synthetic sample': four invented grants for invented sources (one running to 2099, one that ended on 2026-06-30, one with no expiry on record, one clip-only grant) and one playlist of five items for a synthetic player built from the synthetic clip index, so that every decision (allowed, expired, expiry unknown, wrong grant type, no grant) is visible. Stored links are example.invalid placeholders. No video exists anywhere.",
+      "real": {
+        "status": "club-owned",
+        "source": "Created by the club's own use: a person types in what each source actually grants (link, embed, clip or download, with start and expiry dates and where it was stated), then builds playlists from clips already tagged in Clip Tagger. Pythia decides from those entries and returns the stored link only when allowed. Rights Register sources can be picked as context.",
+        "blocked_by": "The real terms of each video source (Hudl, league feeds, club cameras) are unknown to us: the Feature Register lists link, embed, clip and download grants as unknown, so nothing is assumed and a source with no typed grant has no playback. No video is opened or checked."
+      }
+    },
+    {
+      "key": "observation_synth",
+      "name": "Observation Coverage: which minutes of a match we have footage of, per player and match, with the clip reference, the entered match length and half-time, and optional action counts per half",
+      "tables": [
+        "observation_records",
+        "observation_retractions",
+        "observation_counts"
+      ],
+      "tools": [
+        "observation"
+      ],
+      "synthetic": "Seeded on first visit by modules/93_observation.js, deterministic: three invented players in three of the synthetic fixtures, labelled 'Synthetic sample'. One has clips at 0-20 and 15-30 (30 minutes observed, second half unknown, no counts); one has the first half watched in full and 15 minutes of the second (first-half count known, second-half total unknown); one has the whole match watched with both halves counted. The clip references and the counts are invented. Demo tenant only, is_synthetic=1.",
+      "real": {
+        "status": "club-owned",
+        "source": "Created by the club's own use: an analyst types, for each clip they hold, the match-clock minutes it shows, the match length and optionally the half-time minute, and may count actions per half. Only a text reference to the clip is stored; no video is opened or stored.",
+        "blocked_by": "Nothing to collect from outside. The tool cannot know a clip's clock offset or what the camera covered: those are entered by a person and never assumed. Real matches also need rights to the footage (see Sources and Rights)."
+      }
     }
   ],
   "tools": {
@@ -653,6 +723,35 @@
         "decisionpack_synth"
       ],
       "reason": "Decision Pack. One page for the meeting: up to three finalists from the funnel shortlist of one locked brief, side by side. Brief fit (filters met, failed, unknown, from the same filter code as Nominated Players), deal cost (the lib/deal.js purchase or loan scenario from the brief's own terms and the stored wage, plus a fee range from disclosed transfers; unknown stays unknown), one strength (only an Evidence Profile verdict above average), one concern (a recorded objection or rejection, a below-average metric, or missing film), playable clips (count and how many have a link), scout agreement (from the decision log and video verdicts) and the next action (from the funnel and Assignments). No overall score and no ranking. Packs are saved as hashed, append-only snapshots; the director's closing call (who to watch, why, what would change it) is typed by a person and kept append-only."
+    },
+    "youthformat": {
+      "datasets": [
+        "youthformat_synth"
+      ],
+      "reason": "Youth Formats. A table of match lengths by season, age category and competition, and a calculator for the share of a match a player played (60 played minutes in an 80-minute match is 75 percent). Season and category are verified first; with no stored rule the answer is 'unknown: no rule for this season/category' and nothing is computed. No length is built in: a length is stored only with a citation or as a labelled assumption. Played minutes above the length are flagged. Film coverage is a separate measure."
+    },
+    "cohortcoverage": {
+      "datasets": [
+        "cohortcoverage_synth",
+        "assignments_synth"
+      ],
+      "reason": "Cohort Coverage. For each cohort (competition, season, age group, gender) it states how many peers have a known value on each metric, and returns a percentile and rank only when that sample reaches a stated minimum (default 10, configurable, shown on screen). Below it the percentile is withheld ('withheld: cohort too small'), the sample size is still shown, and a task for observation is suggested from fixed templates and can be created in Analyst Assignments. Unknown values are excluded and counted, never zero. Cohorts are never compared with each other and there is no overall score. Women's data is an invented Synthetic sample in the demo workspace only."
+    },
+    "playback": {
+      "datasets": [
+        "clips",
+        "sources_rights",
+        "playback_synth"
+      ],
+      "reason": "Tagged Playback (F16). Playlists of tagged clips for a player or brief, and for each clip a decision on whether the stored link may be opened, from grants a person typed in per source (link, embed, clip, download, with start and expiry). Expired, missing, withdrawn, wrong-type or unknown-expiry grants deny playback with a reason code while the tag, match time (minute within the half) and note stay visible. A timed action opens at an offset inside the clip length. Reads the clip index and Clip Tagger links (no video is stored, opened or checked) and shows Rights Register sources as context only."
+    },
+    "observation": {
+      "datasets": [
+        "fixtures",
+        "clips",
+        "observation_synth"
+      ],
+      "reason": "Observation Coverage. For one player in one match: which minutes were actually watched, as the union of the clips a person typed in (0-20 and 15-30 give 30 minutes, not 35), per half when the half-time minute is entered, and the rest shown as unknown, never zero. Action counts are only ever counts over minutes watched; a half with no footage, or watched only in part, has an unknown total and nothing is extrapolated. No score. Records are append-only; a correction retracts the old record with a reason."
     }
   }
 }

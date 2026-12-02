@@ -76,3 +76,12 @@ test('user names are shown instead of ids on the three newer pages', () => {
 test('no guillemets in the changed interface code', () => {
   for (const f of ['public/js/app.js', 'public/css/app.css', 'public/js/pages/signedreports.js', 'public/js/pages/assignments.js', 'public/js/pages/nominated.js']) assert.ok(!/[«»]/.test(read(f)), f);
 });
+
+test('every module PERMS export is granted in lib/auth.js to the stated roles', () => {
+  const auth = require('../lib/auth');
+  for (const f of ['86_signedreports', '87_assignments', '88_nominated', '89_claimrec', '90_evidenceprofile', '91_leaguebridge', '92_decisionpack', '93_observation', '94_youthformat', '95_cohortcoverage', '96_playback']) {
+    const mp = require('../modules/' + f).PERMS; if (!mp) continue;
+    for (const [role, perms] of Object.entries(mp)) for (const p of perms) assert.ok(auth.PERMS[role].includes(p), `${role} lacks ${p} (${f})`);
+    for (const list of Object.values(auth.PERMS)) assert.ok(list.every(Boolean), 'no empty permission entries');
+  }
+});

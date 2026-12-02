@@ -36,7 +36,7 @@ let lang = ls.get('pythia_lang') === 'el' ? 'el' : 'en';
 const I18N = {
   en: {
     search: 'Search pages…', nomatch: 'No page matches', viewing: 'Viewing as', about: 'About', aboutTip: 'Mission and principles', synPill: 'Synthetic sample', foot: 'Concept build · synthetic demo data',
-    g_Start: 'Start', g_Recruit: 'Recruit', g_Decide: 'Decide', g_Data: 'Data', g_Agents: 'Agents', g_Prove: 'Prove', g_Other: 'More',
+    g_Start: 'Start', g_Recruit: 'Recruit', g_Decide: 'Decide', g_Data: 'Data', g_Agents: 'Agents', g_Prove: 'Prove', g_Pathways: 'Pathways', g_Evidence: 'Evidence', g_Other: 'More',
     w_eyebrow: 'Welcome to Pythia', w_title: 'Recruitment decisions you can check later', w_mission: 'Pythia helps a football club make recruitment decisions that can be reviewed afterwards: a locked brief, independent scouting, honest forecasts and a ledger that scores them.',
     w_p1t: 'Checkable decisions', w_p1: 'Briefs are locked and versioned, and every action is logged.',
     w_p2t: 'Independent scoring', w_p2: 'Scouts score before they see the model; big gaps go to arbitration.',
@@ -60,7 +60,7 @@ const I18N = {
   },
   el: {
     search: 'Αναζήτηση σελίδων…', nomatch: 'Καμία σελίδα δεν ταιριάζει', viewing: 'Προβολή ως', about: 'Σχετικά', aboutTip: 'Αποστολή και αρχές', synPill: 'Συνθετικό δείγμα', foot: 'Πρότυπο έργο · συνθετικά δεδομένα επίδειξης',
-    g_Start: 'Έναρξη', g_Recruit: 'Στρατολόγηση', g_Decide: 'Απόφαση', g_Data: 'Δεδομένα', g_Agents: 'Πράκτορες', g_Prove: 'Απόδειξη', g_Other: 'Περισσότερα',
+    g_Start: 'Έναρξη', g_Recruit: 'Στρατολόγηση', g_Decide: 'Απόφαση', g_Data: 'Δεδομένα', g_Agents: 'Πράκτορες', g_Prove: 'Απόδειξη', g_Pathways: 'Διαδρομές', g_Evidence: 'Τεκμηρίωση', g_Other: 'Περισσότερα',
     w_eyebrow: 'Καλώς ήρθατε στην Pythia', w_title: 'Αποφάσεις στρατολόγησης που μπορούν να ελεγχθούν', w_mission: 'Η Pythia βοηθά μια ποδοσφαιρική ομάδα να παίρνει αποφάσεις στρατολόγησης που μπορούν να αξιολογηθούν εκ των υστέρων: κλειδωμένο brief, ανεξάρτητο σκάουτινγκ, ειλικρινείς προβλέψεις και ένα μητρώο που τις βαθμολογεί.',
     w_p1t: 'Ελέγξιμες αποφάσεις', w_p1: 'Τα brief κλειδώνουν και έχουν εκδόσεις, και κάθε ενέργεια καταγράφεται.',
     w_p2t: 'Ανεξάρτητη βαθμολόγηση', w_p2: 'Οι σκάουτ βαθμολογούν πριν δουν το μοντέλο· οι μεγάλες διαφωνίες πάνε σε διαιτησία.',
@@ -84,7 +84,7 @@ const I18N = {
   }
 };
 const t = (k) => (I18N[lang] && I18N[lang][k]) ?? I18N.en[k] ?? k;
-const NAV_LABELS = { el: { home: 'Αρχική', brief: 'Δημιουργία Brief', scouting: 'Σκάουτινγκ', forecast: 'Πρόβλεψη & Τιμήματα', decisions: 'Χοάνη & Αποφάσεις', vortex: 'Δίνη Στρατολόγησης', sources: 'Πηγές & Δικαιώματα', ledger: 'Μητρώο Επικύρωσης', chat: 'Συνομιλία Pythia', uncertainty: 'Εργαστήριο Μικρών Δειγμάτων', linkage: 'Σύνδεση Ταυτότητας', scoutai: 'Scout ΤΝ', ratings: 'Φόρμα Προσαρμοσμένη στο Πρόγραμμα', similar: 'Παρόμοιοι Παίκτες', cliptag: 'Επισήμανση Κλιπ', signedreports: 'Παγωμένες Αναφορές', assignments: 'Αναθέσεις Αναλυτών', nominated: 'Προτεινόμενοι Παίκτες', decisionpack: 'Πακέτο Απόφασης', claimrec: 'Έλεγχος Ισχυρισμών', evidenceprofile: 'Προφίλ Τεκμηρίων', leaguebridge: 'Γέφυρα Πρωταθλημάτων' } };
+const NAV_LABELS = { el: { home: 'Αρχική', brief: 'Δημιουργία Brief', scouting: 'Σκάουτινγκ', forecast: 'Πρόβλεψη & Τιμήματα', decisions: 'Χοάνη & Αποφάσεις', vortex: 'Δίνη Στρατολόγησης', sources: 'Πηγές & Δικαιώματα', ledger: 'Μητρώο Επικύρωσης', chat: 'Συνομιλία Pythia', uncertainty: 'Εργαστήριο Μικρών Δειγμάτων', linkage: 'Σύνδεση Ταυτότητας', scoutai: 'Scout ΤΝ', ratings: 'Φόρμα Προσαρμοσμένη στο Πρόγραμμα', similar: 'Παρόμοιοι Παίκτες', cliptag: 'Επισήμανση Κλιπ', signedreports: 'Παγωμένες Αναφορές', assignments: 'Αναθέσεις Αναλυτών', nominated: 'Προτεινόμενοι Παίκτες', observation: 'Κάλυψη Παρατήρησης', playback: 'Επισημασμένη Αναπαραγωγή', cohortcoverage: 'Κάλυψη Cohort', youthformat: 'Μορφές Νέων', decisionpack: 'Πακέτο Απόφασης', claimrec: 'Έλεγχος Ισχυρισμών', evidenceprofile: 'Προφίλ Τεκμηρίων', leaguebridge: 'Γέφυρα Πρωταθλημάτων' } };
 const navLabel = (k, l) => (lang === 'el' && NAV_LABELS.el[k]) || l;
 const ROLE_EL = { sporting_director: 'Αθλητικός Διευθυντής', analyst: 'Αναλυτής', scout: 'Σκάουτ', head_coach: 'Προπονητής', admin: 'Διαχειριστής' };
 const USER_EL = { 'Sporting Director': 'Αθλητικός Διευθυντής', 'Analyst': 'Αναλυτής', 'Scout 1': 'Σκάουτ 1', 'Scout 2': 'Σκάουτ 2', 'Head Coach': 'Προπονητής', 'Admin': 'Διαχειριστής' };
@@ -120,6 +120,10 @@ const TOOL_BLURBS = {
   signedreports: { s: 'built', en: 'Dated, versioned player reports. A hash-chained record, unsigned unless a report key is set; rights rechecked at retrieval.', el: 'Αναφορές παικτών με εκδόσεις. Αλυσίδα κατακερματισμού, χωρίς υπογραφή αν δεν οριστεί κλειδί· επανέλεγχος δικαιωμάτων κατά την ανάκτηση.' },
   assignments: { s: 'built', en: 'Hand out missing-film tasks. An owner, due date and evidence for each analyst task.', el: 'Αναθέσεις για βίντεο που λείπει. Υπεύθυνος, προθεσμία και τεκμήρια για κάθε εργασία αναλυτή.' },
   nominated: { s: 'built', en: 'Clubs nominate players for a brief. Brief filters are re-run and any exception is recorded.', el: 'Οι ομάδες προτείνουν παίκτες για brief. Τα φίλτρα εκτελούνται ξανά και κάθε εξαίρεση καταγράφεται.' },
+  observation: { s: 'built', en: 'Which minutes of a match we actually have footage of, per player. Overlapping clips count once (0-20 and 15-30 is 30 minutes). The rest is unknown, not zero, and nothing is extrapolated. No score.', el: 'Ποια λεπτά ενός αγώνα έχουμε πράγματι σε βίντεο, ανά παίκτη. Τα κλιπ που επικαλύπτονται μετρούν μία φορά (0-20 και 15-30 είναι 30 λεπτά). Τα υπόλοιπα είναι άγνωστα, όχι μηδέν, και τίποτα δεν εικάζεται. Χωρίς βαθμό.' },
+  playback: { s: 'built', en: 'Open a timed action from a tagged clip only where a grant you typed in covers it. Expired, missing or unknown-expiry grants deny playback with a reason; the tag, match time and note stay visible. Pythia never plays or checks video.', el: 'Ανοίξτε μια χρονισμένη ενέργεια από επισημασμένο κλιπ μόνο όπου την καλύπτει άδεια που καταχωρίσατε. Λήξασες, ελλιπείς ή άδειες με άγνωστη λήξη απορρίπτουν την αναπαραγωγή με λόγο· η ετικέτα, ο χρόνος αγώνα και η σημείωση μένουν ορατά. Το Pythia δεν παίζει ούτε ελέγχει βίντεο.' },
+  cohortcoverage: { s: 'built', en: "How many peers sit behind each women's cohort. The sample size is always shown; a percentile appears only from a stated minimum (default 10) and is otherwise withheld, with a task for observation. No score. Invented sample only.", el: 'Πόσες ομότιμες υπάρχουν πίσω από κάθε γυναικείο cohort. Το μέγεθος δείγματος εμφανίζεται πάντα· ποσοστιαία θέση εμφανίζεται μόνο από δηλωμένο ελάχιστο (προεπιλογή 10), αλλιώς αποκρύπτεται, με εργασία παρατήρησης. Χωρίς βαθμό. Μόνο επινοημένο δείγμα.' },
+  youthformat: { s: 'built', en: 'How long a youth match lasts depends on the season, the age category and the competition. Check those, then see what share of a match a player played. No length is built in: each is cited or a labelled assumption, and with no rule the answer is unknown.', el: 'Η διάρκεια ενός αγώνα νέων εξαρτάται από τη σεζόν, την ηλικιακή κατηγορία και τη διοργάνωση. Ελέγξτε τα και δείτε ποιο ποσοστό του αγώνα έπαιξε ο παίκτης. Καμία διάρκεια δεν είναι ενσωματωμένη: καθεμία παρατίθεται ή είναι επισημασμένη υπόθεση, και χωρίς κανόνα η απάντηση είναι άγνωστο.' },
   decisionpack: { s: 'built', en: 'One page for the meeting: up to three finalists for one locked brief, side by side: brief fit, deal cost, a strength, a concern, playable film, scout agreement and next action. No score, no ranking.', el: 'Μία σελίδα για τη συνάντηση: έως τρεις φιναλίστ για ένα κλειδωμένο brief, δίπλα-δίπλα: ταίριασμα με το brief, κόστος συμφωνίας, μία δύναμη, μία ανησυχία, βίντεο, συμφωνία σκάουτ και επόμενη ενέργεια. Χωρίς βαθμό, χωρίς κατάταξη.' },
   claimrec: { s: 'built', en: 'Claims from an agent, CV or club are checked against stored rows: supported, contradicted or not checkable. No score.', el: 'Οι ισχυρισμοί ατζέντη, βιογραφικού ή ομάδας ελέγχονται με τις αποθηκευμένες γραμμές: επιβεβαιώνεται, αντικρούεται ή δεν ελέγχεται. Χωρίς βαθμό.' },
   evidenceprofile: { s: 'built', en: 'Each per-90 metric of a player with the minutes behind it, a cautious estimate, an interval and a plain verdict. No overall rating.', el: 'Κάθε μετρική ανά 90 ενός παίκτη με τα λεπτά πίσω της, μια προσεκτική εκτίμηση, ένα διάστημα και μια απλή κρίση. Χωρίς συνολική βαθμολογία.' },
@@ -185,8 +189,8 @@ const charts = {
 };
 
 /* ---------- shell ---------- */
-const GROUP_ORDER = ['Start', 'Recruit', 'Decide', 'Data', 'Agents', 'Prove'];
-const GROUP_COL = { Start: 'teal', Recruit: 'blue', Decide: 'violet', Data: 'gold', Agents: 'rose', Prove: 'green' };
+const GROUP_ORDER = ['Start', 'Recruit', 'Decide', 'Data', 'Agents', 'Prove', 'Evidence', 'Pathways'];
+const GROUP_COL = { Start: 'teal', Recruit: 'blue', Decide: 'violet', Data: 'gold', Agents: 'rose', Prove: 'green', Pathways: 'gold', Evidence: 'blue' };
 function navGroups() {
   const m = new Map(); [...NAV].sort((a, b) => a[2] - b[2]).forEach(n => { const g = n[3] || 'Other'; if (!m.has(g)) m.set(g, []); m.get(g).push(n); });
   const keys = [...m.keys()].sort((a, b) => { const ia = GROUP_ORDER.indexOf(a), ib = GROUP_ORDER.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
