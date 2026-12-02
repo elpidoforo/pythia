@@ -1,68 +1,482 @@
 {
   "rule": "Every tool in Pythia must declare the datasets it needs. Each dataset has (1) a synthetic version so the tool can be shown now, (2) a real-source plan stating honestly whether it can be collected yet, and (3) one collector agent. Synthetic rows live only in the demo tenant and are labelled; real rows live only in the real-data tenant. A tool added later is not finished until it appears here (a test enforces this).",
   "datasets": [
-    { "key": "players_stats", "name": "Players and season metrics", "tables": ["players", "player_seasons"], "tools": ["brief", "scouting", "forecast", "vortex", "roleprofiles", "pitch", "decisionroom", "succession"],
+    {
+      "key": "players_stats",
+      "name": "Players and season metrics",
+      "tables": [
+        "players",
+        "player_seasons"
+      ],
+      "tools": [
+        "brief",
+        "scouting",
+        "forecast",
+        "vortex",
+        "roleprofiles",
+        "pitch",
+        "decisionroom",
+        "succession",
+        "ratings",
+        "similar",
+        "scoutai",
+        "uncertainty"
+      ],
       "synthetic": "Seeded: 132 players, 264 player-seasons with role metrics (deterministic).",
-      "real": { "status": "blocked", "source": "Event or stats provider with Cyprus coverage (Wyscout, Opta, StatsBomb, Instat)", "blocked_by": "No provider is confirmed to cover Cyprus; written requests not yet answered." } },
-    { "key": "transfers", "name": "Historical transfers and outcomes", "tables": ["transfers", "clubs", "competitions"], "tools": ["brief", "forecast", "ledger", "decisionroom"],
+      "real": {
+        "status": "blocked",
+        "source": "Event or stats provider with Cyprus coverage (Wyscout, Opta, StatsBomb, Instat)",
+        "blocked_by": "No provider is confirmed to cover Cyprus; written requests not yet answered."
+      }
+    },
+    {
+      "key": "transfers",
+      "name": "Historical transfers and outcomes",
+      "tables": [
+        "transfers",
+        "clubs",
+        "competitions"
+      ],
+      "tools": [
+        "brief",
+        "forecast",
+        "ledger",
+        "decisionroom"
+      ],
       "synthetic": "Seeded: 260 centre-back moves with minutes outcomes, 48 clubs, 6 competitions.",
-      "real": { "status": "blocked", "source": "Transfermarkt-derived datasets or a vendor feed", "blocked_by": "Transfermarkt terms unread (site blocked from the build sandbox); minutes outcomes need an event provider." } },
-    { "key": "fixtures", "name": "Fixtures and results", "tables": ["open_fixtures"], "tools": ["bigpicture", "feeds", "opposition", "alerts"],
+      "real": {
+        "status": "blocked",
+        "source": "Transfermarkt-derived datasets or a vendor feed",
+        "blocked_by": "Transfermarkt terms unread (site blocked from the build sandbox); minutes outcomes need an event provider."
+      }
+    },
+    {
+      "key": "fixtures",
+      "name": "Fixtures and results",
+      "tables": [
+        "open_fixtures"
+      ],
+      "tools": [
+        "bigpicture",
+        "feeds",
+        "opposition",
+        "alerts",
+        "ratings"
+      ],
       "synthetic": "Generated: a double round-robin for the Cyprus-like League A (56 matches with results).",
-      "real": { "status": "runnable", "source": "openfootball/europe Cyprus First Division and cup files (CC0)", "adapter": "openfootball_txt", "blocked_by": null } },
-    { "key": "events", "name": "Match events (passes, carries, shots)", "tables": ["match_events"], "tools": ["methods", "roleprofiles", "opposition"],
+      "real": {
+        "status": "runnable",
+        "source": "openfootball/europe Cyprus First Division and cup files (CC0)",
+        "adapter": "openfootball_txt",
+        "blocked_by": null
+      }
+    },
+    {
+      "key": "events",
+      "name": "Match events (passes, carries, shots)",
+      "tables": [
+        "match_events"
+      ],
+      "tools": [
+        "methods",
+        "roleprofiles",
+        "opposition",
+        "uncertainty"
+      ],
       "synthetic": "Generated: simulated possessions for 40 matches linked to synthetic players.",
-      "real": { "status": "blocked", "source": "Event data (Wyscout, Opta, StatsBomb) or club-owned tagging", "blocked_by": "No licensed Cyprus event source yet. StatsBomb open data has no Cyprus competition; its licence file is unread." } },
-    { "key": "clips", "name": "Video clip index", "tables": ["clips", "video_verdicts"], "tools": ["scouting", "coachevidence", "pitch"],
+      "real": {
+        "status": "blocked",
+        "source": "Event data (Wyscout, Opta, StatsBomb) or club-owned tagging",
+        "blocked_by": "No licensed Cyprus event source yet. StatsBomb open data has no Cyprus competition; its licence file is unread."
+      }
+    },
+    {
+      "key": "clips",
+      "name": "Video clip index",
+      "tables": [
+        "clips",
+        "video_verdicts"
+      ],
+      "tools": [
+        "scouting",
+        "coachevidence",
+        "pitch",
+        "cliptag"
+      ],
       "synthetic": "Generated: clip metadata only (player, minute, tag, length). There is no video file.",
-      "real": { "status": "blocked", "source": "Club video or a Cyprus broadcast and video licence", "blocked_by": "No video rights; this needs a written agreement." } },
-    { "key": "scouting_reports", "name": "Scout scores, flags and arbitration", "tables": ["scouts_scores", "flags", "arbitration"], "tools": ["scouting", "decisions", "decisionroom"],
+      "real": {
+        "status": "blocked",
+        "source": "Club video or a Cyprus broadcast and video licence",
+        "blocked_by": "No video rights; this needs a written agreement."
+      }
+    },
+    {
+      "key": "scouting_reports",
+      "name": "Scout scores, flags and arbitration",
+      "tables": [
+        "scouts_scores",
+        "flags",
+        "arbitration"
+      ],
+      "tools": [
+        "scouting",
+        "decisions",
+        "decisionroom"
+      ],
       "synthetic": "Showcase scenario: 20 scores, 5 flags, 3 arbitration cases.",
-      "real": { "status": "club-owned", "source": "Entered by the club's own scouts in the tool", "blocked_by": "Created by users, not collected. A pilot club is needed." } },
-    { "key": "decision_log", "name": "Funnel, decisions and audit chain", "tables": ["funnel", "decisions", "audit", "frozen_forecasts"], "tools": ["decisions", "vortex", "ledger", "decisionroom"],
+      "real": {
+        "status": "club-owned",
+        "source": "Entered by the club's own scouts in the tool",
+        "blocked_by": "Created by users, not collected. A pilot club is needed."
+      }
+    },
+    {
+      "key": "decision_log",
+      "name": "Funnel, decisions and audit chain",
+      "tables": [
+        "funnel",
+        "decisions",
+        "audit",
+        "frozen_forecasts"
+      ],
+      "tools": [
+        "decisions",
+        "vortex",
+        "ledger",
+        "decisionroom"
+      ],
       "synthetic": "Seeded and showcase: funnel stages, decisions with reasons, 36 frozen forecasts.",
-      "real": { "status": "club-owned", "source": "Created by the club's own decisions in the tool", "blocked_by": "Created by users, not collected. A pilot club is needed." } },
-    { "key": "availability", "name": "Player availability and injuries", "tables": ["availability_log"], "tools": ["availability", "alerts", "succession"],
+      "real": {
+        "status": "club-owned",
+        "source": "Created by the club's own decisions in the tool",
+        "blocked_by": "Created by users, not collected. A pilot club is needed."
+      }
+    },
+    {
+      "key": "availability",
+      "name": "Player availability and injuries",
+      "tables": [
+        "availability_log"
+      ],
+      "tools": [
+        "availability",
+        "alerts",
+        "succession",
+        "uncertainty"
+      ],
       "synthetic": "Seeded: 22 availability entries with source labels.",
-      "real": { "status": "club-owned", "source": "Club medical and coaching staff entries", "blocked_by": "Medical data is sensitive; needs a club agreement and data-protection terms." } },
-    { "key": "contracts_wages", "name": "Contracts and wages", "tables": ["succ_settings"], "tools": ["succession", "forecast", "pitch"],
+      "real": {
+        "status": "club-owned",
+        "source": "Club medical and coaching staff entries",
+        "blocked_by": "Medical data is sensitive; needs a club agreement and data-protection terms."
+      }
+    },
+    {
+      "key": "contracts_wages",
+      "name": "Contracts and wages",
+      "tables": [
+        "succ_settings"
+      ],
+      "tools": [
+        "succession",
+        "forecast",
+        "pitch"
+      ],
       "synthetic": "Seeded inside players: contract end dates and wages, with unknown wages kept unknown.",
-      "real": { "status": "club-owned", "source": "Club records; Cyprus Football Association registration data if it can be shared", "blocked_by": "No public source. Needs the club or the Cyprus Football Association." } },
-    { "key": "coach_observations", "name": "Coach observations", "tables": ["coach_observations", "coach_subjects"], "tools": ["coachevidence"],
+      "real": {
+        "status": "club-owned",
+        "source": "Club records; Cyprus Football Association registration data if it can be shared",
+        "blocked_by": "No public source. Needs the club or the Cyprus Football Association."
+      }
+    },
+    {
+      "key": "coach_observations",
+      "name": "Coach observations",
+      "tables": [
+        "coach_observations",
+        "coach_subjects"
+      ],
+      "tools": [
+        "coachevidence"
+      ],
       "synthetic": "Seeded: 2 coaches, 12 observations.",
-      "real": { "status": "club-owned", "source": "Entered by the club's coaches", "blocked_by": "Created by users, not collected." } },
-    { "key": "opposition_observations", "name": "Opposition observations", "tables": ["opp_observations", "opp_opponents"], "tools": ["opposition"],
+      "real": {
+        "status": "club-owned",
+        "source": "Entered by the club's coaches",
+        "blocked_by": "Created by users, not collected."
+      }
+    },
+    {
+      "key": "opposition_observations",
+      "name": "Opposition observations",
+      "tables": [
+        "opp_observations",
+        "opp_opponents"
+      ],
+      "tools": [
+        "opposition"
+      ],
       "synthetic": "Seeded: 2 opponents, 6 observations with clip references.",
-      "real": { "status": "club-owned", "source": "Entered by the club's analysts, ideally from event and video data", "blocked_by": "Needs events or video, or manual entry by the club." } },
-    { "key": "identity", "name": "Player identity records", "tables": ["identity_queue", "open_people"], "tools": ["sources", "feeds", "decisionroom"],
+      "real": {
+        "status": "club-owned",
+        "source": "Entered by the club's analysts, ideally from event and video data",
+        "blocked_by": "Needs events or video, or manual entry by the club."
+      }
+    },
+    {
+      "key": "identity",
+      "name": "Player identity records",
+      "tables": [
+        "identity_queue",
+        "open_people"
+      ],
+      "tools": [
+        "sources",
+        "feeds",
+        "decisionroom",
+        "linkage"
+      ],
       "synthetic": "Showcase: 3 identity queue records, 2 held.",
-      "real": { "status": "runnable", "source": "Wikidata (CC0) Cypriot footballers", "adapter": "wikidata", "blocked_by": "Needs PYTHIA_CONTACT set to a real contact before running." } },
-    { "key": "sources_rights", "name": "Sources and licence terms", "tables": ["sources"], "tools": ["sources", "atlas", "feeds", "decisionroom"],
+      "real": {
+        "status": "runnable",
+        "source": "Wikidata (CC0) Cypriot footballers",
+        "adapter": "wikidata",
+        "blocked_by": "Needs PYTHIA_CONTACT set to a real contact before running."
+      }
+    },
+    {
+      "key": "sources_rights",
+      "name": "Sources and licence terms",
+      "tables": [
+        "sources"
+      ],
+      "tools": [
+        "sources",
+        "atlas",
+        "feeds",
+        "decisionroom"
+      ],
       "synthetic": "Seeded: 3 placeholder sources; the registry file holds the real researched sources.",
-      "real": { "status": "runnable", "source": "Static registry in seed/sources_registry.json, extended by the Source scout agent for human approval", "adapter": null, "blocked_by": null } }
+      "real": {
+        "status": "runnable",
+        "source": "Static registry in seed/sources_registry.json, extended by the Source scout agent for human approval",
+        "adapter": null,
+        "blocked_by": null
+      }
+    },
+    {
+      "key": "uncertainty_synth",
+      "name": "Small-sample demonstration counts, absence spells and forecast/outcome pairs",
+      "tables": [
+        "uncertainty_counts",
+        "uncertainty_spells",
+        "uncertainty_pairs"
+      ],
+      "tools": [
+        "uncertainty"
+      ],
+      "synthetic": "Seeded on first visit by modules/80_uncertainty.js, deterministic: 40 invented duel counts with real between-player spread, 60 invented absence spells with censoring (no diagnosis or body part), 300 invented forecast/outcome pairs built over-confident on purpose. All rows are in the demo tenant, is_synthetic=1, label 'Synthetic sample'.",
+      "real": {
+        "status": "club-owned",
+        "source": "Created by the club's own use: matured entries in the Validation Ledger (frozen forecast plus recorded outcome), the Availability board (operational status and return dates only), and counts from a licensed event provider once one is confirmed.",
+        "blocked_by": "Nothing to collect from outside. Needs real frozen forecasts with recorded outcomes (the gate is 50 pairs), at least 10 observed returns on the availability board, and a licensed event feed for per-player counts. Medical detail is never stored."
+      }
+    },
+    {
+      "key": "identity_sources",
+      "name": "Player records from several sources (for identity linking)",
+      "tables": [
+        "linkage_records",
+        "linkage_decisions"
+      ],
+      "tools": [
+        "linkage"
+      ],
+      "synthetic": "Generated by modules/81_linkage.js (deterministic, seed 20261210): 120 invented players, each appearing in 3 invented sources (360 records) with typos, Greek-script and variant Latin spellings, swapped name order, and missing birth dates or clubs. Labelled Synthetic sample; the generator's truth ids stay in the demo tenant and are never shown in the API pairs.",
+      "real": {
+        "status": "blocked",
+        "source": "At least two real player-level sources with names (and ideally birth dates and clubs) for Cyprus: the Wikidata identity spine (CC0, adapter 'wikidata' is runnable) plus a second source such as a league registry, club lists or a licensed vendor feed",
+        "adapter": null,
+        "blocked_by": "Linking needs two or more real sources. Only Wikidata (one source, so nothing to link across) is runnable today; no second player-level Cyprus source with confirmed terms exists yet. Real linkage would also need a human to approve each source first and a pilot club to review the queue."
+      }
+    }
   ],
   "tools": {
-    "home": { "datasets": [], "reason": "Landing page: shows counts from other datasets." },
-    "chat": { "datasets": [], "reason": "Scripted assistant reading other datasets." },
-    "bigpicture": { "datasets": ["fixtures"], "reason": "Shows the flow of all datasets." },
-    "methods": { "datasets": ["events"], "reason": "Method library plus xT on events." },
-    "atlas": { "datasets": ["sources_rights"], "reason": "Reference research on sources." },
-    "agents": { "datasets": [], "reason": "Shows collector agents themselves." },
-    "brief": { "datasets": ["players_stats", "transfers"] },
-    "scouting": { "datasets": ["players_stats", "scouting_reports", "clips"] },
-    "forecast": { "datasets": ["players_stats", "transfers", "contracts_wages"] },
-    "decisions": { "datasets": ["scouting_reports", "decision_log"] },
-    "vortex": { "datasets": ["players_stats", "decision_log"] },
-    "sources": { "datasets": ["sources_rights", "identity"] },
-    "ledger": { "datasets": ["transfers", "decision_log"] },
-    "roleprofiles": { "datasets": ["players_stats", "events"] },
-    "opposition": { "datasets": ["fixtures", "events", "opposition_observations"] },
-    "coachevidence": { "datasets": ["coach_observations", "clips"] },
-    "decisionroom": { "datasets": ["players_stats", "transfers", "scouting_reports", "decision_log", "identity", "sources_rights"] },
-    "succession": { "datasets": ["players_stats", "availability", "contracts_wages"] },
-    "pitch": { "datasets": ["players_stats", "clips", "contracts_wages"] },
-    "feeds": { "datasets": ["fixtures", "identity", "sources_rights"] },
-    "availability": { "datasets": ["availability"] },
-    "alerts": { "datasets": ["fixtures", "availability"] }
+    "home": {
+      "datasets": [],
+      "reason": "Landing page: shows counts from other datasets."
+    },
+    "chat": {
+      "datasets": [],
+      "reason": "Scripted assistant reading other datasets."
+    },
+    "bigpicture": {
+      "datasets": [
+        "fixtures"
+      ],
+      "reason": "Shows the flow of all datasets."
+    },
+    "methods": {
+      "datasets": [
+        "events"
+      ],
+      "reason": "Method library plus xT on events."
+    },
+    "atlas": {
+      "datasets": [
+        "sources_rights"
+      ],
+      "reason": "Reference research on sources."
+    },
+    "agents": {
+      "datasets": [],
+      "reason": "Shows collector agents themselves."
+    },
+    "brief": {
+      "datasets": [
+        "players_stats",
+        "transfers"
+      ]
+    },
+    "scouting": {
+      "datasets": [
+        "players_stats",
+        "scouting_reports",
+        "clips"
+      ]
+    },
+    "forecast": {
+      "datasets": [
+        "players_stats",
+        "transfers",
+        "contracts_wages"
+      ]
+    },
+    "decisions": {
+      "datasets": [
+        "scouting_reports",
+        "decision_log"
+      ]
+    },
+    "vortex": {
+      "datasets": [
+        "players_stats",
+        "decision_log"
+      ]
+    },
+    "sources": {
+      "datasets": [
+        "sources_rights",
+        "identity"
+      ]
+    },
+    "ledger": {
+      "datasets": [
+        "transfers",
+        "decision_log"
+      ]
+    },
+    "roleprofiles": {
+      "datasets": [
+        "players_stats",
+        "events"
+      ]
+    },
+    "opposition": {
+      "datasets": [
+        "fixtures",
+        "events",
+        "opposition_observations"
+      ]
+    },
+    "coachevidence": {
+      "datasets": [
+        "coach_observations",
+        "clips"
+      ]
+    },
+    "decisionroom": {
+      "datasets": [
+        "players_stats",
+        "transfers",
+        "scouting_reports",
+        "decision_log",
+        "identity",
+        "sources_rights"
+      ]
+    },
+    "succession": {
+      "datasets": [
+        "players_stats",
+        "availability",
+        "contracts_wages"
+      ]
+    },
+    "pitch": {
+      "datasets": [
+        "players_stats",
+        "clips",
+        "contracts_wages"
+      ]
+    },
+    "feeds": {
+      "datasets": [
+        "fixtures",
+        "identity",
+        "sources_rights"
+      ]
+    },
+    "availability": {
+      "datasets": [
+        "availability"
+      ]
+    },
+    "alerts": {
+      "datasets": [
+        "fixtures",
+        "availability"
+      ]
+    },
+    "ratings": {
+      "datasets": [
+        "fixtures",
+        "players_stats"
+      ],
+      "reason": "Dixon-Coles ratings are fitted on fixtures and results (synthetic League A in the demo tenant; real t_open Cyprus fixtures separately, abstaining when too few). The player adjustment reads per-90 metrics from players_stats. No match events are needed."
+    },
+    "similar": {
+      "datasets": [
+        "players_stats"
+      ],
+      "reason": "Nearest neighbours use the stored per-90 season metrics and minutes in players_stats, standardised within position and league group. No events, clips or fixtures are needed."
+    },
+    "scoutai": {
+      "datasets": [
+        "players_stats"
+      ],
+      "reason": "Reads players and player_seasons (plus scout flags as untrusted context) from the synthetic demo tenant; an optional language model only words these rows and code verifies every claim against them. Off unless OPENROUTER_API_KEY is set."
+    },
+    "cliptag": {
+      "datasets": [
+        "clips"
+      ],
+      "reason": "Manual clip tagging and pitch calibration. Reads the clip index (clip metadata only, no video). Tags and calibrations are club-owned data created by the club's own use, held in cliptag_tags and cliptag_calibrations (tenant-scoped, exportable). No video file is stored or fetched, and no new dataset is needed."
+    },
+    "uncertainty": {
+      "datasets": [
+        "players_stats",
+        "events",
+        "availability",
+        "uncertainty_synth"
+      ],
+      "reason": "Small-Sample Lab. Uses player seasons (conformal demo and PSI drift), synthetic match events (shot-conversion shrinkage), the availability log (return-curve attempt, abstains when thin), frozen forecasts via the ledger (reliability, abstains below 50 matured pairs) and its own invented counts, absence spells and forecast/outcome pairs."
+    },
+    "linkage": {
+      "datasets": [
+        "identity_sources",
+        "identity"
+      ],
+      "reason": "Probabilistic identity linking over invented multi-source player records, plus the existing identity queue. Humans confirm; nothing auto-merges."
+    }
   }
 }

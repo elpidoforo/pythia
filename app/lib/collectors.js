@@ -29,6 +29,8 @@ const GEN = {
     const ev = require('./synth_events').generate({ matches: 40, players: 40, seed: 20261206 });
     q.tx(() => { for (const e of ev) q.run('INSERT INTO match_events(tenant_id,match_id,player_id,kind,x,y,x1,y1,ok,goal,is_synthetic) VALUES(?,?,?,?,?,?,?,?,?,?,1)', tenant, 'sm_' + String(e.match + 1).padStart(2, '0'), players[e.player], e.kind, e.x, e.y, e.x1 ?? null, e.y1 ?? null, e.ok === undefined ? null : (e.ok ? 1 : 0), e.goal === undefined ? null : (e.goal ? 1 : 0)); });
   },
+  identity_sources(tenant) { require('../modules/81_linkage').ensureSeed(tenant); },
+  uncertainty_synth(tenant) { require('../modules/80_uncertainty').ensure(tenant); },
   clips(tenant) {
     if (has('clips', tenant)) return;
     const players = q.all("SELECT id FROM players WHERE tenant_id=? AND id LIKE 'p\\_%' ESCAPE '\\' ORDER BY id LIMIT 40", tenant).map(p => p.id); if (!players.length) return;

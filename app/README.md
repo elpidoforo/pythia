@@ -45,3 +45,8 @@ A tool is not finished until it is listed in `seed/data_catalogue.json` (`tools`
 2. an honest real-source plan: `runnable` (an adapter exists), `blocked` (with the reason) or `club-owned` (created by the club's own use);
 3. one collector agent, `collect_<dataset>`, created automatically from the catalogue. Synthetic mode makes sure the demo data exists; real collection happens only through a runnable adapter and only after a human approves the source.
 `test/catalogue.test.js` fails if a new tool page is missing from the catalogue.
+
+## AI layer and analytics tools added 2 Dec 2026
+New tools (all on synthetic data, each in the Data Catalogue with a collector agent): Small-Sample Lab (shrinkage, conformal intervals, return curves, calibration, drift), Identity Linker (Greek transliteration, Fellegi-Sunter matching, human review queue), Scout AI (claim-checked reports, note-versus-numbers flagger), Schedule-Adjusted Form (Dixon-Coles ratings), Similar Players, Clip Tagger (manual tags, hand-placed pitch calibration; no video stored).
+
+Optional language model (off unless the key is set): `OPENROUTER_API_KEY` (set in Railway only, never in files), `PYTHIA_LLM_MODEL` (default anthropic/claude-haiku-4.5), `PYTHIA_LLM_DAILY_CAP` (default 50, 0 blocks all calls), `PYTHIA_LLM_MAX_TOKENS` (default 700), `PYTHIA_LLM_TIMEOUT_MS` (default 20000). A model only words rows already in the platform; code verifies every claim. New permissions: `linkage.view`, `linkage.decide`.
