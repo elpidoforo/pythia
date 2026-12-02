@@ -2,17 +2,160 @@
   "checked_on": "2026-12-02",
   "note": "Found by searching GitHub and package pages on this date. Licence text is what the repository page or package index stated; no licence or terms page was opened in full unless 'terms_read' is true. 'Cyprus coverage' is unknown for all unless stated: none of these projects was confirmed to include Cyprus First Division data.",
   "rows": [
-    { "id": "socceraction", "name": "socceraction (KU Leuven)", "url": "https://github.com/ML-KULeuven/socceraction", "kind": "method + library", "licence_seen": "MIT (PyPI page, v1.2.0)", "terms_read": false, "what": "Converts event-stream data to a unified action format (SPADL), then values each action with xT or VAEP/Atomic-VAEP. Loaders for StatsBomb, Opta, Wyscout, StatsPerform and WhoScored. Maintainers state it is not actively developed and exists mainly for research reproducibility.", "pythia_use": "xT re-implemented in our own tested JavaScript (lib/xt.js). VAEP needs trained models on large event data: not built.", "pythia_status": "partly built", "papers": ["Decroos et al., KDD 2019 (VAEP)", "Van Roy et al., AAAI-20 workshop (xT vs VAEP)"] },
-    { "id": "xt_singh", "name": "Expected Threat (Karun Singh, 2019)", "url": "https://karun.in/blog/expected-threat.html", "kind": "method", "licence_seen": "method published on a blog; credited as the origin of xT by the socceraction package page", "terms_read": false, "what": "A possession-based Markov model that gives every pitch zone a value, so a pass or carry is worth the change in zone value.", "pythia_use": "Worked example on the Methods page, computed by lib/xt.js from hand-made counts. Not run on real matches yet.", "pythia_status": "built (method only)", "papers": [] },
-    { "id": "kloppy", "name": "kloppy (PySport)", "url": "https://github.com/PySport/kloppy", "kind": "library", "licence_seen": "not stated in the pages read", "terms_read": false, "what": "Loads event and tracking data from many providers (including StatsBomb, Wyscout, Opta, Metrica, SkillCorner, Sportec) into one standard data model.", "pythia_use": "Design reference for a provider-neutral event model. Python: not a dependency of Pythia.", "pythia_status": "reference only", "papers": [] },
-    { "id": "statsbomb_open", "name": "StatsBomb Open Data", "url": "https://github.com/statsbomb/open-data", "kind": "dataset", "licence_seen": "free for research and public analysis; attribution and a user agreement apply (agreement text not opened)", "terms_read": false, "what": "Event data (JSON) for selected competitions and seasons, some with 360 freeze frames.", "pythia_use": "Adapter exists but is disabled by default until terms are read. Useful to test event methods such as xT; does not cover Cyprus as far as we have confirmed.", "pythia_status": "adapter built, disabled", "papers": [] },
-    { "id": "wyscout_public", "name": "Wyscout public match-event dataset (Pappalardo et al.)", "url": "https://figshare.com/collections/Soccer_match_event_dataset/4415000", "kind": "dataset", "licence_seen": "CC BY 4.0 (stated on a GitHub mirror README)", "terms_read": false, "what": "Spatio-temporal match events for several European leagues and tournaments from one season (2017/18), published with a data-descriptor paper.", "pythia_use": "Candidate for testing xT and for building a league-strength baseline. One old season: cannot support current Cyprus recruitment.", "pythia_status": "planned", "papers": ["Pappalardo et al., Scientific Data 2019"] },
-    { "id": "skillcorner_open", "name": "SkillCorner open data", "url": "https://github.com/SkillCorner/opendata", "kind": "dataset", "licence_seen": "not read", "terms_read": false, "what": "Broadcast-derived tracking data for 9 matches, released with Friends of Tracking. No event data.", "pythia_use": "Shows what broadcast tracking looks like; relevant to a later Cyprus video pipeline. Reference only.", "pythia_status": "reference only", "papers": [] },
-    { "id": "metrica_sample", "name": "Metrica Sports sample data", "url": "https://github.com/metrica-sports/sample-data", "kind": "dataset", "licence_seen": "not read; the repo asks users to use the data responsibly", "terms_read": false, "what": "Sample tracking and event data that exemplify the vendor's Elite package.", "pythia_use": "Reference only.", "pythia_status": "reference only", "papers": [] },
-    { "id": "transfermarkt_datasets", "name": "transfermarkt-datasets (dcaribou)", "url": "https://github.com/dcaribou/transfermarkt-datasets", "kind": "dataset + pipeline", "licence_seen": "CC0-1.0 on the repository; the data are scraped from Transfermarkt, whose own website terms were not read", "terms_read": false, "what": "Weekly-refreshed games, clubs, players and appearances. Describes 37,000+ players and 79,000+ games.", "pythia_use": "Could supply identity and baseline data. Do not ingest until Transfermarkt's terms are read: a CC0 label on a repository does not settle rights in scraped content.", "pythia_status": "candidate, blocked on terms", "papers": [] },
-    { "id": "soccerdata", "name": "soccerdata (P. Robberechts)", "url": "https://github.com/probberechts/soccerdata", "kind": "scraper library", "licence_seen": "not read", "terms_read": false, "what": "Scrapers for Club Elo, ESPN, FBref, FiveThirtyEight, Football-Data.co.uk, Sofascore, SoFIFA, Understat and WhoScored, returning standardised tables.", "pythia_use": "Shows which public sources exist. We do not scrape sites whose terms forbid it; each site's terms must be read first.", "pythia_status": "reference only", "papers": [] },
-    { "id": "floodlight", "name": "floodlight", "url": "https://github.com/floodlight-sports/floodlight", "kind": "library", "licence_seen": "not read", "terms_read": false, "what": "Python framework for physical and tactical analysis of team-sports tracking data (JOSS paper).", "pythia_use": "Reference for pitch-control style methods. Not built.", "pythia_status": "reference only", "papers": ["Raabe et al., JOSS 2022"] },
-    { "id": "penaltyblog", "name": "penaltyblog (M. Eastwood)", "url": "https://github.com/martineastwood/penaltyblog", "kind": "library", "licence_seen": "not read", "terms_read": false, "what": "Football analytics toolkit: match models, team ranking, data pipelines.", "pythia_use": "Reference for match-outcome and team-strength models. Not built.", "pythia_status": "reference only", "papers": [] },
-    { "id": "openfootball", "name": "openfootball", "url": "https://github.com/openfootball", "kind": "dataset", "licence_seen": "public-domain statement seen only in search result titles", "terms_read": false, "what": "Open fixtures and results as plain text.", "pythia_use": "Already wired as the first free fixture feed; Cyprus path unverified.", "pythia_status": "adapter built, not run live", "papers": [] }
+    {
+      "id": "socceraction",
+      "name": "socceraction (KU Leuven)",
+      "url": "https://github.com/ML-KULeuven/socceraction",
+      "kind": "method + library",
+      "licence_seen": "MIT (PyPI page, v1.2.0)",
+      "terms_read": false,
+      "what": "Converts event-stream data to a unified action format (SPADL), then values each action with xT or VAEP/Atomic-VAEP. Loaders for StatsBomb, Opta, Wyscout, StatsPerform and WhoScored. Maintainers state it is not actively developed and exists mainly for research reproducibility.",
+      "pythia_use": "xT re-implemented in our own tested JavaScript (lib/xt.js). VAEP needs trained models on large event data: not built.",
+      "pythia_status": "partly built",
+      "papers": [
+        "Decroos et al., KDD 2019 (VAEP)",
+        "Van Roy et al., AAAI-20 workshop (xT vs VAEP)"
+      ]
+    },
+    {
+      "id": "xt_singh",
+      "name": "Expected Threat (Karun Singh, 2019)",
+      "url": "https://karun.in/blog/expected-threat.html",
+      "kind": "method",
+      "licence_seen": "method published on a blog; credited as the origin of xT by the socceraction package page",
+      "terms_read": false,
+      "what": "A possession-based Markov model that gives every pitch zone a value, so a pass or carry is worth the change in zone value.",
+      "pythia_use": "Worked example on the Methods page, computed by lib/xt.js from hand-made counts. Not run on real matches yet.",
+      "pythia_status": "built (method only)",
+      "papers": []
+    },
+    {
+      "id": "kloppy",
+      "name": "kloppy (PySport)",
+      "url": "https://github.com/PySport/kloppy",
+      "kind": "library",
+      "licence_seen": "not stated in the pages read",
+      "terms_read": false,
+      "what": "Loads event and tracking data from many providers (including StatsBomb, Wyscout, Opta, Metrica, SkillCorner, Sportec) into one standard data model.",
+      "pythia_use": "Design reference for a provider-neutral event model. Python: not a dependency of Pythia.",
+      "pythia_status": "reference only",
+      "papers": []
+    },
+    {
+      "id": "statsbomb_open",
+      "name": "StatsBomb Open Data",
+      "url": "https://github.com/statsbomb/open-data",
+      "kind": "dataset",
+      "licence_seen": "Repository page read 2 Dec 2026: free for public use for research and genuine interest in football analytics; attribute StatsBomb and use their logo. Commercial use and redistribution are not addressed on the page. LICENSE.pdf could not be read.",
+      "terms_read": false,
+      "what": "Event data (JSON) for selected competitions and seasons, some with 360 freeze frames.",
+      "pythia_use": "Method testing only (for example xT on real events). Adapter stays disabled: commercial-use terms are unconfirmed and LICENSE.pdf is unread. Does not help Cyprus recruitment.",
+      "pythia_status": "adapter built, disabled",
+      "papers": [],
+      "terms_note": "Partly read. competitions.json lists 24 competitions (for example Premier League, La Liga, Bundesliga, Champions League, MLS); none is Cyprus.",
+      "cyprus_coverage": "not included"
+    },
+    {
+      "id": "wyscout_public",
+      "name": "Wyscout public match-event dataset (Pappalardo et al.)",
+      "url": "https://figshare.com/collections/Soccer_match_event_dataset/4415000",
+      "kind": "dataset",
+      "licence_seen": "The figshare collection page names no licence; it asks users to cite the papers. CC BY 4.0 appears only on a third-party GitHub mirror README, so treat the licence as unconfirmed.",
+      "terms_read": false,
+      "what": "Spatio-temporal match events for several European leagues and tournaments from one season (2017/18), published with a data-descriptor paper.",
+      "pythia_use": "Candidate for testing xT and league-strength methods, once the licence is confirmed with the authors. Old data and no Cyprus.",
+      "pythia_status": "planned",
+      "papers": [
+        "Pappalardo et al., Scientific Data 2019"
+      ],
+      "terms_note": "Partly read. Seven competitions: La Liga, Serie A, Bundesliga, Premier League, Ligue 1, 2018 World Cup, Euro 2016. The page does not say which season. Cyprus not mentioned.",
+      "cyprus_coverage": "not included"
+    },
+    {
+      "id": "skillcorner_open",
+      "name": "SkillCorner open data",
+      "url": "https://github.com/SkillCorner/opendata",
+      "kind": "dataset",
+      "licence_seen": "not read",
+      "terms_read": false,
+      "what": "Broadcast-derived tracking data for 9 matches, released with Friends of Tracking. No event data.",
+      "pythia_use": "Shows what broadcast tracking looks like; relevant to a later Cyprus video pipeline. Reference only.",
+      "pythia_status": "reference only",
+      "papers": []
+    },
+    {
+      "id": "metrica_sample",
+      "name": "Metrica Sports sample data",
+      "url": "https://github.com/metrica-sports/sample-data",
+      "kind": "dataset",
+      "licence_seen": "not read; the repo asks users to use the data responsibly",
+      "terms_read": false,
+      "what": "Sample tracking and event data that exemplify the vendor's Elite package.",
+      "pythia_use": "Reference only.",
+      "pythia_status": "reference only",
+      "papers": []
+    },
+    {
+      "id": "transfermarkt_datasets",
+      "name": "transfermarkt-datasets (dcaribou)",
+      "url": "https://github.com/dcaribou/transfermarkt-datasets",
+      "kind": "dataset + pipeline",
+      "licence_seen": "CC0-1.0 on the repository; the data are scraped from Transfermarkt, whose own website terms were not read",
+      "terms_read": false,
+      "what": "Weekly-refreshed games, clubs, players and appearances. Describes 37,000+ players and 79,000+ games.",
+      "pythia_use": "Could supply identity and baseline data. Do not ingest until Transfermarkt's terms are read: a CC0 label on a repository does not settle rights in scraped content.",
+      "pythia_status": "candidate, blocked on terms",
+      "papers": []
+    },
+    {
+      "id": "soccerdata",
+      "name": "soccerdata (P. Robberechts)",
+      "url": "https://github.com/probberechts/soccerdata",
+      "kind": "scraper library",
+      "licence_seen": "not read",
+      "terms_read": false,
+      "what": "Scrapers for Club Elo, ESPN, FBref, FiveThirtyEight, Football-Data.co.uk, Sofascore, SoFIFA, Understat and WhoScored, returning standardised tables.",
+      "pythia_use": "Shows which public sources exist. We do not scrape sites whose terms forbid it; each site's terms must be read first.",
+      "pythia_status": "reference only",
+      "papers": []
+    },
+    {
+      "id": "floodlight",
+      "name": "floodlight",
+      "url": "https://github.com/floodlight-sports/floodlight",
+      "kind": "library",
+      "licence_seen": "not read",
+      "terms_read": false,
+      "what": "Python framework for physical and tactical analysis of team-sports tracking data (JOSS paper).",
+      "pythia_use": "Reference for pitch-control style methods. Not built.",
+      "pythia_status": "reference only",
+      "papers": [
+        "Raabe et al., JOSS 2022"
+      ]
+    },
+    {
+      "id": "penaltyblog",
+      "name": "penaltyblog (M. Eastwood)",
+      "url": "https://github.com/martineastwood/penaltyblog",
+      "kind": "library",
+      "licence_seen": "not read",
+      "terms_read": false,
+      "what": "Football analytics toolkit: match models, team ranking, data pipelines.",
+      "pythia_use": "Reference for match-outcome and team-strength models. Not built.",
+      "pythia_status": "reference only",
+      "papers": []
+    },
+    {
+      "id": "openfootball",
+      "name": "openfootball",
+      "url": "https://github.com/openfootball",
+      "kind": "dataset",
+      "licence_seen": "public-domain statement seen only in search result titles",
+      "terms_read": false,
+      "what": "Open fixtures and results as plain text.",
+      "pythia_use": "Already wired as the first free fixture feed; Cyprus path unverified.",
+      "pythia_status": "adapter built, not run live",
+      "papers": []
+    }
   ]
 }
