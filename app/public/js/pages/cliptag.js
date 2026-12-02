@@ -47,7 +47,7 @@
     if (!window.__ctKeys) { window.__ctKeys = true; document.addEventListener('keydown', (e) => {
       if (!document.getElementById('ct-form') || e.ctrlKey || e.metaKey || e.altKey) return; const t = e.target, typing = t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
       if (e.key === 'Enter' && typing && t.closest && t.closest('#ct-form') && document.getElementById('ctb')) { e.preventDefault(); document.getElementById('ctb').click(); return; }
-      if (typing) return; const k = window.__ctKey && window.__ctKey[e.key.toLowerCase()]; if (k) { document.querySelector(`.ct-key[data-k="${k}"]`)?.click(); e.preventDefault(); } else if (e.key === 'Enter' && document.getElementById('ctb')) document.getElementById('ctb').click(); }); }
+      if (typing) return; const k = window.__ctKey && window.__ctKey[e.key.toLowerCase()]; if (k) { document.querySelector(`.ct-key[data-k="${k}"]`)?.click(); e.preventDefault(); } }); }
     window.__ctKey = key;
     function drawRows() {
       $('#psvg').innerHTML = pitchSvg(meta, ui.rows, ui.test);

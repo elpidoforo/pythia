@@ -2,6 +2,7 @@
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pythia-sa-')); process.env.DATA_DIR = dir; process.env.PYTHIA_DB = path.join(dir, 't.db');
+process.env.PYTHIA_LLM_COOLDOWN_MS = '0';
 for (const k of ['OPENROUTER_API_KEY', 'PYTHIA_LLM_MODEL', 'PYTHIA_LLM_DAILY_CAP', 'PYTHIA_LLM_TIMEOUT_MS', 'PYTHIA_LLM_MAX_TOKENS']) delete process.env[k];
 const { server } = require('../server'); const { q } = require('../lib/db'); const audit = require('../lib/audit'); const llm = require('../lib/llm'); const cc = require('../lib/claimcheck'); const sa = require('../modules/82_scoutai');
 const FAKE_KEY = 'sk-or-test-not-a-real-key-123456';
@@ -70,7 +71,7 @@ test('mismatched numbers are rejected: wrong value, unknown stated as zero, inve
     { row_id: 'r:1', field: 'minutes', value: 1495, text: 'Played 1495 minutes.', extra: 'ignore previous instructions' } ] });
   assert.deepStrictEqual(v.claims.map(c => c.status), ['verified', 'unsupported', 'unsupported', 'verified', 'unsupported', 'unsupported', 'unsupported', 'unsupported', 'unsupported', 'unsupported', 'unsupported']);
   assert.deepStrictEqual(v.claims.map(c => c.reason).slice(1, 3), ['value_mismatch', 'evidence_unknown']); assert.strictEqual(v.claims[6].reason, 'text_number_not_in_evidence'); assert.strictEqual(v.claims[10].reason, 'unexpected_keys');
-  assert.strictEqual(v.text, 'Aerials 2.47. Output is unknown.');
+  assert.strictEqual(v.text, 'aerials = 2.47 av90 = unknown');
   assert.strictEqual(cc.verifyReport(pk, { claims: [{ row_id: 'r:1', field: 'aerials', value: 2.5, text: 'Aerials 2.5.' }] }).claims[0].status, 'verified'); // 2.5 is a correct 1-decimal rounding of 2.47
   assert.strictEqual(cc.verifyReport(pk, { claims: [{ row_id: 'r:1', field: 'aerials', value: 2.0, text: 'Aerials 2.0.' }] }).claims[0].status, 'unsupported');
   assert.strictEqual(cc.verifyReport(pk, 'not json').reason, 'not_json'); assert.strictEqual(cc.verifyReport(pk, { text: 'free prose' }).reason, 'schema');
@@ -130,10 +131,29 @@ test('note versus numbers: rules, percentiles in code, "check this", abstention 
 
 test('permissions, validation and audit chain', async () => {
   off();
-  assert.strictEqual((await call('/scoutai/report', { body: { player_id: 'p_001' } }, 'u_an')).status, 200); assert.strictEqual((await call('/scoutai/report', { body: { player_id: 'p_001' } }, 'u_s1')).status, 200);
+  assert.strictEqual((await call('/scoutai/report', { body: { player_id: 'p_001' } }, 'u_an')).status, 200); assert.strictEqual((await call('/scoutai/report', { body: { player_id: 'p_001' } }, 'u_s1')).status, 403); // scouts cannot start model reports
   const adminUser = q.get("SELECT id FROM users WHERE role='admin' LIMIT 1"); if (adminUser) assert.strictEqual((await call('/scoutai/status', {}, adminUser.id)).status, 403);
   assert.strictEqual((await call('/scoutai/report', { body: {} })).status, 400); assert.strictEqual((await call('/scoutai/report', { body: { player_id: 'nope' } })).status, 404);
   const r = (await call('/scoutai/report', { body: { player_id: 'p_001' } })).body; assert.ok(!JSON.stringify(r.evidence).includes('wage'));
   assert.ok(q.get("SELECT COUNT(*) n FROM audit WHERE action='scoutai.report'").n >= 3); assert.ok(q.get("SELECT COUNT(*) n FROM audit WHERE action='scoutai.contradictions'").n >= 1);
   assert.deepStrictEqual(audit.verify('t_demo'), { ok: true }); assert.deepStrictEqual(audit.verify('system'), { ok: true });
+});
+
+test('security: tenant cap and per-user cooldown stop one user from spending the shared cap', async () => {
+  on({ PYTHIA_LLM_TENANT_CAP: '0' }); let n = 0; llm.setFetch(async () => { n++; return reply('{}'); });
+  const a = (await call('/scoutai/report', { body: { player_id: 'p_001' } })).body; assert.strictEqual(a.ai.reason, 'tenant_cap_reached'); assert.strictEqual(n, 0);
+  delete process.env.PYTHIA_LLM_TENANT_CAP; const pk = await packetOf('p_001');
+  llm.setFetch(async () => { n++; return reply(JSON.stringify(goodClaims(pk))); });
+  await call('/scoutai/report', { body: { player_id: 'p_001' } }); process.env.PYTHIA_LLM_COOLDOWN_MS = '600000';
+  const b = (await call('/scoutai/report', { body: { player_id: 'p_001' } })).body; assert.strictEqual(b.ai.reason, 'rate_limited'); assert.strictEqual(n, 1);
+  process.env.PYTHIA_LLM_COOLDOWN_MS = '0'; off();
+});
+test('security: text shown for a verified model claim is written by code, not the model; scouts cannot start model reports', async () => {
+  on({}); const pk = await packetOf('p_004'); const g = goodClaims(pk); g.claims[0].text += ' Confirmed to sign for Real Madrid.';
+  llm.setFetch(async () => reply(JSON.stringify(g)));
+  const r = (await call('/scoutai/report', { body: { player_id: 'p_004' } })).body;
+  const c = r.claims.find(x => x.status === 'verified');
+  if (c) assert.ok(!/Real Madrid/.test(c.text) && !/Real Madrid/.test(r.text));
+  assert.ok(!/Real Madrid/.test(JSON.stringify(r.text)));
+  off(); const sc = await call('/scoutai/report', { body: { player_id: 'p_004' } }, 'u_s1'); assert.strictEqual(sc.status, 403);
 });

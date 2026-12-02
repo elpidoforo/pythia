@@ -35,10 +35,11 @@ function parsePairs(body) {
     return { landmark: lm.id, image: im, pitch: [lm.x, lm.y] };
   });
 }
+const MAX_TAGS = 50000, MAX_CALIBRATIONS = 2000;
 function register(router) {
   router.get('/cliptag/overview', 'video.view', ({ tenant }) => {
     try { collectors.ensure('clips', tenant); } catch { /* synthetic clip index is optional */ }
-    const base = q.all('SELECT clip_ref, player_id, minute, tag, length_s, is_synthetic FROM clips WHERE tenant_id=? ORDER BY clip_ref', tenant);
+    const base = q.all('SELECT clip_ref, player_id, minute, tag, length_s, is_synthetic FROM clips WHERE tenant_id=? ORDER BY clip_ref LIMIT 2000', tenant);
     const tagN = Object.fromEntries(q.all('SELECT clip_ref, COUNT(*) n FROM cliptag_tags WHERE tenant_id=? GROUP BY clip_ref', tenant).map(r => [r.clip_ref, r.n]));
     const cal = {}; for (const c of q.all('SELECT clip_ref, id, rms_m, n_pairs, error_informative FROM cliptag_calibrations WHERE tenant_id=? ORDER BY rowid', tenant)) cal[c.clip_ref] = c;
     const clips = base.map(c => ({ ...c, is_synthetic: !!c.is_synthetic, source: 'clip index', tags: tagN[c.clip_ref] || 0, calibration: cal[c.clip_ref] || null }));
@@ -62,6 +63,7 @@ function register(router) {
       if (m[0] < -BOUNDS_MARGIN || m[0] > L + BOUNDS_MARGIN || m[1] < -BOUNDS_MARGIN || m[1] > W + BOUNDS_MARGIN) throw new HttpError(422, `Mapped point (${m[0].toFixed(1)}, ${m[1].toFixed(1)}) m is more than ${BOUNDS_MARGIN} m outside the pitch: not stored`);
       px = +m[0].toFixed(2); py = +m[1].toFixed(2); inb = (m[0] >= 0 && m[0] <= L && m[1] >= 0 && m[1] <= W) ? 1 : 0; calId = cal.id;
     }
+    if (q.get('SELECT COUNT(*) n FROM cliptag_tags WHERE tenant_id=?', tenant).n >= MAX_TAGS) throw new HttpError(429, 'Tag limit reached for this workspace (' + MAX_TAGS + '). Export and ask an admin to archive.');
     const id = uid('ct'), syn = synClip(tenant, ref) ? 1 : 0;
     q.run('INSERT INTO cliptag_tags VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)', id, tenant, ref, url, minute, body.tag, player, px, py, inb, calId, LABEL, user.id, now(), syn);
     audit.log(tenant, user.id, 'cliptag.tag', 'clip', ref, { tag_id: id, tag: body.tag, minute, player_id: player, pitch: px == null ? null : [px, py], label: LABEL, synthetic: !!syn });
@@ -71,10 +73,11 @@ function register(router) {
     const ref = clipRef(body), pairs = parsePairs(body);
     const res = H.computeHomography(pairs.map(p => ({ src: p.image, dst: p.pitch })));
     if (res.abstain) throw new HttpError(422, 'Calibration refused: ' + res.reason, { abstain: true, reason: res.reason, rms_m: res.rms_m ?? null, n: pairs.length });
-    const pts = Array.isArray(body.map_points) ? body.map_points.slice(0, 50) : [];
+    const pts = Array.isArray(body.map_points) ? body.map_points.slice(0, 50).filter(v => Array.isArray(v) && v.length === 2 && v.every(n => typeof n === 'number' && Number.isFinite(n))) : [];
     const mapped = pts.map(p => { const m = H.applyHomography(res.H, p); return { image: p, pitch: m ? [+m[0].toFixed(2), +m[1].toFixed(2)] : null }; });
     const out = { ok: true, stored: false, clip_ref: ref, homography: res.H, rms_m: res.rms_m, max_err_m: res.max_err_m, per_point_err_m: res.per_point_err_m, n_pairs: res.n, error_informative: res.error_informative, warnings: res.warnings, max_rms_m: res.max_rms_m, mapped, label: LABEL };
     if (body.dry_run === true) return out;
+    if (q.get('SELECT COUNT(*) n FROM cliptag_calibrations WHERE tenant_id=?', tenant).n >= MAX_CALIBRATIONS) throw new HttpError(429, 'Calibration limit reached for this workspace (' + MAX_CALIBRATIONS + ').');
     const id = uid('cc'), syn = synClip(tenant, ref) ? 1 : 0;
     q.run('INSERT INTO cliptag_calibrations VALUES(?,?,?,?,?,?,?,?,?,?,?)', id, tenant, ref, JSON.stringify(pairs), JSON.stringify(res.H), res.rms_m, res.n, res.error_informative ? 1 : 0, user.id, now(), syn);
     audit.log(tenant, user.id, 'cliptag.calibrate', 'clip', ref, { calibration_id: id, n_pairs: res.n, rms_m: +res.rms_m.toFixed(4), error_informative: res.error_informative });
@@ -82,7 +85,7 @@ function register(router) {
   });
   router.get('/cliptag/calibration', 'video.view', ({ tenant, query }) => { const c = calView(latestCal(tenant, String(query.clip_ref || ''))); if (!c) throw new HttpError(404, 'No calibration for this clip'); return c; });
   router.get('/cliptag/export', 'export', ({ tenant, user }) => {
-    const tags = q.all('SELECT * FROM cliptag_tags WHERE tenant_id=? ORDER BY rowid', tenant).map(t => ({ ...tagView(t), is_synthetic: !!t.is_synthetic }));
+    const tags = q.all('SELECT * FROM cliptag_tags WHERE tenant_id=? ORDER BY rowid LIMIT 50000', tenant).map(t => ({ ...tagView(t), is_synthetic: !!t.is_synthetic }));
     audit.log(tenant, user.id, 'cliptag.export', 'tenant', tenant, { tags: tags.length });
     return { format: 'pythia-cliptag-events/1', tenant_id: tenant, exported_at: now(), label: LABEL, pitch_m: H.PITCH, coordinate_note: 'pitch_point x runs along the 105 m length, y across the 68 m width, origin at the top-left corner of the drawn pitch; unknown points are null, never 0,0.', contains_synthetic: tags.some(t => t.is_synthetic), count: tags.length, events: tags, notes: ['No video is included.', ...NOTES.slice(1, 2)] };
   });

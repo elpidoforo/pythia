@@ -43,7 +43,7 @@ function shrinkage(tenant) {
   const shots = q.all("SELECT m.player_id, p.name, COUNT(*) AS trials, SUM(m.goal) AS successes FROM match_events m JOIN players p ON p.id=m.player_id AND p.tenant_id=m.tenant_id WHERE m.tenant_id=? AND m.kind='shot' GROUP BY m.player_id ORDER BY trials DESC, m.player_id", tenant);
   const duels = q.all("SELECT c.player_id, p.name, c.trials, c.successes FROM uncertainty_counts c JOIN players p ON p.id=c.player_id AND p.tenant_id=c.tenant_id WHERE c.tenant_id=? AND c.metric='duels_won' ORDER BY c.trials DESC, c.player_id", tenant);
   return { ...head(tenant), level: 0.9, sets: [shrinkOne(duels, 'Duels won (share of duels), invented counts with real between-player spread', 'uncertainty_counts (synthetic)'), shrinkOne(shots, 'Shot conversion (goals per shot), synthetic match events', 'match_events (synthetic)')],
-    not_shown: 'Shrinkage pulls thin records toward the league average; it does not tell you which player is better. It assumes one shared prior for every player (no position or team effects) and ignores shot or duel quality. The shot-conversion set can abstain: the simulator gives every player the same conversion chance, so the league spread is only noise and the method correctly refuses to invent a prior.' };
+    not_shown: 'Shrinkage pulls thin records toward the league average; it does not tell you which player is better. It assumes one shared prior for every player (no position or team effects) and ignores shot or duel quality. The shot-conversion set can abstain: no player-specific finishing skill is built into the simulator, so the league spread is only noise and the method correctly refuses to invent a prior.' };
 }
 
 function conformal(tenant) {
@@ -64,8 +64,8 @@ function conformal(tenant) {
 // Spells from the availability board: an injured entry is closed by a later "available" entry (returned) or left open (censored at last record).
 function availabilitySpells(tenant) {
   let rows; try { rows = q.all("SELECT player_id, status, entered_at FROM availability_log WHERE tenant_id=? ORDER BY player_id, entered_at, rowid", tenant); } catch { return { durations: [], events: [], note: 'availability table not present' }; }
-  const asof = Date.now(), d = [], e = [], by = {}; for (const r of rows) (by[r.player_id] = by[r.player_id] || []).push(r);
-  for (const list of Object.values(by)) { let open = null; for (const r of list) { const t = Date.parse(r.entered_at); if (r.status === 'injured' && open == null) open = t; else if (open != null && r.status !== 'injured') { d.push(Math.max(0, (t - open) / 864e5)); e.push(1); open = null; } } if (open != null) { d.push(Math.max(0, (asof - open) / 864e5)); e.push(0); } }
+  const times = rows.map(r => Date.parse(r.entered_at)).filter(Number.isFinite), asof = times.length ? Math.max(...times) : 0, d = [], e = [], by = {}; // asof = latest log time, so the curve does not change with the wall clock for (const r of rows) (by[r.player_id] = by[r.player_id] || []).push(r);
+  for (const list of Object.values(by)) { let open = null; for (const r of list) { const t = Date.parse(r.entered_at); if (!Number.isFinite(t)) continue; if (r.status === 'injured' && open == null) open = t; else if (open != null && r.status === 'available') { d.push(Math.max(0, (t - open) / 864e5)); e.push(1); open = null; } } if (open != null) { d.push(Math.max(0, (asof - open) / 864e5)); e.push(0); } }
   return { durations: d, events: e };
 }
 function survival(tenant) {
@@ -77,7 +77,7 @@ function survival(tenant) {
 
 function forecastPairs(tenant) {
   const rows = q.all('SELECT target, payload, outcome_minutes FROM frozen_forecasts WHERE tenant_id=? AND outcome_minutes IS NOT NULL', tenant), pr = [], oc = [];
-  for (const r of rows) { let p; try { p = JSON.parse(r.payload); } catch { continue; } if (p.abstain || typeof p.p_success !== 'number' || !TARGETS[r.target]) continue; pr.push(p.p_success); oc.push(r.outcome_minutes >= TARGETS[r.target].minutes ? 1 : 0); }
+  for (const r of rows) { let p; try { p = JSON.parse(r.payload); } catch { continue; } if (p.abstain || typeof p.p_success !== 'number' || !(p.p_success >= 0 && p.p_success <= 1) || !TARGETS[r.target]) continue; pr.push(p.p_success); oc.push(r.outcome_minutes >= TARGETS[r.target].minutes ? 1 : 0); }
   return { probs: pr, outcomes: oc, frozen_with_outcome: rows.length };
 }
 function reliability(tenant) {
@@ -87,7 +87,7 @@ function reliability(tenant) {
     not_shown: 'Reliability bins with few cases are noisy, and a good reliability score says nothing about whether forecasts separate cases (see resolution). The synthetic pairs are over-confident by construction, so their miscalibration shows the diagram working, not any model quality.' };
 }
 
-const METRICS = [['m_prog_passes', 'Progressive passes per 90'], ['m_aerials_won', 'Aerials won per 90'], ['m_def_actions', 'Defensive actions per 90'], ['m_final_third_passes', 'Final-third passes per 90'], ['m_av90', 'm_av90 (metric as stored)']];
+const METRICS = [['m_prog_passes', 'Progressive passes per 90'], ['m_aerials_won', 'Aerials won per 90'], ['m_def_actions', 'Defensive actions per 90'], ['m_final_third_passes', 'Final-third passes per 90'], ['m_av90', 'Action value per 90']];
 function drift(tenant) {
   const seasons = q.all('SELECT DISTINCT season FROM player_seasons WHERE tenant_id=? ORDER BY season', tenant).map(s => s.season), base = { ...head(tenant), seasons };
   if (seasons.length < 2) return { ...base, abstain: true, reason: `only ${seasons.length} season in the data; PSI needs two`, rows: [] };

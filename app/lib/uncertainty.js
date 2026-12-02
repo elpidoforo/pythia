@@ -62,6 +62,7 @@ function fitBetaPrior(successes, trials, { minPlayers = 8 } = {}) {
 function betaBinomialShrink({ successes, trials }, prior, { minTrials = 10, level = 0.9 } = {}) {
   if (!isNum(trials) || !isNum(successes)) return abstain('trials or successes missing (unknown is not zero)');
   if (successes < 0 || successes > trials) throw new RangeError('successes must be between 0 and trials');
+  if (trials < 1) return abstain('no trials: nothing to estimate (unknown is not zero)', { raw: null, trials });
   if (!prior || prior.abstain || !(prior.a > 0 && prior.b > 0)) return abstain('league prior unfit: ' + ((prior && prior.reason) || 'no prior supplied'), { raw: trials > 0 ? successes / trials : null });
   if (trials < minTrials) return abstain(`only ${trials} trials; need ${minTrials} before a shrunk rate is shown`, { raw: trials > 0 ? successes / trials : null, trials });
   const a = prior.a + successes, b = prior.b + trials - successes, tail = (1 - level) / 2;

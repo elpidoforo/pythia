@@ -18,12 +18,17 @@ function config(env = process.env) {
     daily_cap: intEnv(env.PYTHIA_LLM_DAILY_CAP, 50, 0, 100000),
     max_tokens: intEnv(env.PYTHIA_LLM_MAX_TOKENS, 700, 1, 4000),
     timeout_ms: intEnv(env.PYTHIA_LLM_TIMEOUT_MS, 20000, 1000, 120000),
+    tenant_cap: intEnv(env.PYTHIA_LLM_TENANT_CAP, 25, 0, 100000),
+    cooldown_ms: intEnv(env.PYTHIA_LLM_COOLDOWN_MS, 3000, 0, 600000),
   };
 }
 // Calls are counted from the audit chain (all tenants, UTC day), so the cap survives restarts. Failed calls count too (the request was sent).
 function usedToday() {
   try { const { q } = require('./db'); const day = now().slice(0, 10); return q.get("SELECT COUNT(*) AS n FROM audit WHERE action='scoutai.llm_call' AND ts>=?", day).n; } catch { return 0; }
 }
+// Per-tenant daily count and per-actor cooldown, so one user cannot spend the whole shared cap.
+function usedTodayBy(tenant) { try { const { q } = require('./db'); return q.get("SELECT COUNT(*) AS n FROM audit WHERE action='scoutai.llm_call' AND tenant_id=? AND ts>=?", tenant, now().slice(0, 10)).n; } catch { return Infinity; } }
+function msSinceLastBy(actor) { try { const { q } = require('./db'); const r = q.get("SELECT ts FROM audit WHERE action='scoutai.llm_call' AND actor=? ORDER BY seq DESC LIMIT 1", actor); return r ? Date.now() - Date.parse(r.ts) : Infinity; } catch { return 0; } }
 function status(env = process.env) { const c = config(env); const used = usedToday(); return { enabled: c.enabled, key_present: c.enabled, model: c.model, daily_cap: c.daily_cap, used_today: used, remaining_today: Math.max(0, c.daily_cap - used), max_tokens: c.max_tokens, timeout_ms: c.timeout_ms, endpoint: 'openrouter.ai', label: LABEL }; }
 
 // Datamarking: every whitespace run in untrusted text becomes a marker character, and the marker is removed from the text first so it cannot be forged.
@@ -47,6 +52,8 @@ async function chat(opts = {}) {
   const msgs = opts.messages;
   if (!Array.isArray(msgs) || !msgs.length || !msgs.every(m => m && ['system', 'user', 'assistant'].includes(m.role) && typeof m.content === 'string')) return { ok: false, reason: 'bad_messages' };
   if (usedToday() >= c.daily_cap) return { ok: false, reason: 'cap_reached' };
+  if (usedTodayBy(opts.tenant || 'system') >= c.tenant_cap) return { ok: false, reason: 'tenant_cap_reached' };
+  if (c.cooldown_ms > 0 && msSinceLastBy(opts.actor || 'system') < c.cooldown_ms) return { ok: false, reason: 'rate_limited' };
   const maxTokens = Math.min(c.max_tokens, intEnv(opts.max_tokens, c.max_tokens, 1, 4000));
   const body = JSON.stringify({ model: c.model, messages: msgs, max_tokens: maxTokens, temperature: 0 });
   const promptHash = sha256(JSON.stringify(msgs));

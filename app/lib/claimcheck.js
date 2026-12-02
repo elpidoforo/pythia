@@ -52,7 +52,7 @@ function verifyReport(packet, modelJson, opts = {}) {
         const tn = nums(res.text);
         if (typeof c.value === 'number' && !tn.some(n => numEq(n, c.value, rel))) res.reason = 'text_does_not_state_value';
         else if (typeof c.value === 'string' && !res.text.toLowerCase().includes(c.value.trim().toLowerCase())) res.reason = 'text_does_not_state_value';
-        else { const stray = tn.filter(n => !allNums.some(e => numEq(n, e, rel))); if (stray.length) res.reason = 'text_number_not_in_evidence'; else { res.status = 'verified'; res.reason = cmp.reason || null; } }
+        else { const stray = tn.filter(n => !allNums.some(e => numEq(n, e, rel))); if (stray.length) res.reason = 'text_number_not_in_evidence'; else { res.status = 'verified'; res.reason = cmp.reason || null; if (!opts.trust_text) { res.model_text = res.text; res.text = (row.label ? row.label + ' · ' : '') + c.field + ' = ' + (c.value === null ? 'unknown' : c.value); } } }
       }
     }
     if (res.status === 'verified') out.verified++; else out.unsupported++;
