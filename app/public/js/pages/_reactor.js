@@ -65,6 +65,8 @@
 
     function layout() {
       const r = cvw.getBoundingClientRect(); if (!r.width) return false;
+      const need = 80 + (((M && M.ports) || []).length) * 22; // keep at least 22px between port rows
+      if (r.height < need) { cvw.style.height = need + 'px'; return layout(); }
       const dpr = Math.min(2, window.devicePixelRatio || 1); W = r.width; H = r.height;
       cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const ports = (M && M.ports) || [], n = ports.length, top = 38, bot = H - 40;
@@ -73,7 +75,7 @@
       const R = clamp(Math.min(stageX - zoneL, H) * 0.2, 42, 96);
       const pp = ports.map((p, i) => ({ p, x: px, y: n === 1 ? cy : top + (bot - top) * (i / (n - 1)), r: 6 }));
       const stages = ((M && M.stages) || []).map((s, i, a) => ({ s, x: stageX + Math.sin(i / Math.max(1, a.length - 1) * Math.PI) * Math.min(26, W * 0.02), y: 58 + (H - 116) * (i / Math.max(1, a.length - 1)), r: 9 }));
-      lay = { px, labW, sw, stageX, cx, cy, R, pp, stages };
+      lay = { px, labW, sw, stageX, cx, cy, R, pp, stages, tight: n > 1 && (bot - top) / (n - 1) < 34 };
       return true;
     }
     // geometry: port curve and loop chain
@@ -144,10 +146,10 @@
         ctx.shadowBlur = 0;
         ctx.font = `600 12px Inter,sans-serif`; ctx.fillStyle = on ? '#EAF0F8' : '#93A1B5';
         const sub = (on ? t('on') : t('off')), nm = clipTxt(ctx, portName(p), lay.labW - 8);
-        ctx.fillText(nm, q.x + 14, q.y + (p.is_synthetic ? -1 : 0) + 1);
+        ctx.fillText(nm, q.x + 14, q.y + (p.is_synthetic && !lay.tight ? -1 : 0) + 1);
         const nmW = ctx.measureText(nm).width;
         ctx.font = '500 10px Inter,sans-serif'; ctx.fillStyle = on ? col : '#93A1B5'; ctx.fillText(sub, q.x + 14 + nmW + 6, q.y + 1);
-        if (p.is_synthetic) { const txt = t('synpill'); ctx.font = '600 9.5px Inter,sans-serif'; const w = ctx.measureText(txt).width + 12, x = q.x + 14, y = q.y + 6; ctx.setLineDash([3, 2]); ctx.strokeStyle = 'rgba(242,184,75,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(x, y, w, 15, 8); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = '#F2B84B'; ctx.fillText(txt, x + 6, y + 11); }
+        if (p.is_synthetic) { const txt = t('synpill'); ctx.font = '600 9.5px Inter,sans-serif'; const w = ctx.measureText(txt).width + 12, tight = lay.tight, x = tight ? q.x + 14 + nmW + 6 + ctx.measureText(sub).width + 14 : q.x + 14, y = tight ? q.y - 7 : q.y + 6; ctx.setLineDash([3, 2]); ctx.strokeStyle = 'rgba(242,184,75,.7)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.roundRect(x, y, w, 15, 8); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = '#F2B84B'; ctx.fillText(txt, x + 6, y + 11); }
         else if (p.items_total != null) { ctx.font = '500 10px Inter,sans-serif'; ctx.fillStyle = '#93A1B5'; ctx.fillText(nf(p.items_total), q.x + 14, q.y + 14); }
       }
       // stages
