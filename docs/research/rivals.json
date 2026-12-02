@@ -1,0 +1,783 @@
+{
+ "prepared": "2026-12-02",
+ "scale": {
+  "status": [
+   "described",
+   "not-described",
+   "not-applicable"
+  ],
+  "evidence": [
+   "vendor-described",
+   "club-confirmed",
+   "independent"
+  ],
+  "note": "not-described means not found on the pages opened in this pass; it does not mean the product lacks the feature. Prices shown only where an official page displays amounts. No club-confirmed evidence was used for any capability in this pass."
+ },
+ "capabilities": [
+  "1_brief_to_shortlist",
+  "2_strength_adjusted_metrics",
+  "3_destination_league_forecast",
+  "4_uncertainty_ranges",
+  "5_published_validation_vs_baseline",
+  "6_integrated_video_review",
+  "7_decision_log_audit_trail",
+  "8_data_rights_licence_transparency"
+ ],
+ "products": [
+  {
+   "name": "Hudl Wyscout",
+   "what_it_is": "Football video and data database with a Scouting Area for reports, shadow teams and lists.",
+   "buyers": "Clubs, scouts, analysts (also agents per Hudl pages; not re-verified)",
+   "public_price": null,
+   "public_price_url": "https://www.hudl.com/products/wyscout/pricing",
+   "capabilities": {
+    "1_brief_to_shortlist": {
+     "status": "described",
+     "source_url": "https://www.hudl.com/blog/discovery-to-deal-building-shortlist-wyscout",
+     "evidence": "vendor-described",
+     "note": "Blog describes longlist to shortlist steps ranked by availability, fee, wage"
+    },
+    "2_strength_adjusted_metrics": {
+     "status": "not-described",
+     "source_url": "https://www.hudl.com/blog/discovery-to-deal-building-shortlist-wyscout",
+     "evidence": "vendor-described"
+    },
+    "3_destination_league_forecast": {
+     "status": "not-described",
+     "source_url": "https://www.hudl.com/products/wyscout/scouting-area",
+     "evidence": "vendor-described"
+    },
+    "4_uncertainty_ranges": {
+     "status": "not-described",
+     "source_url": "https://www.hudl.com/products/wyscout/scouting-area",
+     "evidence": "vendor-described"
+    },
+    "5_published_validation_vs_baseline": {
+     "status": "not-described",
+     "source_url": "https://www.hudl.com/blog/discovery-to-deal-building-shortlist-wyscout",
+     "evidence": "vendor-described"
+    },
+    "6_integrated_video_review": {
+     "status": "described",
+     "source_url": "https://www.hudl.com/products/wyscout/scouting-area",
+     "evidence": "vendor-described",
+     "note": "Video evidence combined with reports and data"
+    },
+    "7_decision_log_audit_trail": {
+     "status": "not-described",
+     "source_url": "https://www.hudl.com/products/wyscout/scouting-area",
+     "evidence": "vendor-described",
+     "note": "Page mentions a searchable database of team work, no change history or log"
+    },
+    "8_data_rights_licence_transparency": {
+     "status": "described",
+     "source_url": "https://www.hudl.com/products/wyscout/faq",
+     "evidence": "vendor-described",
+     "note": "FAQ: content licensed for professional purposes, delayed, can lapse; redistribution terms not stated"
+    }
+   }
+  },
+  {
+   "name": "Hudl StatsBomb",
+   "what_it_is": "Event-data platform (formerly StatsBomb IQ) with Player Scout, similar-player search, radar-to-clip playlists and AI Player Summaries.",
+   "buyers": "Clubs and analytics departments (500+ clients claimed on FAQ)",
+   "public_price": null,
+   "public_price_url": "https://www.hudl.com/products/statsbomb/faq",
+   "capabilities": {
+    "1_brief_to_shortlist": {
+     "status": "described",
+     "source_url": "https://www.hudl.com/blog/hudl-statsbomb-video-wyscout",
+     "evidence": "vendor-described",
+     "note": "Filters to longlist, then shortlist with clips; no explicit club-brief step"
+    },
+    "2_strength_adjusted_metrics": {
+     "status": "described",
+     "source_url": "https://www.hudl.com/releases/statsbomb",
+     "evidence": "vendor-described",
+     "note": "Only opponent-adjusted aerial ratings (23 Jun 2026) found; league-strength adjustment not described"
+    },
+    "3_destination_league_forecast": {
+     "status": "not-described",
+     "source_url": "https://www.hudl.com/releases/statsbomb",
+     "evidence": "vendor-described"
+    },
+    "4_uncertainty_ranges": {
+     "status": "not-described",
+     "source_url": "https://www.hudl.com/blog/hudl-statsbomb-ai-player-summaries",
+     "evidence": "vendor-described"
+    },
+    "5_published_validation_vs_baseline": {
+     "status": "not-described",
+     "source_url": "https://www.hudl.com/blog/modern-scouting-workflows-player-archetypes-statsbomb",
+     "evidence": "vendor-described",
+     "note": "Video used to confirm data; no backtest described"
+    },
+    "6_integrated_video_review": {
+     "status": "described",
+     "source_url": "https://www.hudl.com/blog/hudl-statsbomb-video-wyscout",
+     "evidence": "vendor-described",
+     "note": "Radar-to-clips; Wyscout video library when bought in the package"
+    },
+    "7_decision_log_audit_trail": {
+     "status": "not-described",
+     "source_url": "https://www.hudl.com/releases/statsbomb",
+     "evidence": "vendor-described"
+    },
+    "8_data_rights_licence_transparency": {
+     "status": "not-described",
+     "source_url": "https://www.hudl.com/products/statsbomb/faq",
+     "evidence": "vendor-described",
+     "note": "FAQ names API formats, not licence terms"
+    }
+   }
+  },
+  {
+   "name": "Stats Perform Opta Pro Hub",
+   "what_it_is": "Recruitment workflow hub: shortlists per strand, report templates, mobile reports, alerts, planner, Opta data.",
+   "buyers": "Clubs (professional football)",
+   "public_price": null,
+   "public_price_url": "https://www.statsperform.com/products/opta-pro-hub-for-recruitment/",
+   "capabilities": {
+    "1_brief_to_shortlist": {
+     "status": "described",
+     "source_url": "https://www.statsperform.com/products/opta-pro-hub-for-recruitment/",
+     "evidence": "vendor-described",
+     "note": "Shortlists per recruitment strand; no brief step described"
+    },
+    "2_strength_adjusted_metrics": {
+     "status": "not-described",
+     "source_url": "https://www.statsperform.com/products/opta-pro-hub/",
+     "evidence": "vendor-described"
+    },
+    "3_destination_league_forecast": {
+     "status": "not-described",
+     "source_url": "https://www.statsperform.com/products/opta-pro-hub/",
+     "evidence": "vendor-described"
+    },
+    "4_uncertainty_ranges": {
+     "status": "not-described",
+     "source_url": "https://www.statsperform.com/products/opta-pro-hub/",
+     "evidence": "vendor-described"
+    },
+    "5_published_validation_vs_baseline": {
+     "status": "not-described",
+     "source_url": "https://www.statsperform.com/products/opta-pro-hub/",
+     "evidence": "vendor-described"
+    },
+    "6_integrated_video_review": {
+     "status": "described",
+     "source_url": "https://www.statsperform.com/terms-conditions-pro-service/",
+     "evidence": "vendor-described",
+     "note": "Terms say video playlists can be shared and downloaded; product page itself only mentions Opta Vision feeds"
+    },
+    "7_decision_log_audit_trail": {
+     "status": "not-described",
+     "source_url": "https://www.statsperform.com/terms-conditions-pro-service/",
+     "evidence": "vendor-described",
+     "note": "Terms mention a Scouting History widget (user activity overview), not an audit log"
+    },
+    "8_data_rights_licence_transparency": {
+     "status": "described",
+     "source_url": "https://www.statsperform.com/terms-conditions-pro-service/",
+     "evidence": "vendor-described",
+     "note": "Raw feeds for clubs' own purposes; ISF licensed per seat; Client Data API JSON export; ownership of scout reports not stated"
+    }
+   }
+  },
+  {
+   "name": "IMPECT (Catapult)",
+   "what_it_is": "Packing-based event data and scouting profiles built around a club's game model, with video platform.",
+   "buyers": "Clubs",
+   "public_price": null,
+   "public_price_url": "https://www.catapult.com/solutions/impect-scouting",
+   "capabilities": {
+    "1_brief_to_shortlist": {
+     "status": "described",
+     "source_url": "https://www.catapult.com/solutions/impect-scouting",
+     "evidence": "vendor-described",
+     "note": "Game-model profiles and automated target-market screening; not a defined brief workflow"
+    },
+    "2_strength_adjusted_metrics": {
+     "status": "not-described",
+     "source_url": "https://www.catapult.com/solutions/impect-scouting",
+     "evidence": "vendor-described",
+     "note": "Cross-league comparison with contextual benchmarking; no strength adjustment described"
+    },
+    "3_destination_league_forecast": {
+     "status": "not-described",
+     "source_url": "https://www.catapult.com/solutions/impect-scouting",
+     "evidence": "vendor-described"
+    },
+    "4_uncertainty_ranges": {
+     "status": "not-described",
+     "source_url": "https://www.catapult.com/solutions/impect-scouting",
+     "evidence": "vendor-described"
+    },
+    "5_published_validation_vs_baseline": {
+     "status": "not-described",
+     "source_url": "https://www.catapult.com/solutions/impect-scouting",
+     "evidence": "vendor-described",
+     "note": "Only a general quality-control claim"
+    },
+    "6_integrated_video_review": {
+     "status": "described",
+     "source_url": "https://www.catapult.com/solutions/impect-scouting",
+     "evidence": "vendor-described"
+    },
+    "7_decision_log_audit_trail": {
+     "status": "not-described",
+     "source_url": "https://www.catapult.com/solutions/impect-scouting",
+     "evidence": "vendor-described"
+    },
+    "8_data_rights_licence_transparency": {
+     "status": "not-described",
+     "source_url": "https://www.catapult.com/solutions/impect-scouting",
+     "evidence": "vendor-described"
+    }
+   }
+  },
+  {
+   "name": "SciSports",
+   "what_it_is": "SciSkill-based scouting platform with potential and development ratings, shortlists, playing-style module.",
+   "buyers": "Clubs",
+   "public_price": {
+    "ESSENTIAL (10 leagues)": "EUR 899 per month",
+    "PRO (unlimited leagues, similar-player search)": "EUR 1,499 per month",
+    "note": "Listed on the platform page; the separate scisports.com/pricing page lists only player-facing Elevate plans (USD 0/165/350 per year)"
+   },
+   "public_price_url": "https://scisports.com/services/platform",
+   "capabilities": {
+    "1_brief_to_shortlist": {
+     "status": "described",
+     "source_url": "https://scisports.com/services/platform",
+     "evidence": "vendor-described",
+     "note": "Filters to unlimited shortlists, then video or live scouting"
+    },
+    "2_strength_adjusted_metrics": {
+     "status": "not-described",
+     "source_url": "https://scisports.com/services/platform",
+     "evidence": "vendor-described"
+    },
+    "3_destination_league_forecast": {
+     "status": "not-described",
+     "source_url": "https://scisports.com/services/platform",
+     "evidence": "vendor-described",
+     "note": "Potential and development ratings are named; destination-league forecast not described"
+    },
+    "4_uncertainty_ranges": {
+     "status": "not-described",
+     "source_url": "https://scisports.com/services/platform",
+     "evidence": "vendor-described"
+    },
+    "5_published_validation_vs_baseline": {
+     "status": "not-described",
+     "source_url": "https://scisports.com/services/platform",
+     "evidence": "vendor-described"
+    },
+    "6_integrated_video_review": {
+     "status": "not-described",
+     "source_url": "https://scisports.com/services/platform",
+     "evidence": "vendor-described",
+     "note": "Video named only as a follow-up step"
+    },
+    "7_decision_log_audit_trail": {
+     "status": "not-described",
+     "source_url": "https://scisports.com/services/platform",
+     "evidence": "vendor-described"
+    },
+    "8_data_rights_licence_transparency": {
+     "status": "not-described",
+     "source_url": "https://scisports.com/services/platform",
+     "evidence": "vendor-described"
+    }
+   }
+  },
+  {
+   "name": "Driblab (driblabPRO, Hub)",
+   "what_it_is": "Data, scouting platform and shared Hub (reports, tasks, alerts), plus consultancy.",
+   "buyers": "Clubs",
+   "public_price": null,
+   "public_price_url": "https://www.driblab.com/products",
+   "capabilities": {
+    "1_brief_to_shortlist": {
+     "status": "not-described",
+     "source_url": "https://www.driblab.com/products",
+     "evidence": "vendor-described",
+     "note": "Hub is described as a place to share reports, tasks, alerts; no brief-to-shortlist flow on page"
+    },
+    "2_strength_adjusted_metrics": {
+     "status": "not-described",
+     "source_url": "https://driblab.com/blog/release-notes-fourth-quarter-2024",
+     "evidence": "vendor-described",
+     "note": "Season-average comparison against any league in subscription; no strength adjustment"
+    },
+    "3_destination_league_forecast": {
+     "status": "not-described",
+     "source_url": "https://www.driblab.com/products",
+     "evidence": "vendor-described"
+    },
+    "4_uncertainty_ranges": {
+     "status": "not-described",
+     "source_url": "https://www.driblab.com/products",
+     "evidence": "vendor-described"
+    },
+    "5_published_validation_vs_baseline": {
+     "status": "not-described",
+     "source_url": "https://www.driblab.com/products",
+     "evidence": "vendor-described"
+    },
+    "6_integrated_video_review": {
+     "status": "not-described",
+     "source_url": "https://www.driblab.com/products",
+     "evidence": "vendor-described",
+     "note": "Capture turns uploaded video into data; review player not described"
+    },
+    "7_decision_log_audit_trail": {
+     "status": "not-described",
+     "source_url": "https://driblab.com/blog/release-notes-fourth-quarter-2024",
+     "evidence": "vendor-described",
+     "note": "Public/Private/Supervised template visibility only"
+    },
+    "8_data_rights_licence_transparency": {
+     "status": "not-described",
+     "source_url": "https://www.driblab.com/products",
+     "evidence": "vendor-described"
+    }
+   }
+  },
+  {
+   "name": "Comparisonator",
+   "what_it_is": "Web and mobile comparison tool with Virtual Transfer, Recruitment Shop and My Portfolio.",
+   "buyers": "Clubs and scouts",
+   "public_price": {
+    "PRO module": "EUR 14,000 per year (1 user; extra users EUR 2,000)",
+    "Women module": "EUR 10,000 per year",
+    "Mobile module": "EUR 10,000 per year",
+    "Physical Comparison add-on": "EUR 12,000 per year",
+    "note": "Yearly contracts; 3-day free trial"
+   },
+   "public_price_url": "https://comparisonator.com/pricing/",
+   "capabilities": {
+    "1_brief_to_shortlist": {
+     "status": "not-described",
+     "source_url": "https://comparisonator.com/explore-comparisonators-features-to-discover-the-best-football-transfer/",
+     "evidence": "vendor-described",
+     "note": "Recruitment Shop filters and My Portfolio lists; formal brief-to-shortlist not described"
+    },
+    "2_strength_adjusted_metrics": {
+     "status": "described",
+     "source_url": "https://comparisonator.com/explore-comparisonators-features-to-discover-the-best-football-transfer/",
+     "evidence": "vendor-described",
+     "note": "League weighting algorithms; weights not explained"
+    },
+    "3_destination_league_forecast": {
+     "status": "described",
+     "source_url": "https://comparisonator.com/explore-comparisonators-features-to-discover-the-best-football-transfer/",
+     "evidence": "vendor-described",
+     "note": "Virtual Transfer ranks a player's data in another league; page says real ranking will not be exactly like this"
+    },
+    "4_uncertainty_ranges": {
+     "status": "not-described",
+     "source_url": "https://comparisonator.com/explore-comparisonators-features-to-discover-the-best-football-transfer/",
+     "evidence": "vendor-described",
+     "note": "Only a general caveat; no ranges"
+    },
+    "5_published_validation_vs_baseline": {
+     "status": "not-described",
+     "source_url": "https://comparisonator.com/explore-comparisonators-features-to-discover-the-best-football-transfer/",
+     "evidence": "vendor-described"
+    },
+    "6_integrated_video_review": {
+     "status": "not-described",
+     "source_url": "https://comparisonator.com/explore-comparisonators-features-to-discover-the-best-football-transfer/",
+     "evidence": "vendor-described",
+     "note": "Described as complementary to video platforms"
+    },
+    "7_decision_log_audit_trail": {
+     "status": "not-described",
+     "source_url": "https://comparisonator.com/explore-comparisonators-features-to-discover-the-best-football-transfer/",
+     "evidence": "vendor-described"
+    },
+    "8_data_rights_licence_transparency": {
+     "status": "not-described",
+     "source_url": "https://comparisonator.com/explore-comparisonators-features-to-discover-the-best-football-transfer/",
+     "evidence": "vendor-described",
+     "note": "Names data providers worked with; licence terms not stated"
+    }
+   }
+  },
+  {
+   "name": "Soccerment SICS Atlas",
+   "what_it_is": "AI workspace over event, video, physical and tracking data; plain-language Ask builds shortlists and playlists.",
+   "buyers": "Top-flight clubs, academies, agencies, media (per Aug 2026 release)",
+   "public_price": null,
+   "public_price_url": "https://soccerment.com/sics-atlas/",
+   "capabilities": {
+    "1_brief_to_shortlist": {
+     "status": "described",
+     "source_url": "https://soccerment.com/sics-atlas/",
+     "evidence": "vendor-described",
+     "note": "Ask turns a plain-language request into filters and a shortlist"
+    },
+    "2_strength_adjusted_metrics": {
+     "status": "not-described",
+     "source_url": "https://soccerment.com/sics-atlas/",
+     "evidence": "vendor-described",
+     "note": "Comparison groups by league/role/age; no strength adjustment described"
+    },
+    "3_destination_league_forecast": {
+     "status": "not-described",
+     "source_url": "https://soccerment.com/sics-atlas/",
+     "evidence": "vendor-described"
+    },
+    "4_uncertainty_ranges": {
+     "status": "not-described",
+     "source_url": "https://soccerment.com/sics-atlas/",
+     "evidence": "vendor-described"
+    },
+    "5_published_validation_vs_baseline": {
+     "status": "not-described",
+     "source_url": "https://fortune.com/press-releases/soccerment-launches-sics-atlas-ai-football-analysis-scouting-2026-08-20/",
+     "evidence": "vendor-described",
+     "note": "Paid-content press release; no validation"
+    },
+    "6_integrated_video_review": {
+     "status": "described",
+     "source_url": "https://soccerment.com/sics-atlas/",
+     "evidence": "vendor-described"
+    },
+    "7_decision_log_audit_trail": {
+     "status": "not-described",
+     "source_url": "https://soccerment.com/sics-atlas/",
+     "evidence": "vendor-described"
+    },
+    "8_data_rights_licence_transparency": {
+     "status": "not-described",
+     "source_url": "https://soccerment.com/sics-atlas/",
+     "evidence": "vendor-described",
+     "note": "Says AI reads the club's database only; licence terms not stated"
+    }
+   }
+  },
+  {
+   "name": "TransferRoom (Intelligence for Clubs)",
+   "what_it_is": "Transfer marketplace plus ten intelligence datasets (Game Model, Predicted Requirements, Squad ROI, Salary Benchmarking and others).",
+   "buyers": "Clubs, trusted agents",
+   "public_price": null,
+   "public_price_url": "https://blog.transferroom.com/transferrooms-new-wave-of-intelligence-tools-for-clubs",
+   "capabilities": {
+    "1_brief_to_shortlist": {
+     "status": "described",
+     "source_url": "https://blog.transferroom.com/transferrooms-new-wave-of-intelligence-tools-for-clubs",
+     "evidence": "vendor-described",
+     "note": "Game Model weights attributes to find role or style fits; not a brief-to-shortlist workflow as such"
+    },
+    "2_strength_adjusted_metrics": {
+     "status": "not-described",
+     "source_url": "https://blog.transferroom.com/transferrooms-new-wave-of-intelligence-tools-for-clubs",
+     "evidence": "vendor-described"
+    },
+    "3_destination_league_forecast": {
+     "status": "not-described",
+     "source_url": "https://blog.transferroom.com/transferrooms-new-wave-of-intelligence-tools-for-clubs",
+     "evidence": "vendor-described",
+     "note": "Predicted Requirements forecasts club needs, not player performance"
+    },
+    "4_uncertainty_ranges": {
+     "status": "not-described",
+     "source_url": "https://blog.transferroom.com/transferrooms-new-wave-of-intelligence-tools-for-clubs",
+     "evidence": "vendor-described"
+    },
+    "5_published_validation_vs_baseline": {
+     "status": "not-described",
+     "source_url": "https://blog.transferroom.com/how-to-find-more-opportunities-with-transferrooms-requirements-tools",
+     "evidence": "vendor-described",
+     "note": "Self-reported 90% accuracy for requirements prediction in summer 2024; no baseline, sample or method; counted as not a validation vs baseline"
+    },
+    "6_integrated_video_review": {
+     "status": "not-described",
+     "source_url": "https://blog.transferroom.com/transferrooms-new-wave-of-intelligence-tools-for-clubs",
+     "evidence": "vendor-described"
+    },
+    "7_decision_log_audit_trail": {
+     "status": "not-described",
+     "source_url": "https://blog.transferroom.com/transferrooms-new-wave-of-intelligence-tools-for-clubs",
+     "evidence": "vendor-described"
+    },
+    "8_data_rights_licence_transparency": {
+     "status": "not-described",
+     "source_url": "https://blog.transferroom.com/transferrooms-new-wave-of-intelligence-tools-for-clubs",
+     "evidence": "vendor-described"
+    }
+   }
+  },
+  {
+   "name": "Teamworks Player ID (ex-Zelus)",
+   "what_it_is": "Player projection models adjusted for age, position, league strength and minutes, compared with market valuation.",
+   "buyers": "Clubs (case studies: Toulouse, AZ Alkmaar, VVV-Venlo)",
+   "public_price": null,
+   "public_price_url": "https://teamworks.com/player-id",
+   "capabilities": {
+    "1_brief_to_shortlist": {
+     "status": "not-described",
+     "source_url": "https://teamworks.com/blog/recruiting-with-player-id",
+     "evidence": "vendor-described",
+     "note": "Blog says AZ's target matched its profile; steps not described"
+    },
+    "2_strength_adjusted_metrics": {
+     "status": "described",
+     "source_url": "https://teamworks.com/blog/recruiting-with-player-id",
+     "evidence": "vendor-described",
+     "note": "Model adjusts for age, position, league strength and minutes; method not explained"
+    },
+    "3_destination_league_forecast": {
+     "status": "not-described",
+     "source_url": "https://teamworks.com/blog/recruiting-with-player-id",
+     "evidence": "vendor-described",
+     "note": "Projects level by age and position; destination-league forecast not stated"
+    },
+    "4_uncertainty_ranges": {
+     "status": "described",
+     "source_url": "https://teamworks.com/blog/recruiting-with-player-id",
+     "evidence": "vendor-described",
+     "note": "Examples quote a confidence band and a range"
+    },
+    "5_published_validation_vs_baseline": {
+     "status": "not-described",
+     "source_url": "https://teamworks.com/player-id",
+     "evidence": "vendor-described",
+     "note": "Says models are tested, refined, trusted; no method or results"
+    },
+    "6_integrated_video_review": {
+     "status": "described",
+     "source_url": "https://teamworks.com/player-id",
+     "evidence": "vendor-described",
+     "note": "Meta description says clubs can back decisions with video; no detail"
+    },
+    "7_decision_log_audit_trail": {
+     "status": "not-described",
+     "source_url": "https://teamworks.com/player-id",
+     "evidence": "vendor-described",
+     "note": "Says models and assumptions are traceable; no log described"
+    },
+    "8_data_rights_licence_transparency": {
+     "status": "not-described",
+     "source_url": "https://teamworks.com/player-id",
+     "evidence": "vendor-described"
+    }
+   }
+  },
+  {
+   "name": "LCP / Analytics FC TransferLab",
+   "what_it_is": "Platform with club-strength-adjusted ratings, age-curve projection, find-similar, Best XI and API.",
+   "buyers": "Clubs, agencies (testimonials on analyticsfc.co.uk/clients)",
+   "public_price": null,
+   "public_price_url": "https://www.lcp.com/en/sports/solutions/transferlab",
+   "capabilities": {
+    "1_brief_to_shortlist": {
+     "status": "not-described",
+     "source_url": "https://www.lcp.com/en/sports/solutions/transferlab",
+     "evidence": "vendor-described",
+     "note": "Best XI, compare, find-similar; no brief-to-shortlist workflow"
+    },
+    "2_strength_adjusted_metrics": {
+     "status": "described",
+     "source_url": "https://www.lcp.com/en/sports/solutions/transferlab",
+     "evidence": "vendor-described",
+     "note": "Club strength ratings used to scale performance across opposition"
+    },
+    "3_destination_league_forecast": {
+     "status": "not-described",
+     "source_url": "https://www.lcp.com/en/sports/solutions/transferlab",
+     "evidence": "vendor-described",
+     "note": "Age curves and next-action model project future performance; destination league not described"
+    },
+    "4_uncertainty_ranges": {
+     "status": "not-described",
+     "source_url": "https://www.lcp.com/en/sports/solutions/transferlab",
+     "evidence": "vendor-described"
+    },
+    "5_published_validation_vs_baseline": {
+     "status": "not-described",
+     "source_url": "https://www.lcp.com/en/sports/solutions/transferlab",
+     "evidence": "vendor-described",
+     "note": "Page makes sophistication claims without evidence"
+    },
+    "6_integrated_video_review": {
+     "status": "not-described",
+     "source_url": "https://www.lcp.com/en/sports/solutions/transferlab",
+     "evidence": "vendor-described",
+     "note": "Videos listed are tutorials"
+    },
+    "7_decision_log_audit_trail": {
+     "status": "not-described",
+     "source_url": "https://www.lcp.com/en/sports/solutions/transferlab",
+     "evidence": "vendor-described"
+    },
+    "8_data_rights_licence_transparency": {
+     "status": "not-described",
+     "source_url": "https://www.lcp.com/en/sports/solutions/transferlab",
+     "evidence": "vendor-described"
+    }
+   }
+  },
+  {
+   "name": "Gemini Sports",
+   "what_it_is": "Club scouting workspace: unified player database, shared ratings, Big Boards, notes, feed, data lake.",
+   "buyers": "Clubs (AS Monaco club announcement; others via press)",
+   "public_price": null,
+   "public_price_url": "https://trainingground.guru/how-football-clubs-build-a-collaborative-scouting-workspace-for-their-teams/",
+   "capabilities": {
+    "1_brief_to_shortlist": {
+     "status": "described",
+     "source_url": "https://trainingground.guru/how-football-clubs-build-a-collaborative-scouting-workspace-for-their-teams/",
+     "evidence": "vendor-described",
+     "note": "Big Boards pipeline from discovery to negotiation; no brief feature. Vendor-authored article"
+    },
+    "2_strength_adjusted_metrics": {
+     "status": "not-described",
+     "source_url": "https://trainingground.guru/how-football-clubs-build-a-collaborative-scouting-workspace-for-their-teams/",
+     "evidence": "vendor-described",
+     "note": "GPR rating said to be comparable across leagues; method not explained"
+    },
+    "3_destination_league_forecast": {
+     "status": "not-described",
+     "source_url": "https://trainingground.guru/how-football-clubs-build-a-collaborative-scouting-workspace-for-their-teams/",
+     "evidence": "vendor-described"
+    },
+    "4_uncertainty_ranges": {
+     "status": "not-described",
+     "source_url": "https://trainingground.guru/how-football-clubs-build-a-collaborative-scouting-workspace-for-their-teams/",
+     "evidence": "vendor-described"
+    },
+    "5_published_validation_vs_baseline": {
+     "status": "not-described",
+     "source_url": "https://trainingground.guru/how-football-clubs-build-a-collaborative-scouting-workspace-for-their-teams/",
+     "evidence": "vendor-described"
+    },
+    "6_integrated_video_review": {
+     "status": "not-described",
+     "source_url": "https://trainingground.guru/how-football-clubs-build-a-collaborative-scouting-workspace-for-their-teams/",
+     "evidence": "vendor-described",
+     "note": "Scouts used Wyscout outside the platform in the example"
+    },
+    "7_decision_log_audit_trail": {
+     "status": "not-described",
+     "source_url": "https://trainingground.guru/how-football-clubs-build-a-collaborative-scouting-workspace-for-their-teams/",
+     "evidence": "vendor-described",
+     "note": "What's New feed only; not an audit trail"
+    },
+    "8_data_rights_licence_transparency": {
+     "status": "not-described",
+     "source_url": "https://trainingground.guru/how-football-clubs-build-a-collaborative-scouting-workspace-for-their-teams/",
+     "evidence": "vendor-described",
+     "note": "Club data lake with SQL/Python access; ownership and licence not stated"
+    }
+   }
+  },
+  {
+   "name": "Marquee",
+   "what_it_is": "Israeli AI decision-intelligence layer: plain-language profile request, shortlist with reasoning, club DNA.",
+   "buyers": "Clubs (testimonials from FC Barcelona, Reading, Lanus, Chicago Fire and others; paying status not confirmed)",
+   "public_price": null,
+   "public_price_url": "https://www.themarquee.ai",
+   "capabilities": {
+    "1_brief_to_shortlist": {
+     "status": "described",
+     "source_url": "https://www.themarquee.ai",
+     "evidence": "vendor-described",
+     "note": "Plain-language profile request returns a shortlist matched to club DNA with reasoning"
+    },
+    "2_strength_adjusted_metrics": {
+     "status": "not-described",
+     "source_url": "https://www.themarquee.ai",
+     "evidence": "vendor-described"
+    },
+    "3_destination_league_forecast": {
+     "status": "not-described",
+     "source_url": "https://www.themarquee.ai",
+     "evidence": "vendor-described"
+    },
+    "4_uncertainty_ranges": {
+     "status": "not-described",
+     "source_url": "https://www.themarquee.ai",
+     "evidence": "vendor-described"
+    },
+    "5_published_validation_vs_baseline": {
+     "status": "not-described",
+     "source_url": "https://www.themarquee.ai",
+     "evidence": "vendor-described"
+    },
+    "6_integrated_video_review": {
+     "status": "described",
+     "source_url": "https://www.jewishnews.co.uk/from-arsenal-to-ai-the-israeli-startup-transforming-how-clubs-sign-players/",
+     "evidence": "independent",
+     "note": "Press relays company claim that profiles often include video analysis"
+    },
+    "7_decision_log_audit_trail": {
+     "status": "not-described",
+     "source_url": "https://www.themarquee.ai",
+     "evidence": "vendor-described"
+    },
+    "8_data_rights_licence_transparency": {
+     "status": "described",
+     "source_url": "https://www.themarquee.ai",
+     "evidence": "vendor-described",
+     "note": "Says club owns its data and it is not used to train models for others; formal licence not stated"
+    }
+   }
+  },
+  {
+   "name": "FMDB Pro (Sports Interactive, Hudl data)",
+   "what_it_is": "Football intelligence platform: preset search filters, percentile attributes, valuations, 1,600+ human evaluators; Hudl supplies event and physical data.",
+   "buyers": "Clubs and scouting departments",
+   "public_price": null,
+   "public_price_url": "https://www.hudl.com/blog/hudl-sports-interactive-partnership-fmdb-pro",
+   "capabilities": {
+    "1_brief_to_shortlist": {
+     "status": "not-described",
+     "source_url": "https://www.hudl.com/blog/hudl-sports-interactive-partnership-fmdb-pro",
+     "evidence": "vendor-described",
+     "note": "Preset search filters only"
+    },
+    "2_strength_adjusted_metrics": {
+     "status": "not-described",
+     "source_url": "https://www.hudl.com/blog/hudl-sports-interactive-partnership-fmdb-pro",
+     "evidence": "vendor-described"
+    },
+    "3_destination_league_forecast": {
+     "status": "not-described",
+     "source_url": "https://www.hudl.com/blog/hudl-sports-interactive-partnership-fmdb-pro",
+     "evidence": "vendor-described"
+    },
+    "4_uncertainty_ranges": {
+     "status": "not-described",
+     "source_url": "https://www.hudl.com/blog/hudl-sports-interactive-partnership-fmdb-pro",
+     "evidence": "vendor-described"
+    },
+    "5_published_validation_vs_baseline": {
+     "status": "not-described",
+     "source_url": "https://www.hudl.com/blog/hudl-sports-interactive-partnership-fmdb-pro",
+     "evidence": "vendor-described"
+    },
+    "6_integrated_video_review": {
+     "status": "not-described",
+     "source_url": "https://www.hudl.com/blog/hudl-sports-interactive-partnership-fmdb-pro",
+     "evidence": "vendor-described",
+     "note": "One-click link to Wyscout profile; video not described"
+    },
+    "7_decision_log_audit_trail": {
+     "status": "not-described",
+     "source_url": "https://www.hudl.com/blog/hudl-sports-interactive-partnership-fmdb-pro",
+     "evidence": "vendor-described"
+    },
+    "8_data_rights_licence_transparency": {
+     "status": "not-described",
+     "source_url": "https://www.hudl.com/blog/hudl-sports-interactive-partnership-fmdb-pro",
+     "evidence": "vendor-described",
+     "note": "Two-way data-sharing agreement mentioned; no terms"
+    }
+   }
+  }
+ ]
+}

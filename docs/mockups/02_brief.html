@@ -1,0 +1,46 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Brief builder</title><link rel="stylesheet" href="../assets/screens.css"><style>
+.kpi b{font-size:30px}
+.tag{font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+.h{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.h h3{margin:0}
+.li{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.06)}.li:last-child{border:0}
+.dot{width:9px;height:9px;border-radius:50%;margin-top:4px;flex:none}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--blue)}
+td{padding:15px 8px !important;font-size:14px !important}.big{font:700 34px Montserrat,sans-serif}
+</style></head><body>
+<div class="screen"><div class="side"><img src="../assets/logo_full.svg" alt="PYTHIA"><div class="nav"><i></i>Home</div><div class="nav on"><i></i>Briefs</div><div class="nav"><i></i>Pool</div><div class="nav"><i></i>Players</div><div class="nav"><i></i>Forecasts</div><div class="nav"><i></i>Video review</div><div class="nav"><i></i>Decisions</div><div class="nav"><i></i>Ledger</div><div class="nav"><i></i>Data and rights</div><div class="nav"><i></i>Later modules</div></div>
+<div class="main"><div class="top"><div><h1>Brief builder</h1><div class="sub">Centre-back, Cyprus First Division. Locks and is versioned before any names.</div></div><div style="display:flex;gap:10px;align-items:center"><span class="syn">Synthetic sample</span></div></div>
+
+<div class="row" style="flex:1;min-height:0">
+ <div class="col" style="flex:1.35;min-width:0">
+  <div class="card"><div class="h"><h3>Brief: Centre-back</h3><div style="display:flex;gap:8px"><span class="pill p-teal">v3 draft, lock pending</span><span class="pill">locked before names</span></div></div>
+   <div class="row" style="flex-wrap:wrap;gap:12px">
+    <div class="field" style="flex:1 1 30%"><label>Role</label><b>Centre-back</b></div>
+    <div class="field" style="flex:1 1 30%"><label>Age range</label><b>21 to 26</b></div>
+    <div class="field" style="flex:1 1 30%"><label>Target league</label><b>Cyprus First Division</b></div>
+    <div class="field" style="flex:1 1 30%"><label>Wage ceiling</label><b style="font-size:20px;font-family:Montserrat">EUR 180k / yr</b><div style="margin-top:5px"><span class="pill p-teal">club-confirmed: entered by club</span></div></div>
+    <div class="field" style="flex:1 1 30%"><label>Fee ceiling</label><b style="font-size:20px;font-family:Montserrat">EUR 1.2m</b><div style="margin-top:5px"><span class="pill p-teal">club-confirmed: entered by club</span></div></div>
+    <div class="field" style="flex:1 1 30%"><label>Market fee range</label><b class="mut">kept separate</b><div style="margin-top:5px"><span class="pill p-grey">never merged with ceiling</span></div></div>
+   </div><div class="small mut" style="margin-top:10px">Figures are layout placeholders. All ceilings are entered by the club, not estimated by Pythia.</div></div>
+  <div class="card grow"><div class="h"><h3>Success target</h3><span class="pill p-gold">choose one</span></div>
+   <div class="row">
+    <div class="card grow" style="border-color:rgba(242,184,75,.55)"><div style="display:flex;gap:10px;align-items:center"><span style="width:16px;height:16px;border-radius:50%;border:2px solid var(--gold)"></span><span class="big" style="font-size:26px">450 min</span></div><div class="mut" style="margin:4px 0 10px">in 180 days</div><span class="pill p-gold">to be chosen before lock</span></div>
+    <div class="card grow"><div style="display:flex;gap:10px;align-items:center"><span style="width:16px;height:16px;border-radius:50%;border:2px solid var(--mut)"></span><span class="big" style="font-size:26px">900 min</span></div><div class="mut" style="margin:4px 0 10px">in 12 months</div><span class="pill p-grey">alternative</span></div>
+   </div>
+   <div class="warn" style="margin-top:12px">Success is defined before any name is shown, so results cannot be re-fitted afterwards. Neither option is validated yet.</div></div>
+  <div class="card"><div class="h"><h3>Rules enforced on this brief</h3></div><div style="display:flex;flex-wrap:wrap;gap:8px"><span class="pill p-teal">Locked before names</span><span class="pill p-teal">Club list sealed first</span><span class="pill p-blue">Scouts score before model</span><span class="pill p-violet">Pre-mortem required</span><span class="pill p-gold">Market fee kept apart</span></div></div>
+ </div>
+ <div class="col" style="flex:1;min-width:0">
+  <div class="card"><div class="h"><h3>Version history</h3></div>
+   <div class="li"><span class="pill p-teal">v3</span><div class="grow"><b>Wage ceiling set by club</b><div class="small mut">Locked 2026-11-24 14:02 UTC</div></div><span class="mono">a41f..9c</span></div>
+   <div class="li"><span class="pill">v2</span><div class="grow"><b>Age range narrowed</b><div class="small mut">Superseded 2026-11-20 09:40 UTC</div></div><span class="mono">7be2..10</span></div>
+   <div class="li"><span class="pill">v1</span><div class="grow"><b>Initial draft</b><div class="small mut">Superseded 2026-11-18 16:15 UTC</div></div><span class="mono">03dd..e8</span></div></div>
+  <div class="card grow"><div class="h"><h3>Club list, sealed first</h3><span class="pill p-teal">sealed</span></div>
+   <div style="padding:10px 12px;border-radius:10px;background:rgba(52,211,181,.08);border:1px solid rgba(52,211,181,.3);margin-bottom:8px"><div class="small">Sealed 2026-11-24 15:30 UTC, before Pythia list</div><div class="mono" style="margin-top:3px;word-break:break-all">sha256 9f3a61c0d2b87e45a1f0c93d7e2b6a48c71e</div></div>
+   <table><tr><th>Ref</th><th>Entered by</th><th>Status</th></tr>
+   <tr><td>Player A</td><td>Scout 1</td><td><span class="pill p-teal">sealed</span></td></tr>
+   <tr><td>Player B</td><td>Scout 2</td><td><span class="pill p-teal">sealed</span></td></tr>
+   <tr><td>Player C</td><td>Club X</td><td><span class="pill p-teal">sealed</span></td></tr>
+   <tr><td>Player D</td><td>Scout 1</td><td><span class="pill p-teal">sealed</span></td></tr>
+   <tr><td colspan="3" class="mut small">+ 8 more entries</td></tr></table></div>
+ </div>
+</div></div></div></body></html>

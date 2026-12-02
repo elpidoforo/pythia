@@ -1,0 +1,48 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Workspace home</title><link rel="stylesheet" href="../assets/screens.css"><style>
+.kpi b{font-size:30px}
+.tag{font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+.h{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.h h3{margin:0}
+.li{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.06)}.li:last-child{border:0}
+.dot{width:9px;height:9px;border-radius:50%;margin-top:4px;flex:none}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px;color:var(--blue)}
+td{padding:15px 8px !important;font-size:14px !important}.big{font:700 34px Montserrat,sans-serif}
+</style></head><body>
+<div class="screen"><div class="side"><img src="../assets/logo_full.svg" alt="PYTHIA"><div class="nav on"><i></i>Home</div><div class="nav"><i></i>Briefs</div><div class="nav"><i></i>Pool</div><div class="nav"><i></i>Players</div><div class="nav"><i></i>Forecasts</div><div class="nav"><i></i>Video review</div><div class="nav"><i></i>Decisions</div><div class="nav"><i></i>Ledger</div><div class="nav"><i></i>Data and rights</div><div class="nav"><i></i>Later modules</div></div>
+<div class="main"><div class="top"><div><h1>Workspace home</h1><div class="sub">Club X recruitment workspace</div></div><div style="display:flex;gap:10px;align-items:center"><span class="syn">Synthetic sample</span></div></div>
+
+<div class="row">
+ <div class="card grow kpi"><b>3</b><span>Active briefs</span></div>
+ <div class="card grow kpi"><b>2</b><span>Briefs with a lock rule before names</span></div>
+ <div class="card grow kpi"><b>4</b><span>Open arbitration items</span></div>
+ <div class="card grow kpi"><b style="color:var(--gold)">0 / 30</b><span>Matured outcomes (release gate)</span></div>
+</div>
+<div class="row" style="flex:1;min-height:0">
+ <div class="col" style="flex:1.45;min-width:0">
+  <div class="card"><div class="h"><h3>Active briefs</h3><span class="btn ghost" style="padding:6px 12px">New brief</span></div>
+  <table><tr><th>Brief</th><th>Version</th><th>Status</th><th>Pool</th><th>Owner</th></tr>
+  <tr><td><b>Centre-back</b><div class="small mut">Cyprus First Division</div></td><td>v3 draft, lock pending</td><td><span class="pill p-teal">Club list sealed</span></td><td>31 feasible</td><td>Scout 1</td></tr>
+  <tr><td><b>Centre forward</b><div class="small mut">Cyprus First Division</div></td><td>v2 locked</td><td><span class="pill p-blue">Scouts scoring</span></td><td>14 in review</td><td>Scout 2</td></tr>
+  <tr><td><b>Goalkeeper</b><div class="small mut">Cyprus First Division</div></td><td>v1 draft</td><td><span class="pill p-gold">Awaiting lock</span></td><td>No names yet</td><td>Club X</td></tr></table></div>
+  <div class="row" style="flex:1;min-height:0">
+   <div class="card grow"><div class="h"><h3>Funnel summary: Centre-back</h3><span class="pill">counts only</span></div>
+    <div style="display:flex;flex-direction:column;gap:16px;margin-top:8px"><div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><span class="mut">Club list sealed</span><b style="font:700 18px Montserrat">12</b></div><div class="bar" style="height:12px"><i style="width:100%;background:#34D3B5"></i></div></div><div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><span class="mut">Candidate pool</span><b style="font:700 18px Montserrat">64</b></div><div class="bar" style="height:12px"><i style="width:100%;background:#2FC0C0"></i></div></div><div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><span class="mut">Feasible</span><b style="font:700 18px Montserrat">31</b></div><div class="bar" style="height:12px"><i style="width:48%;background:#4FB0E0"></i></div></div><div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><span class="mut">Scout-scored</span><b style="font:700 18px Montserrat">14</b></div><div class="bar" style="height:12px"><i style="width:22%;background:#6EA8FF"></i></div></div><div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><span class="mut">Shortlist</span><b style="font:700 18px Montserrat">5</b></div><div class="bar" style="height:12px"><i style="width:8%;background:#A78BFA"></i></div></div></div></div>
+   <div class="card grow"><div class="h"><h3>Validation ledger</h3><span class="pill p-grey">unvalidated</span></div>
+    <div class="warn" style="margin-bottom:12px"><b>unvalidated: no matured outcomes yet</b></div>
+    <div class="small mut" style="margin-bottom:4px">Matured outcomes</div><div class="bar"><i style="width:2%"></i></div><div class="small" style="margin:4px 0 12px">0 of 30 required</div>
+    <div class="small mut" style="margin-bottom:4px">Destination clubs</div><div class="bar"><i style="width:2%"></i></div><div class="small" style="margin:4px 0 12px">0 of 3 required</div>
+    <span class="pill p-gold">Forecasts withheld below release gate</span></div>
+  </div>
+ </div>
+ <div class="col" style="flex:1;min-width:0">
+  <div class="card"><div class="h"><h3>Alerts</h3><span class="pill p-red">4</span></div>
+   <div class="li"><span class="dot" style="background:var(--gold)"></span><div><b>Forecast reasons changed</b><div class="small mut">Player D: drivers differ from the frozen forecast. Re-review before use.</div></div></div>
+   <div class="li"><span class="dot" style="background:var(--red)"></span><div><b>Wage unknown</b><div class="small mut">Player F: not counted as zero, ceiling check blocked.</div></div></div>
+   <div class="li"><span class="dot" style="background:var(--blue)"></span><div><b>Feed rights restricted</b><div class="small mut">Feed 2: export disabled for this feed.</div></div></div>
+   <div class="li"><span class="dot" style="background:var(--violet)"></span><div><b>Pre-mortem due</b><div class="small mut">Centre forward shortlist, before decision.</div></div></div></div>
+  <div class="card grow"><div class="h"><h3>Open arbitration</h3><span class="pill p-gold">4 open</span></div>
+   <div class="li"><div class="grow"><b>Player C</b><div class="small mut">Scout 1 and model disagree on role fit</div></div><span class="pill">logged</span></div>
+   <div class="li"><div class="grow"><b>Player G</b><div class="small mut">Scout 2 flags injury history, model silent</div></div><span class="pill">logged</span></div>
+   <div class="li"><div class="grow"><b>Player H</b><div class="small mut">Availability: club vs vendor record</div></div><span class="pill">logged</span></div>
+   <div class="li"><div class="grow"><b>Player J</b><div class="small mut">Scout 1 and Scout 2 scored apart</div></div><span class="pill">logged</span></div></div>
+ </div>
+</div></div></div></body></html>
