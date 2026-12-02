@@ -12,6 +12,7 @@ const seen = [];
 const fakeFetch = async (url, opts) => {
   seen.push({ url, headers: opts?.headers || {} }); const u = new URL(url);
   if (u.hostname === 'raw.githubusercontent.com' && u.pathname.endsWith('openfootball/football.json/master/2099-00/en.1.json')) return new Response(fs.readFileSync(path.join(FX, 'openfootball_en1.json'), 'utf8'));
+  if (u.hostname === 'raw.githubusercontent.com' && u.pathname.endsWith('openfootball/europe/master/cyprus/2024-25_cy1.txt')) return new Response(fs.readFileSync(path.join(FX, 'openfootball_cy1_sample.txt'), 'utf8'));
   if (u.hostname === 'query.wikidata.org' && u.pathname === '/sparql') return new Response(fs.readFileSync(path.join(FX, 'wikidata_cy_players.json'), 'utf8'));
   return new Response('nope', { status: 404 });
 };
@@ -126,4 +127,13 @@ test('no network was used by any agent test', () => { assert.strictEqual(trapped
 test('runs with an injected fetch are marked not live and never count as live collection', async () => {
   assert.strictEqual(agents.liveStatus(T).ran_on_live_data, false);
   assert.ok(q.all("SELECT note FROM agent_runs WHERE agent_key='fixtures' AND status='ok'").every(r => r.note.startsWith('[not live')));
+});
+
+test('fixtures agent default reads the Cyprus Football.TXT files, labelled and idempotent; missing files are reported, not hidden', async () => {
+  const keep = process.env.PYTHIA_AGENT_FIXTURES_PATH; delete process.env.PYTHIA_AGENT_FIXTURES_PATH; process.env.PYTHIA_AGENT_CYPRUS_PATHS = 'cyprus/2024-25_cy1.txt,cyprus/2024-25_cycup.txt';
+  try {
+    const r = await run('fixtures'); assert.strictEqual(r.status, 'ok'); assert.strictEqual(r.items_new, 6); assert.match(r.note, /ERROR cyprus\/2024-25_cycup\.txt/);
+    assert.strictEqual((await run('fixtures')).items_new, 0);
+    const row = q.get("SELECT licence,attribution FROM open_fixtures WHERE source='openfootball_txt' LIMIT 1"); assert.match(row.licence, /CC0/); assert.match(row.attribution, /openfootball/);
+  } finally { process.env.PYTHIA_AGENT_FIXTURES_PATH = keep; delete process.env.PYTHIA_AGENT_CYPRUS_PATHS; }
 });

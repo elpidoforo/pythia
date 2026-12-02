@@ -45,12 +45,24 @@ const shapeProposal = (r) => ({ ...r, detail: parseDetail(r.detail) });
 const DEFS = {
   fixtures: {
     name: 'Fixtures agent', kind: 'collector', interval_min: 1440, enabled: 0, network: true,
-    description: 'Fetches openfootball (CC0) fixtures/results through the feeds layer into t_open. Path set by PYTHIA_AGENT_FIXTURES_PATH (default 2024-25/cy.1.json: not verified to exist). Disabled until a human has run it once.',
+    description: 'Fetches Cyprus First Division and cup fixtures/results (openfootball/europe, CC0) through the feeds layer into t_open: cyprus/2023-24_cy1.txt, 2024-25_cy1.txt, 2024-25_cycup.txt (override with PYTHIA_AGENT_CYPRUS_PATHS, comma separated). Rows are labelled with their licence. A header-count mismatch becomes a pending proposal for a human. Disabled until a human has run it once.',
     async run(ctx) {
-      const p = process.env.PYTHIA_AGENT_FIXTURES_PATH || '2024-25/cy.1.json';
-      const r = await feeds.runFeed('openfootball', { actor: ctx.actor, params: { path: p }, fetch: ctx.fetch });
-      if (r.status === 'error') throw new Error(r.error);
-      return { items_new: r.rows_new, items_seen: r.rows, note: `${p}: ${r.detail || ''}` };
+      if (process.env.PYTHIA_AGENT_FIXTURES_PATH) { // single openfootball football.json path (kept for tests and other leagues)
+        const p = process.env.PYTHIA_AGENT_FIXTURES_PATH;
+        const r = await feeds.runFeed('openfootball', { actor: ctx.actor, params: { path: p }, fetch: ctx.fetch });
+        if (r.status === 'error') throw new Error(r.error);
+        return { items_new: r.rows_new, items_seen: r.rows, note: `${p}: ${r.detail || ''}` };
+      }
+      const paths = String(process.env.PYTHIA_AGENT_CYPRUS_PATHS || 'cyprus/2023-24_cy1.txt,cyprus/2024-25_cy1.txt,cyprus/2024-25_cycup.txt').split(',').map(x => x.trim()).filter(Boolean);
+      let nw = 0, seen = 0; const notes = [], errs = [];
+      for (const p of paths) {
+        const r = await feeds.runFeed('openfootball_txt', { actor: ctx.actor, params: { path: p }, fetch: ctx.fetch });
+        if (r.status === 'error') { errs.push(`${p}: ${r.error}`); continue; }
+        nw += r.rows_new; seen += r.rows; notes.push(`${p}: ${r.detail || ''}`);
+        if (/WARNING/.test(r.detail || '')) propose(ctx.tenant, 'fixtures', { kind: 'coverage_gap', title: `${p}: parsed rows differ from the file header count`, url: null, evidence_label: 'research-method', detail: { text: r.detail, path: p } });
+      }
+      if (errs.length && !notes.length) throw new Error(errs.join('; '));
+      return { items_new: nw, items_seen: seen, note: [...notes, ...errs.map(e => 'ERROR ' + e)].join(' | ') };
     },
   },
   identity: {
