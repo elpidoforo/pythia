@@ -1,0 +1,1 @@
+{ "name": "pythia-root", "private": true, "engines": { "node": ">=22.5" }, "scripts": { "start": "node --no-warnings app/server.js", "test": "cd app && npm test" } }
