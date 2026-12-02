@@ -53,9 +53,10 @@ test('permissions: sporting director and analyst view and write, admin views onl
   assert.ok(auth.PERMS.sporting_director.includes('nominated.view') && auth.PERMS.sporting_director.includes('nominated.write'));
   assert.ok(auth.PERMS.analyst.includes('nominated.view') && auth.PERMS.analyst.includes('nominated.write'));
   assert.ok(auth.PERMS.admin.includes('nominated.view') && !auth.PERMS.admin.includes('nominated.write'));
-  for (const r of ['scout', 'head_coach']) assert.ok(!auth.PERMS[r].some(p => p.startsWith('nominated.')));
+  assert.ok(auth.PERMS.head_coach.includes('nominated.view') && !auth.PERMS.head_coach.includes('nominated.write')); // NM-1: the coach who asks can read the answer
+  assert.ok(!auth.PERMS.scout.some(p => p.startsWith('nominated.')));
   assert.strictEqual((await get('/nominated', 'u_sd')).status, 200); assert.strictEqual((await get('/nominated', 'u_an')).status, 200); assert.strictEqual((await get('/nominated', 'u_ad')).status, 200);
-  assert.strictEqual((await get('/nominated', 'u_s1')).status, 403); assert.strictEqual((await get('/nominated', 'u_hc')).status, 403);
+  assert.strictEqual((await get('/nominated', 'u_s1')).status, 403); assert.strictEqual((await get('/nominated', 'u_hc')).status, 200);
   const n = (await get('/nominated', 'u_an')).body.nominations.find(x => x.status === 'pending');
   assert.strictEqual((await post('/nominated/' + n.id + '/respond', { decision: 'assess', assessment: 'x' }, 'u_ad')).status, 403);
   assert.strictEqual((await post('/nominated/' + n.id + '/respond', { decision: 'assess', assessment: 'x' }, 'u_s1')).status, 403);
@@ -154,4 +155,15 @@ test('caps and paging: nomination cap gives 429; list limit/offset default 200, 
   const p1 = (await get('/nominated?limit=5')).body; assert.strictEqual(p1.nominations.length, 5); assert.strictEqual(p1.truncated, true); assert.strictEqual(p1.cadence.overall.responded, all.cadence.overall.responded);
   const p2 = (await get('/nominated?limit=5&offset=5')).body; assert.ok(!p2.nominations.some(x => p1.nominations.find(y => y.id === x.id)));
   assert.strictEqual((await get('/nominated?limit=9999')).body.limit, 500); assert.strictEqual((await get('/nominated?limit=x')).status, 422); assert.strictEqual((await get('/nominated?offset=-1')).status, 422);
+});
+
+test('SR-2 for nominations: a minor shows initials only unless the role has minor.view', async () => {
+  const n = (await get('/nominated', 'u_an')).body.nominations[0], pid = n.player.id, full = n.player.name;
+  q.run('UPDATE players SET minor=1 WHERE id=?', pid);
+  try {
+    const an = (await get('/nominated', 'u_an')).body, a = an.nominations.find(x => x.player.id === pid); assert.strictEqual(a.player.name, auth.initials(full)); assert.strictEqual(a.player.name_initials_only, true);
+    assert.ok(!JSON.stringify(an).includes('"' + full + '"'), 'neither the list nor the picker carries the full name');
+    const hc = (await get('/nominated', 'u_hc')).body.nominations.find(x => x.player.id === pid); assert.strictEqual(hc.player.name, auth.initials(full));
+    assert.strictEqual((await get('/nominated', 'u_sd')).body.nominations.find(x => x.player.id === pid).player.name, full);
+  } finally { q.run('UPDATE players SET minor=0 WHERE id=?', pid); }
 });

@@ -107,7 +107,7 @@ kbd{font:600 10px ui-monospace,monospace;border:1px solid var(--line);border-rad
 .cbar{transform-box:fill-box;transform-origin:left;animation:grow .7s cubic-bezier(.2,.8,.2,1) both}
 @keyframes grow{from{transform:scaleX(0)}to{transform:none}}
 .bar-row:hover .cbar{filter:brightness(1.25)}
-.cline{stroke-dasharray:1200;stroke-dashoffset:1200;animation:draw 1.1s ease forwards}@keyframes draw{to{stroke-dashoffset:0}}
+.cline{stroke-dasharray:1;stroke-dashoffset:1;animation:draw 1.1s ease forwards}/* paths carry pathLength=1, so one dash covers the whole line whatever its length */@keyframes draw{to{stroke-dashoffset:0}}
 .donut{display:flex;align-items:center;gap:18px;flex-wrap:wrap}.donut .cc{font:700 20px Montserrat,sans-serif;fill:var(--text)}
 .cseg{cursor:default;transition:stroke-width .15s}.cseg:hover{stroke-width:22}
 .dleg{display:flex;flex-direction:column;gap:6px;min-width:150px}.lgrow{display:flex;align-items:center;gap:8px;font-size:12px}.lgrow i,.lg i,.dot{width:9px;height:9px;border-radius:3px;display:inline-block;margin-right:0}.lgrow b{margin-left:auto;padding-left:10px}
@@ -129,3 +129,5 @@ kbd{font:600 10px ui-monospace,monospace;border:1px solid var(--line);border-rad
 }
 @media(max-width:760px){.screen{padding:8px;gap:8px}.floatbar{flex-wrap:wrap}.searchbox{width:100%;max-width:none;order:-1}.floatbar .grow{display:none}.hero h1{font-size:30px}.hero{padding:16px}.tbtn{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.cline{stroke-dashoffset:0}}
+
+.pill .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:4px}.denied .denied-perm{margin-top:4px;font-size:11px;opacity:.75}.briefpick label{display:flex;gap:10px;align-items:center}

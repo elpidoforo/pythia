@@ -1,6 +1,6 @@
 'use strict';
 // Brief Builder (lock + versioning), Sealed Club List, Funnel Tracker, Decision Log.
-const { q, migrate } = require('../lib/db'); const { uid, now, sha256, HttpError } = require('../lib/util'); const audit = require('../lib/audit');
+const auth = require('../lib/auth'); const { q, migrate } = require('../lib/db'); const { uid, now, sha256, HttpError } = require('../lib/util'); const audit = require('../lib/audit');
 migrate('briefs_001', `
 CREATE TABLE briefs (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, title TEXT NOT NULL, role TEXT NOT NULL, created_by TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE TABLE brief_versions (id TEXT PRIMARY KEY, brief_id TEXT NOT NULL, tenant_id TEXT NOT NULL, version INTEGER NOT NULL, spec TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft', locked_at TEXT, lock_hash TEXT, created_at TEXT NOT NULL);
@@ -13,6 +13,16 @@ const DECISIONS = ['shown', 'recommended', 'approached', 'signed', 'rejected'];
 const TARGETS = { A: { label: '450 min within 180 days', minutes: 450, days: 180 }, B: { label: '900 min within 12 months', minutes: 900, days: 365 } };
 function latest(brief, tenant) { return q.get('SELECT * FROM brief_versions WHERE brief_id=? AND tenant_id=? ORDER BY version DESC LIMIT 1', brief, tenant); }
 const b_id = (p) => p.id;
+// Range checks on brief fields. null/undefined means "not set" and is allowed (unknown is not zero).
+function checkSpec(spec) {
+  const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+  for (const k of ['budget_eur', 'wage_ceiling_eur', 'age_min', 'age_max']) if (spec[k] != null && !isNum(spec[k])) throw new HttpError(422, `${k} must be a number`);
+  if (spec.budget_eur != null && spec.budget_eur < 0) throw new HttpError(422, 'budget_eur cannot be below 0');
+  if (spec.wage_ceiling_eur != null && spec.wage_ceiling_eur < 0) throw new HttpError(422, 'wage_ceiling_eur cannot be below 0');
+  if (spec.age_max != null && (spec.age_max < 0 || spec.age_max > 60)) throw new HttpError(422, 'age_max must be between 0 and 60');
+  if (spec.age_min != null && (spec.age_min < 0 || spec.age_min > 60)) throw new HttpError(422, 'age_min must be between 0 and 60');
+  if (spec.age_min != null && spec.age_max != null && spec.age_min > spec.age_max) throw new HttpError(422, 'age_min cannot be above age_max');
+}
 function must(id, tenant) { const b = q.get('SELECT * FROM briefs WHERE id=? AND tenant_id=?', id, tenant); if (!b) throw new HttpError(404, 'Brief not found'); return b; }
 function view(b, tenant) {
   const v = q.all('SELECT id,version,status,locked_at,lock_hash,spec,created_at FROM brief_versions WHERE brief_id=? ORDER BY version', b.id).map(x => ({ ...x, spec: JSON.parse(x.spec) }));
@@ -25,12 +35,14 @@ function register(router) {
   router.post('/briefs', 'brief.write', ({ tenant, user, body }) => {
     if (!body.title) throw new HttpError(400, 'title required');
     const id = uid('b'), spec = { role: body.role || 'CB', style: body.style || null, age_min: body.age_min ?? null, age_max: body.age_max ?? null, budget_eur: body.budget_eur ?? null, wage_ceiling_eur: body.wage_ceiling_eur ?? null, success_target: body.success_target || null, notes: body.notes || '' };
+    checkSpec(spec);
     q.tx(() => { q.run('INSERT INTO briefs VALUES(?,?,?,?,?,?)', id, tenant, body.title, spec.role, user.id, now()); q.run('INSERT INTO brief_versions VALUES(?,?,?,?,?,?,?,?,?)', uid('bv'), id, tenant, 1, JSON.stringify(spec), 'draft', null, null, now()); audit.log(tenant, user.id, 'brief.create', 'brief', id, { title: body.title }); });
     return view(must(id, tenant), tenant);
   });
   // Editing a locked brief creates a new draft version; locked versions are never mutated.
   router.post('/briefs/:id/edit', 'brief.write', ({ tenant, user, params, body }) => {
     const b = must(params.id, tenant), cur = latest(b.id, tenant), spec = { ...JSON.parse(cur.spec), ...(body.spec || {}) };
+    checkSpec(spec);
     if (spec.success_target && !TARGETS[spec.success_target]) throw new HttpError(400, 'success_target must be A or B');
     if (cur.status === 'draft') q.run('UPDATE brief_versions SET spec=? WHERE id=?', JSON.stringify(spec), cur.id);
     else q.run('INSERT INTO brief_versions VALUES(?,?,?,?,?,?,?,?,?)', uid('bv'), b.id, tenant, cur.version + 1, JSON.stringify(spec), 'draft', null, null, now());
@@ -56,10 +68,10 @@ function register(router) {
     audit.log(tenant, user.id, 'clublist.seal', 'brief', b.id, { hash, n: clubs.length, brief_version: cur.version });
     return { id, sealed_at: ts, seal_hash: hash, clubs };
   });
-  router.get('/briefs/:id/funnel', 'pool.view', ({ tenant, params }) => {
+  router.get('/briefs/:id/funnel', 'pool.view', ({ tenant, user, params }) => {
     must(params.id, tenant);
     const rows = q.all('SELECT f.*, p.name FROM funnel f JOIN players p ON p.id=f.player_id WHERE f.brief_id=? AND f.tenant_id=?', params.id, tenant);
-    return { stages: STAGES, rows, counts: Object.fromEntries(STAGES.map(s => [s, rows.filter(r => r.stage === s).length])) };
+    return { stages: STAGES, can: { move: auth.can(user, 'pool.edit') }, rows, counts: Object.fromEntries(STAGES.map(s => [s, rows.filter(r => r.stage === s).length])) };
   });
   router.post('/briefs/:id/funnel', 'pool.edit', ({ tenant, user, params, body }) => {
     must(params.id, tenant);

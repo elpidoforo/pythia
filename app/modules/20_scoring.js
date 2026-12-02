@@ -7,7 +7,8 @@ CREATE TABLE arbitration (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, brief_id
 CREATE TABLE flags (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, player_id TEXT NOT NULL, kind TEXT NOT NULL, detail TEXT NOT NULL, evidence_label TEXT NOT NULL, raised_by TEXT NOT NULL, ts TEXT NOT NULL);
 CREATE TABLE video_verdicts (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, player_id TEXT NOT NULL, clip_ref TEXT NOT NULL, verdict TEXT NOT NULL, note TEXT, scout_id TEXT NOT NULL, ts TEXT NOT NULL);
 `);
-const LABELS = ['club-confirmed', 'vendor-described', 'research-method', 'proposed', 'unknown'];
+const LABELS = ['club-confirmed', 'vendor-described', 'research-method', 'proposed for our product', 'unknown'];
+const LEGACY = { proposed: 'proposed for our product' }; // old label, same meaning
 // Transparent baseline "model score": z-scored role metrics, 0-100. Not a forecast. Computed from the player's latest season.
 function modelScore(pid, tenant) {
   const s = q.get('SELECT * FROM player_seasons WHERE player_id=? AND tenant_id=? ORDER BY season DESC LIMIT 1', pid, tenant);
@@ -54,6 +55,7 @@ function register(router) {
   });
   router.post('/players/:id/flags', 'video.score', ({ tenant, user, params, body }) => {
     if (!q.get('SELECT 1 AS x FROM players WHERE id=? AND tenant_id=?', params.id, tenant)) throw new HttpError(404, 'Player not found');
+    if (LEGACY[body.evidence_label]) body = { ...body, evidence_label: LEGACY[body.evidence_label] };
     if (!LABELS.includes(body.evidence_label)) throw new HttpError(422, 'evidence_label must be one of ' + LABELS.join(', '));
     if (!body.detail) throw new HttpError(400, 'detail required');
     const id = uid('fl'); q.run('INSERT INTO flags VALUES(?,?,?,?,?,?,?,?)', id, tenant, params.id, body.kind || 'general', body.detail, body.evidence_label, user.id, now());

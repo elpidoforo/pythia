@@ -67,10 +67,10 @@ const EV = {
     const since = new Date(Date.parse(asof) - p.days * 864e5).toISOString(), out = [];
     for (const r of q.all('SELECT * FROM availability_log WHERE tenant_id=? AND entered_at>=? ORDER BY entered_at', tenant, since)) {
       const prev = q.get('SELECT * FROM availability_log WHERE tenant_id=? AND player_id=? AND (entered_at<? OR (entered_at=? AND rowid<?)) ORDER BY entered_at DESC, rowid DESC LIMIT 1', tenant, r.player_id, r.entered_at, r.entered_at, q.get('SELECT rowid AS rid FROM availability_log WHERE id=?', r.id).rid);
-      const from = prev ? prev.status : 'unknown'; if (from === r.status || !p.to.includes(r.status)) continue;
+      const first = !prev, from = prev ? prev.status : 'unknown'; if (from === r.status || !p.to.includes(r.status)) continue;
       const pl = q.get('SELECT name,position FROM players WHERE id=?', r.player_id);
-      out.push({ entity_type: 'player', entity_id: r.player_id, entity_label: pl.name, key: `${r.player_id}|${r.id}`, event_date: r.entered_at.slice(0, 10), title: `${pl.name} (${pl.position}): ${from} to ${r.status}`,
-        evidence: { from_status: from, to_status: r.status, window_from: r.window_from, window_to: r.window_to, source: av.SOURCES[r.source_label] || r.source_label, entered_by_role: r.entered_by_role, entered_at: r.entered_at, evidence_label: r.evidence_label, log_row: r.id } });
+      out.push({ entity_type: 'player', entity_id: r.player_id, entity_label: pl.name, key: `${r.player_id}|${r.id}`, event_date: r.entered_at.slice(0, 10), severity: first ? 'info' : undefined, title: first ? `${pl.name} (${pl.position}): first entry, status ${r.status} (no earlier known status)` : `${pl.name} (${pl.position}): ${from} to ${r.status}`,
+        evidence: { first_entry: first, from_status: from, to_status: r.status, window_from: r.window_from, window_to: r.window_to, source: av.SOURCES[r.source_label] || r.source_label, entered_by_role: r.entered_by_role, entered_at: r.entered_at, evidence_label: r.evidence_label, log_row: r.id } });
     }
     return out;
   },
@@ -107,9 +107,9 @@ function evaluate(tenant, user, asof) {
       const hits = EV[r.kind](tenant, JSON.parse(r.params), asof); let c = 0;
       for (const h of hits) {
         const dk = `${r.id}|${h.key}`, ex = q.get('SELECT id,status,snooze_until FROM alerts WHERE tenant_id=? AND dedupe_key=?', tenant, dk);
-        if (ex) { const reopen = ex.status === 'snoozed' && ex.snooze_until && ex.snooze_until <= ts; q.run(`UPDATE alerts SET last_seen=?, evidence=?, title=?, severity=?, rule_name=?${reopen ? ", status='open', snooze_until=NULL" : ''} WHERE id=?`, ts, JSON.stringify(h.evidence), h.title, r.severity, r.name, ex.id); refreshed++; }
+        if (ex) { const reopen = ex.status === 'snoozed' && ex.snooze_until && ex.snooze_until <= ts; q.run(`UPDATE alerts SET last_seen=?, evidence=?, title=?, severity=?, rule_name=?${reopen ? ", status='open', snooze_until=NULL" : ''} WHERE id=?`, ts, JSON.stringify(h.evidence), h.title, h.severity || r.severity, r.name, ex.id); refreshed++; }
         else { const id = uid('al'); q.run('INSERT INTO alerts(id,tenant_id,rule_id,rule_name,kind,severity,entity_type,entity_id,entity_label,title,evidence,dedupe_key,status,event_date,scope,first_seen,last_seen) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-          id, tenant, r.id, r.name, r.kind, r.severity, h.entity_type, h.entity_id, h.entity_label, h.title, JSON.stringify(h.evidence), dk, 'open', h.event_date, JSON.parse(r.params).scope || null, ts, ts); created++; c++; createdIds.push(id); }
+          id, tenant, r.id, r.name, r.kind, h.severity || r.severity, h.entity_type, h.entity_id, h.entity_label, h.title, JSON.stringify(h.evidence), dk, 'open', h.event_date, JSON.parse(r.params).scope || null, ts, ts); created++; c++; createdIds.push(id); }
       }
       by_rule.push({ rule_id: r.id, name: r.name, kind: r.kind, enabled: true, matched: hits.length, created: c });
     }

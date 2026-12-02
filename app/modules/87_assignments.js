@@ -10,6 +10,7 @@ const CLUB_ROLES = ['sporting_director', 'analyst'];            // roles that ma
 const KINDS = ['missing_film', 'other'];
 const STORED_STATUSES = ['open', 'in_progress', 'handed_over', 'done'];
 const EVIDENCE_KINDS = ['player', 'clip', 'source', 'upload'];
+const FILM_EVIDENCE = ['clip', 'source', 'upload'];   // a 'player' reference only names who the task is about; it is not film
 // Allowed manual status moves. handed_over is reached only through a handover; overdue is computed and can never be set.
 const MOVES = { open: ['in_progress', 'done'], in_progress: ['open', 'done'], handed_over: ['in_progress', 'done'], done: [] };
 
@@ -143,7 +144,8 @@ const NOTES = [
   'No video or file is stored or opened here. An upload is a reference string typed by a person.',
   'Player names are shown only to roles that may view players (player.view); other roles see the player id only.',
   'Lists are capped: a flag says when rows were left out. Each workspace also has row limits on tasks, uploads and handovers per task.',
-  'Any user with assignments.write may act on any task; there is no per-task lock yet. Every action is in the audit chain with the acting user.',
+  'Only the current owner or a sporting director may hand a task over (others get 403). Status changes are still open to any user with assignments.write. Every action is in the audit chain with the acting user.',
+  'For a missing-film task, a reference to the player alone does not count as evidence: a clip, upload or source reference is needed to hand it over.',
 ];
 
 // ---------------------------------------------------------------- synthetic sample (deterministic, idempotent)
@@ -252,12 +254,14 @@ function register(router) {
     if (!STORED_STATUSES.includes(to)) throw new HttpError(422, `status must be one of ${STORED_STATUSES.filter(s => s !== 'handed_over').join(', ')}`);
     if (to === t.status) return { ok: true, id: t.id, status: to, unchanged: true };
     if (!MOVES[t.status].includes(to)) throw new HttpError(422, `A ${t.status} task cannot move to ${to}`);
+    if (to === 'done' && t.kind === 'missing_film' && !evidenceFor(tenant, t.id).some(e => e.exists && FILM_EVIDENCE.includes(e.kind) && !(e.rights && !e.rights.allowed))) throw new HttpError(422, 'A missing-film task needs a clip, upload or source reference as evidence before it is done; a reference to the player alone does not show any film', { code: 'film_evidence_missing' });
     const ts = now(); q.tx(() => { q.run('UPDATE assignment_tasks SET status=?, updated_at=? WHERE id=? AND tenant_id=?', to, ts, t.id, tenant); audit.log(tenant, user.id, 'assignments.status', 'assignment', t.id, { from: t.status, to }); });
     return { ok: true, id: t.id, status: to };
   });
   router.post('/assignments/:id/handover', 'assignments.write', ({ tenant, user, params, body }) => {
     const t = getTask(tenant, params.id), b = body || {};
     const refuse = (msg, extra) => { audit.log(tenant, user.id, 'assignments.handover_refused', 'assignment', t.id, { reason: msg }); throw new HttpError(422, msg, extra); };
+    if (user.id !== t.owner && user.role !== 'sporting_director') { audit.log(tenant, user.id, 'assignments.handover_refused', 'assignment', t.id, { reason: 'not owner or sporting director' }); throw new HttpError(403, 'Only the current owner or a sporting director may hand over this task', { owner: t.owner }); }
     if (t.status === 'done') refuse('A done task cannot be handed over');
     let to; try { to = ownerOrThrow(tenant, b.to_owner, 'to_owner'); } catch (e) { refuse('Handover needs an owner: ' + e.message); }
     if (to.id === t.owner) refuse('Handover needs a different owner from the current one');
@@ -270,6 +274,7 @@ function register(router) {
       ok.push({ kind: e.kind, ref_id: e.ref_id, label: e.label });
     }
     if (!ok.length) refuse('Handover needs at least one evidence reference that is still shareable' + (withheld.length ? ` (${withheld.length} withheld)` : ''), { withheld: withheld.map(w => ({ code: w.code, reason: w.reason })) });
+    if (t.kind === 'missing_film' && !ok.some(e => FILM_EVIDENCE.includes(e.kind))) refuse('A missing-film task needs a clip, upload or source reference as evidence; a reference to the player alone does not show any film', { code: 'film_evidence_missing' });
     const id = uid('ash'), ts = now(), seq = ((q.get('SELECT MAX(seq) AS s FROM assignment_handovers WHERE tenant_id=? AND task_id=?', tenant, t.id) || {}).s || 0) + 1;
     q.tx(() => { overCap('handovers for this task', q.get('SELECT COUNT(*) AS n FROM assignment_handovers WHERE tenant_id=? AND task_id=?', tenant, t.id).n, CAPS.handovers()); q.run('INSERT INTO assignment_handovers VALUES(?,?,?,?,?,?,?,?,?,?,?,?)', id, tenant, t.id, seq, t.owner, to.id, due, note, JSON.stringify(ok), JSON.stringify(withheld), user.id, ts);
       q.run("UPDATE assignment_tasks SET owner=?, due_date=?, status='handed_over', updated_at=? WHERE id=? AND tenant_id=?", to.id, due, ts, t.id, tenant);

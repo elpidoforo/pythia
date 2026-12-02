@@ -51,13 +51,20 @@ function forecast(tenant, targetKey, playerId, destClubId) {
     note: 'These numbers come from synthetic data. They are NOT evidence the method works on real football data.' };
 }
 function register(router) {
-  router.get('/translation', 'forecast.view', ({ tenant, query }) => translation(tenant, query.from, query.to));
+  router.get('/translation', 'forecast.view', ({ tenant, query }) => {
+    if (!query.from || !query.to) throw new HttpError(400, 'from and to (competition ids) are required');
+    return translation(tenant, query.from, query.to);
+  });
   router.get('/translations', 'forecast.view', ({ tenant }) => {
     const c = q.all('SELECT id,name FROM competitions WHERE tenant_id=?', tenant), out = [];
     for (const a of c) for (const b of c) if (a.id !== b.id) { const t = translation(tenant, a.id, b.id); if (t.n) out.push({ ...t, from_name: a.name, to_name: b.name }); }
     return out;
   });
-  router.get('/forecast', 'forecast.view', ({ tenant, query }) => forecast(tenant, query.target || 'A', query.player_id, query.club_id));
+  router.get('/forecast', 'forecast.view', ({ tenant, query }) => {
+    if (!query.player_id || !query.club_id) throw new HttpError(400, 'player_id and club_id are required');
+    if (query.target && !TARGETS[query.target]) throw new HttpError(400, 'target must be A or B');
+    return forecast(tenant, query.target || 'A', query.player_id, query.club_id);
+  });
   router.get('/clubs', 'pool.view', ({ tenant }) => q.all('SELECT c.*, k.name AS competition FROM clubs c JOIN competitions k ON k.id=c.competition_id WHERE c.tenant_id=? ORDER BY c.id', tenant));
   router.get('/fees', 'fees.view', ({ tenant, query }) => {
     const age = Number(query.age || 25), rows = q.all("SELECT fee_eur, fee_type FROM transfers WHERE tenant_id=? AND position='CB' AND ABS(age_at_move-?)<=3", tenant, age);

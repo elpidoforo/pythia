@@ -30,6 +30,7 @@ const NOT_SHOWN = [
   'A filter with missing data is shown as unknown. It is not counted as a pass and not as a fail.',
   'The fee budget is not checked per player: no asking fee is stored. The Decision Room checks fee ranges.',
   'The club reason is the nominator\'s own words. Pythia has not verified it.',
+  'A player flagged as a minor is shown by initials only, unless your role may view minors (sporting director).',
   'Response cadence is days from nomination to the analyst response; it is not a measure of the quality of the assessment.',
 ];
 const isSyn = (tenant) => !!q.get('SELECT 1 AS x FROM tenants WHERE id=? AND is_synthetic=1', tenant);
@@ -99,7 +100,7 @@ function present(n, user) {
   const seeName = auth.can(user, 'player.view');
   const score = seeName ? modelScore(n.player_id, n.tenant_id) : { hidden: true, reason: 'Your role cannot view player scores.' };
   return { id: n.id, is_synthetic: !!n.is_synthetic, brief: b ? { id: b.id, title: b.title, version: n.brief_version, status: bv ? bv.status : null } : null,
-    player: { id: n.player_id, name: seeName ? (p.name || null) : null, name_hidden: !seeName, position: p.position || null, current_club: seeName ? (p.club_name || null) : null, age_at_nomination: p.dob ? +ageOn(p.dob, n.nominated_at).toFixed(1) : null },
+    player: { id: n.player_id, name: seeName ? (p.name ? auth.playerName(user, p) : null) : null, name_hidden: !seeName, name_initials_only: seeName && auth.isMinor(p) && !auth.can(user, 'minor.view'), position: p.position || null, current_club: seeName ? (p.club_name || null) : null, age_at_nomination: p.dob ? +ageOn(p.dob, n.nominated_at).toFixed(1) : null },
     club: n.club, nominated_by: n.nominated_by, nominated_at: n.nominated_at, filters, search_result, score, evidence_label: EVIDENCE,
     exception: search_result.failed.length ? { failed_filters: search_result.failed, club_reason: n.club_reason || null, club_reason_note: 'Club-stated; not verified by Pythia.', analyst_assessment: r ? r.assessment : null, decision: r ? r.decision : null, decided_by: r ? r.decided_by : null, decided_at: r ? r.decided_at : null,
       recorded_only: true, note: 'Recorded beside the search result. It does not change the filters, the score or the rank.' } : null,
@@ -170,7 +171,7 @@ function register(router) {
     return { is_synthetic: syn, label: syn ? SYN + ': invented players, clubs and nominations, not real people' : null, evidence_label: EVIDENCE, not_shown: NOT_SHOWN, can_write: canWrite,
       empty: !nominations.length, empty_note: nominations.length ? null : 'No nominations have been recorded in this workspace. Nothing is invented to fill the gap.',
       briefs, nominations, total: page.total, limit, offset, truncated: page.truncated, cadence: cadenceFor(tenant, query.brief_id || null),
-      players: canWrite ? q.all('SELECT id,name,position FROM players WHERE tenant_id=? ORDER BY id LIMIT 500', tenant) : [] };
+      players: canWrite ? q.all('SELECT id,name,position,minor FROM players WHERE tenant_id=? ORDER BY id LIMIT 500', tenant).map(r => ({ id: r.id, name: auth.playerName(user, r), position: r.position })) : [] };
   });
   router.post('/nominated', 'nominated.write', ({ tenant, user, body }) => {
     body = body || {};

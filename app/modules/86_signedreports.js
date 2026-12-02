@@ -42,6 +42,7 @@ const NOT_SHOWN = [
   'The report freezes the stored rows as they were at the creation time. It does not say they are correct, only what the platform held.',
   'A missing figure is stored as unknown (null). It is never filled with zero.',
   'The hash chain shows edits made without rebuilding the chain. It is not a cryptographic signature and does not prove who wrote the report.',
+  'A player flagged as a minor is shown by initials only, unless your role may view minors (sporting director). The stored body keeps the full name; only the display is masked.',
   'Export rights are rechecked against the current source register at each retrieval. The check reads the licence flag only, not the agreement text.',
 ];
 
@@ -91,10 +92,34 @@ function snapshot(tenant, playerId, correction) {
   return body;
 }
 
+// Field-by-field difference between the original frozen body and the rows as they are now. Only data fields are compared (not the notes).
+// Seasons are matched by season label plus order within that season. A missing value is null, never zero.
+const MAX_CHANGES = 100;
+function diffBodies(a, b) {
+  const out = [], put = (path, from, to) => { if (JSON.stringify(from ?? null) !== JSON.stringify(to ?? null)) out.push({ path, from: from ?? null, to: to ?? null }); };
+  for (const k of ['is_synthetic', 'label']) put(k, a[k], b[k]);
+  for (const k of ['name', 'position', 'club']) put('player.' + k, (a.player || {})[k], (b.player || {})[k]);
+  const key = (list) => { const seen = {}; return new Map((list || []).map(x => { seen[x.season] = (seen[x.season] || 0) + 1; return [x.season + '#' + seen[x.season], x]; })); };
+  const ma = key(a.seasons), mb = key(b.seasons);
+  for (const [k, x] of ma) {
+    const y = mb.get(k), label = 'season ' + k.replace(/#1$/, '');
+    if (!y) { out.push({ path: label, from: 'present', to: 'removed' }); continue; }
+    for (const f of ['club', 'competition', 'minutes', 'source_id', 'evidence_label']) put(label + '.' + f, x[f], y[f]);
+    for (const m of METRICS) put(label + '.' + m.key, (x.metrics || {})[m.key], (y.metrics || {})[m.key]);
+  }
+  for (const k of mb.keys()) if (!ma.has(k)) out.push({ path: 'season ' + k.replace(/#1$/, ''), from: 'absent', to: 'added' });
+  return out;
+}
+
 // ------------------------------------------------------------------ issue (create or correct): the only write path
 function issue(tenant, author, playerId, opts = {}) {
-  const corr = opts.original ? { supersedes: opts.original.id, supersedes_content_hash: opts.original.content_hash, recipient: opts.recipient, reason: opts.reason } : null;
-  const body = JSON.stringify(snapshot(tenant, playerId, corr));
+  let snap;
+  if (opts.original) {
+    const fresh = snapshot(tenant, playerId, null), changes = diffBodies(JSON.parse(opts.original.body), fresh);
+    if (!changes.length && !opts.allowUnchanged) throw new HttpError(422, 'Nothing changed: the stored rows are identical to the original report, so a correction would not correct anything.', { code: 'nothing_changed' });
+    snap = { ...fresh, correction: { supersedes: opts.original.id, supersedes_content_hash: opts.original.content_hash, recipient: opts.recipient, reason: opts.reason, changes_total: changes.length, changes: changes.slice(0, MAX_CHANGES), changes_truncated: changes.length > MAX_CHANGES } };
+  } else snap = snapshot(tenant, playerId, null);
+  const body = JSON.stringify(snap);
   try {
     return q.tx(() => {
       if (opts.idempotent) {
@@ -178,7 +203,7 @@ function ensure(tenant) {
   const author = q.get("SELECT id FROM users WHERE tenant_id=? AND role='analyst' ORDER BY id LIMIT 1", tenant), who = author ? author.id : 'system';
   const sd = q.get("SELECT id FROM users WHERE tenant_id=? AND role='sporting_director' ORDER BY id LIMIT 1", tenant);
   const made = ids.map((pid, i) => issue(tenant, i === 1 && sd ? sd.id : who, pid, { id: 'sr_syn_' + String(i + 1).padStart(3, '0'), created_at: SEED_TIMES[i] }));
-  issue(tenant, who, ids[1], { id: 'sr_syn_004', created_at: SEED_TIMES[3], original: made[1], recipient: 'Synthetic recipient A (invented club board)', reason: `${SYN}: demonstration correction. Invented reason, no figure was actually wrong.` });
+  issue(tenant, who, ids[1], { id: 'sr_syn_004', created_at: SEED_TIMES[3], original: made[1], recipient: 'Synthetic recipient A (invented club board)', reason: `${SYN}: demonstration correction. Invented reason, no figure was actually wrong.`, allowUnchanged: true });
   audit.log(tenant, 'system', 'signedreports.seed', 'tenant', tenant, { reports: 4, synthetic: true });
   return true;
 }
@@ -193,14 +218,14 @@ function register(router) {
     const total = q.get(`SELECT COUNT(*) AS n FROM signed_reports WHERE ${where}`, ...args).n;
     const rows = q.all(`SELECT * FROM signed_reports WHERE ${where} ORDER BY seq DESC LIMIT ? OFFSET ?`, ...args, limit, offset);
     const sup = {}; for (const r of q.all('SELECT id,supersedes,correction_recipient FROM signed_reports WHERE tenant_id=? AND supersedes IS NOT NULL ORDER BY seq', tenant)) (sup[r.supersedes] = sup[r.supersedes] || []).push({ id: r.id, recipient: r.correction_recipient });
-    const names = seePlayers ? Object.fromEntries(q.all('SELECT id,name FROM players WHERE tenant_id=?', tenant).map(p => [p.id, p.name])) : {};
+    const names = seePlayers ? Object.fromEntries(q.all('SELECT id,name,minor FROM players WHERE tenant_id=?', tenant).map(p => [p.id, auth.playerName(user, p)])) : {};
     return { is_synthetic: syn, label: syn ? SYN_LABEL : 'Real tenant: no sample data', empty: total === 0, message: total ? null : (syn ? 'No reports yet. Create one from a player.' : EMPTY_REAL), note: KIND_NOTE, signing: modeNow(), not_shown: NOT_SHOWN,
       total, limit, offset, truncated: offset + rows.length < total, player_names_hidden: !seePlayers,
       reports: rows.map(r => ({ ...meta(r), player_name: names[r.player_id] ?? null, superseded: !!sup[r.id], superseded_by: sup[r.id] || [] })) };
   });
   router.get('/signedreports/players', 'signedreport.view', ({ tenant, user }) => {
     needPlayerView(user);
-    const rows = q.all('SELECT DISTINCT p.id,p.name,p.position FROM players p JOIN player_seasons s ON s.player_id=p.id AND s.tenant_id=p.tenant_id WHERE p.tenant_id=? ORDER BY p.id LIMIT 300', tenant);
+    const rows = q.all('SELECT DISTINCT p.id,p.name,p.position,p.minor FROM players p JOIN player_seasons s ON s.player_id=p.id AND s.tenant_id=p.tenant_id WHERE p.tenant_id=? ORDER BY p.id LIMIT 300', tenant).map(r => ({ id: r.id, name: auth.playerName(user, r), position: r.position }));
     return { is_synthetic: isSyn(tenant), players: rows, empty: rows.length === 0, message: rows.length ? null : 'No players with season rows in this workspace.' };
   });
   router.get('/signedreports/chain', 'signedreport.view', ({ tenant }) => ({ ...verifyChain(tenant), note: KIND_NOTE }));
@@ -215,7 +240,8 @@ function register(router) {
     const recipient = recipientParam(body.recipient), reason = clean(body.reason);
     if (!reason) throw new HttpError(422, 'reason required'); if (reason.length > 1000) throw new HttpError(422, 'reason must be at most 1000 characters');
     const r = issue(tenant, user.id, orig.player_id, { original: orig, recipient, reason, correctionCap: CAPS.corrections(), onIssued: (x) => audit.log(tenant, user.id, 'signedreport.correct', 'signed_report', x.id, { supersedes: orig.id, recipient, content_hash: x.content_hash }) });
-    return { ...meta(r), note: KIND_NOTE };
+    const cb = JSON.parse(r.body).correction || {};
+    return { ...meta(r), changes: cb.changes || [], changes_total: cb.changes_total ?? 0, note: KIND_NOTE };
   });
   router.get('/signedreports/:id/verify', 'signedreport.view', ({ tenant, params }) => verifyReport(tenant, getReport(tenant, params.id)));
   router.get('/signedreports/:id/retrievals', 'signedreport.view', ({ tenant, params }) => { getReport(tenant, params.id); return { retrievals: q.all('SELECT id,report_id,recipient,retrieved_by,ts,outcome,reason FROM signed_report_retrievals WHERE tenant_id=? AND report_id=? ORDER BY ts DESC, rowid DESC LIMIT 500', tenant, params.id) }; });
@@ -241,6 +267,8 @@ function register(router) {
       audit.log(tenant, user.id, rights.allowed ? 'signedreport.retrieve' : 'signedreport.blocked', 'signed_report', r.id, { recipient, allowed: rights.allowed });
     });
     if (!rights.allowed) throw new HttpError(403, 'Export blocked: ' + rights.reasons[0], { blocked: true, reasons: rights.reasons, rights, retrieval_id: rid, report_id: r.id });
+    const pm = q.get('SELECT name,minor FROM players WHERE id=? AND tenant_id=?', r.player_id, tenant);
+    if (pm && auth.isMinor(pm) && !auth.can(user, 'minor.view') && b.player) { b.player = { ...b.player, name: auth.initials(b.player.name), name_initials_only: true }; } // display only: the stored body and its hash are untouched
     const cs = corrections(tenant, r.id), mine = cs.find(c => recipientKey(c.recipient) === recipientKey(recipient)) || null;
     return { blocked: false, report: meta(r), body: b, rights, retrieval: { id: rid, recipient, ts },
       status: { superseded: cs.length > 0, superseded_by: cs, corrected_for_this_recipient: mine ? mine.id : null, note: cs.length ? 'This original stays retrievable, but a correction exists. Use the linked correction.' : null }, note: KIND_NOTE };

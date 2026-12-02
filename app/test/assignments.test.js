@@ -79,19 +79,20 @@ test('handover validation: owner, due date and at least one evidence reference a
   r = await hv('asg_syn_04', { to_owner: 'u_s1' }); assert.strictEqual(r.status, 422, 'a scout cannot take the task'); r = await hv('asg_syn_04', { to_owner: 'u_an' }); assert.strictEqual(r.status, 422, 'same owner');
   r = await hv('asg_syn_04', { to_owner: 'u_sd', due_date: '31/12/2026' }); assert.strictEqual(r.status, 422);
   assert.strictEqual((await call('/assignments/asg_syn_03/evidence', { body: { kind: 'player', ref_id: 'p_003' } })).status, 200);
-  r = await hv('asg_syn_03', { to_owner: 'u_an' }); assert.strictEqual(r.status, 422); assert.match(r.body.error, /due date/);                // evidence but no due date anywhere
+  r = await hv('asg_syn_03', { to_owner: 'u_an' }, 'u_sd'); assert.strictEqual(r.status, 422); assert.match(r.body.error, /due date/);                // evidence but no due date anywhere
   r = await hv('asg_syn_07', { to_owner: 'u_sd' }); assert.strictEqual(r.status, 422, 'done tasks are not handed over');
   assert.strictEqual(q.get('SELECT COUNT(*) AS n FROM assignment_handovers').n, before); assert.strictEqual(q.get("SELECT owner FROM assignment_tasks WHERE id='asg_syn_04'").owner, 'u_an');
   assert.ok(auditCount('assignments.handover_refused') >= 5, 'refusals are audit-logged');
 });
 test('handover appends history with the evidence at that time; history is append-only, also against direct SQL', async () => {
+  assert.strictEqual((await call('/assignments/asg_syn_04/evidence', { body: { kind: 'source', ref_id: 's_club_video' } })).status, 200); // a player reference alone is not film
   let r = await call('/assignments/asg_syn_04/handover', { body: { to_owner: 'u_sd', note: 'Chase the club for the film', due_date: '2026-12-09' } }); assert.strictEqual(r.status, 200); assert.strictEqual(r.body.seq, 1); assert.strictEqual(r.body.status, 'handed_over');
-  assert.strictEqual(r.body.evidence.length, 1);
+  assert.strictEqual(r.body.evidence.length, 2);
   assert.strictEqual((await call('/assignments/asg_syn_04/evidence', { body: { kind: 'source', ref_id: 's_demo_events' } }, 'u_sd')).status, 200);
   r = await call('/assignments/asg_syn_04/handover', { body: { to_owner: 'u_an', note: 'Back to you' } }, 'u_sd'); assert.strictEqual(r.status, 200); assert.strictEqual(r.body.seq, 2); assert.strictEqual(r.body.due_date, '2026-12-09', 'due date carries over when not given');
   const t = (await call('/assignments/asg_syn_04')).body.task; assert.strictEqual(t.owner, 'u_an'); assert.strictEqual(t.handovers.length, 2);
   assert.deepStrictEqual(t.handovers.map(h => [h.seq, h.from_owner, h.to_owner]), [[1, 'u_an', 'u_sd'], [2, 'u_sd', 'u_an']]);
-  assert.strictEqual(t.handovers[0].evidence.length, 1, 'the first record keeps the evidence of that time'); assert.strictEqual(t.handovers[1].evidence.length, 2);
+  assert.strictEqual(t.handovers[0].evidence.length, 2, 'the first record keeps the evidence of that time'); assert.strictEqual(t.handovers[1].evidence.length, 3);
   assert.throws(() => q.run("UPDATE assignment_handovers SET note='edited' WHERE task_id='asg_syn_04'"), /append-only/); assert.throws(() => q.run("DELETE FROM assignment_handovers WHERE task_id='asg_syn_04'"), /append-only/);
   assert.throws(() => q.run("UPDATE assignment_evidence SET ref_id='x' WHERE task_id='asg_syn_04'"), /append-only/); assert.throws(() => q.run("DELETE FROM assignment_evidence WHERE task_id='asg_syn_04'"), /append-only/);
   assert.strictEqual((await call('/assignments/asg_syn_04')).body.task.handovers[0].note, 'Chase the club for the film');
@@ -136,6 +137,8 @@ test('rights are re-checked at handover: an upload whose source stopped allowing
   try {
     let r = await call(`/assignments/${id}/handover`, { body: { to_owner: 'u_sd' } }); assert.strictEqual(r.status, 422, 'the only evidence is now withheld'); assert.strictEqual(r.body.withheld[0].code, 'rights_forbid'); assert.match(r.body.withheld[0].reason, /club queue/);
     assert.strictEqual((await call(`/assignments/${id}/evidence`, { body: { kind: 'player', ref_id: 'p_005' } })).status, 200);
+    r = await call(`/assignments/${id}/handover`, { body: { to_owner: 'u_sd' } }); assert.strictEqual(r.status, 422, 'a player reference is not film'); assert.strictEqual(r.body.code, 'film_evidence_missing');
+    assert.strictEqual((await call(`/assignments/${id}/evidence`, { body: { kind: 'source', ref_id: 's_demo_events' } })).status, 200);
     r = await call(`/assignments/${id}/handover`, { body: { to_owner: 'u_sd' } }); assert.strictEqual(r.status, 200); assert.strictEqual(r.body.withheld.length, 1); assert.ok(r.body.evidence.every(e => e.kind !== 'upload'));
     const h = (await call('/assignments/' + id)).body.task.handovers[0]; assert.ok(!JSON.stringify(h.evidence).includes('asu_syn_03')); assert.ok(!JSON.stringify(h.evidence).includes('syn-upload')); assert.strictEqual(h.withheld[0].code, 'rights_forbid'); assert.ok(!JSON.stringify(h.withheld).includes('syn-upload'));
   } finally { q.run("UPDATE sources SET export_allowed=1 WHERE id='s_club_video' AND tenant_id='t_demo'"); }
@@ -183,9 +186,38 @@ test('caps: tasks, uploads, handovers per task give 429 and write nothing; overv
   try { assert.strictEqual((await call('/assignments', { body: { owner: 'u_an', player_id: 'p_012' } })).status, 429); assert.strictEqual(q.get('SELECT COUNT(*) n FROM assignment_tasks').n, nt); } finally { delete process.env.PYTHIA_CAP_ASSIGNMENTS; }
   const nu = q.get('SELECT COUNT(*) n FROM assignment_uploads').n; process.env.PYTHIA_CAP_ASSIGNMENT_UPLOADS = String(nu);
   try { assert.strictEqual((await call('/assignments/uploads', { body: { reference: 'x.mp4', restricted: true } })).status, 429); assert.strictEqual(q.get('SELECT COUNT(*) n FROM assignment_uploads').n, nu); } finally { delete process.env.PYTHIA_CAP_ASSIGNMENT_UPLOADS; }
-  const id = (await call('/assignments', { body: { owner: 'u_an', player_id: 'p_012', due_date: '2026-12-30' } })).body.id; assert.strictEqual((await call(`/assignments/${id}/evidence`, { body: { kind: 'player', ref_id: 'p_012' } })).status, 200);
+  const id = (await call('/assignments', { body: { owner: 'u_an', player_id: 'p_012', due_date: '2026-12-30' } })).body.id; assert.strictEqual((await call(`/assignments/${id}/evidence`, { body: { kind: 'source', ref_id: 's_demo_events' } })).status, 200);
   assert.strictEqual((await call(`/assignments/${id}/handover`, { body: { to_owner: 'u_sd' } })).status, 200); process.env.PYTHIA_CAP_HANDOVERS_PER_TASK = '1';
   try { const r = await call(`/assignments/${id}/handover`, { body: { to_owner: 'u_an' } }, 'u_sd'); assert.strictEqual(r.status, 429); assert.strictEqual(q.get('SELECT COUNT(*) n FROM assignment_handovers WHERE task_id=?', id).n, 1); assert.strictEqual(q.get('SELECT owner FROM assignment_tasks WHERE id=?', id).owner, 'u_sd'); } finally { delete process.env.PYTHIA_CAP_HANDOVERS_PER_TASK; }
   const full = (await call('/assignments/overview')).body; assert.strictEqual(full.truncated, false); process.env.PYTHIA_CAP_ASSIGNMENT_OVERVIEW_ROWS = '3';
   try { const t = (await call('/assignments/overview')).body; assert.strictEqual(t.truncated, true); assert.strictEqual(t.tasks.length, 3); assert.strictEqual(t.total_tasks, full.total_tasks); assert.strictEqual(t.workload.totals.total, full.workload.totals.total, 'workload covers all tasks'); assert.match(t.truncated_note, /capped/); } finally { delete process.env.PYTHIA_CAP_ASSIGNMENT_OVERVIEW_ROWS; }
+});
+
+// ---------- validation fixes: AS-1 handover rights, AS-2 film evidence ----------
+test('AS-1: only the current owner or a sporting director may hand a task over; others get 403 with a reason and nothing changes', async () => {
+  const id = (await call('/assignments', { body: { owner: 'u_sd', player_id: 'p_020', due_date: '2026-12-22' } }, 'u_sd')).body.id;
+  assert.strictEqual((await call(`/assignments/${id}/evidence`, { body: { kind: 'source', ref_id: 's_demo_events' } }, 'u_sd')).status, 200);
+  const before = q.get('SELECT COUNT(*) AS n FROM assignment_handovers').n;
+  const r = await call(`/assignments/${id}/handover`, { body: { to_owner: 'u_an' } }, 'u_an'); // analyst, not the owner
+  assert.strictEqual(r.status, 403); assert.match(r.body.error, /current owner or a sporting director/);
+  assert.strictEqual(q.get('SELECT COUNT(*) AS n FROM assignment_handovers').n, before); assert.strictEqual(q.get('SELECT owner FROM assignment_tasks WHERE id=?', id).owner, 'u_sd');
+  assert.strictEqual((await call(`/assignments/${id}/handover`, { body: { to_owner: 'u_an' } }, 'u_sd')).status, 200); // owner (and SD) may
+  // another analyst-side owner can hand over their own task; a sporting director may hand over a task they do not own
+  assert.strictEqual((await call(`/assignments/${id}/handover`, { body: { to_owner: 'u_sd' } }, 'u_an')).status, 200);
+  const id2 = (await call('/assignments', { body: { owner: 'u_an', player_id: 'p_021', due_date: '2026-12-22' } })).body.id;
+  await call(`/assignments/${id2}/evidence`, { body: { kind: 'source', ref_id: 's_demo_events' } });
+  assert.strictEqual((await call(`/assignments/${id2}/handover`, { body: { to_owner: 'u_sd' } }, 'u_sd')).status, 200);
+});
+test('AS-2: for a missing-film task a player reference alone is not evidence; a clip, upload or source reference is', async () => {
+  const id = (await call('/assignments', { body: { owner: 'u_an', player_id: 'p_022', due_date: '2026-12-22' } })).body.id;
+  await call(`/assignments/${id}/evidence`, { body: { kind: 'player', ref_id: 'p_022' } });
+  const r = await call(`/assignments/${id}/handover`, { body: { to_owner: 'u_sd' } }); assert.strictEqual(r.status, 422); assert.strictEqual(r.body.code, 'film_evidence_missing'); assert.match(r.body.error, /clip, upload or source/);
+  assert.strictEqual(q.get('SELECT status FROM assignment_tasks WHERE id=?', id).status, 'open');
+  const dn = await call(`/assignments/${id}/status`, { body: { status: 'done' } }); assert.strictEqual(dn.status, 422); assert.strictEqual(dn.body.code, 'film_evidence_missing');
+  await call(`/assignments/${id}/evidence`, { body: { kind: 'source', ref_id: 's_demo_events' } });
+  assert.strictEqual((await call(`/assignments/${id}/handover`, { body: { to_owner: 'u_sd' } })).status, 200);
+  // a task of kind other is not about film: a player reference is enough there
+  const o = (await call('/assignments', { body: { kind: 'other', title: 'Check terms', owner: 'u_an', due_date: '2026-12-22' } })).body.id;
+  await call(`/assignments/${o}/evidence`, { body: { kind: 'player', ref_id: 'p_022' } });
+  assert.strictEqual((await call(`/assignments/${o}/handover`, { body: { to_owner: 'u_sd' } })).status, 200);
 });

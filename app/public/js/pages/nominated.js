@@ -29,11 +29,11 @@
     return `<div class="rt-note" style="border-color:rgba(255,107,107,.5)"><b>${esc(T('Exception', 'Εξαίρεση'))}</b> ${esc(T('for failed filters', 'για φίλτρα που απέτυχαν'))}: ${esc(fl)}
       <div style="margin-top:6px"><b>${esc(T('Club stated reason', 'Δηλωμένος λόγος της ομάδας'))}</b> <span class="sub">(${esc(T('club-stated, not verified by Pythia', 'δήλωση της ομάδας, δεν έχει επαληθευτεί από την Pythia'))})</span><br>${esc(e.club_reason || T('none recorded', 'δεν καταγράφηκε'))}</div>
       <div style="margin-top:6px"><b>${esc(T('Analyst assessment', 'Αξιολόγηση αναλυτή'))}</b><br>${r ? esc(e.analyst_assessment) : `<span class="sub">${esc(T('Not yet assessed.', 'Δεν έχει αξιολογηθεί ακόμη.'))}</span>`}</div>
-      <div style="margin-top:6px"><b>${esc(T('Decision', 'Απόφαση'))}</b>: ${r ? `${pill(STATE, n.status)} ${esc(T('by', 'από'))} ${esc(r.decided_by)} · ${esc(dt(r.decided_at))}` : `<span class="sub">${esc(T('Pending', 'Σε αναμονή'))}</span>`}</div>
+      <div style="margin-top:6px"><b>${esc(T('Decision', 'Απόφαση'))}</b>: ${r ? `${pill(STATE, n.status)} ${esc(T('by', 'από'))} ${esc(PY.userName(r.decided_by))} · ${esc(dt(r.decided_at))}` : `<span class="sub">${esc(T('Pending', 'Σε αναμονή'))}</span>`}</div>
       <div class="sub" style="margin-top:6px">${esc(T('Recorded beside the search result. It does not change the filters, the score or the rank.', 'Καταγράφεται δίπλα στο αποτέλεσμα αναζήτησης. Δεν αλλάζει τα φίλτρα, τη βαθμολογία ή την κατάταξη.'))}</div></div>`;
   }
   function respondForm(n, canWrite) {
-    if (n.response) return n.exception ? '' : `<div class="sub">${esc(T('Response', 'Απάντηση'))}: ${pill(STATE, n.status)} ${esc(n.response.decided_by)} · ${esc(dt(n.response.decided_at))}<br>${esc(n.response.assessment)}</div>`;
+    if (n.response) return n.exception ? '' : `<div class="sub">${esc(T('Response', 'Απάντηση'))}: ${pill(STATE, n.status)} ${esc(PY.userName(n.response.decided_by))} · ${esc(dt(n.response.decided_at))}<br>${esc(n.response.assessment)}</div>`;
     if (!canWrite) return `<div class="sub">${esc(T('Awaiting an analyst response. Your role can view only.', 'Αναμένει απάντηση αναλυτή. Ο ρόλος σας μπορεί μόνο να βλέπει.'))}</div>`;
     return `<div class="card" style="margin-top:8px"><h3>${esc(T('Respond', 'Απάντηση'))}</h3><div class="rt-ctl"><label>${esc(T('Decision', 'Απόφαση'))} <select id="nm-d"><option value="assess">${esc(T('Assess', 'Αξιολόγηση'))}</option><option value="decline">${esc(T('Decline', 'Απόρριψη'))}</option></select></label></div>
       <label style="display:block;margin-top:6px">${esc(T('Assessment (required)', 'Αξιολόγηση (υποχρεωτική)'))}<textarea id="nm-a" rows="3" maxlength="4000" style="width:100%"></textarea></label>

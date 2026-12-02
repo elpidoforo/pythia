@@ -84,6 +84,10 @@ test('alerts: rules per tenant, evaluate creates deduplicated alerts with eviden
   const kinds = new Set(f.alerts.map(a => a.kind)); assert.ok(kinds.has('contract_end') && kinds.has('availability_change') && kinds.has('licence_renewal'));
   const c = f.alerts.find(a => a.kind === 'contract_end' && a.evidence.scope === 'own_squad'); assert.ok(c.evidence.days_remaining >= 0 && c.evidence.source === 'players.contract_end');
   const a = f.alerts.find(a => a.kind === 'availability_change'); assert.ok(a.evidence.to_status && a.evidence.entered_by_role && a.evidence.from_status);
+  // A first entry (no earlier known status) is not a change: lower severity and wording 'first entry'; a real change stays high.
+  const av = f.alerts.filter(x => x.kind === 'availability_change'), firsts = av.filter(x => x.evidence.first_entry);
+  assert.ok(firsts.length > 0 && firsts.every(x => x.severity === 'info' && /first entry/.test(x.title) && !/unknown to/.test(x.title)));
+  assert.ok(av.filter(x => !x.evidence.first_entry).every(x => x.severity === 'high')); assert.ok(f.counts.high_open === f.alerts.filter(x => x.severity === 'high' && x.status === 'open').length);
   const l = f.alerts.find(a => a.kind === 'licence_renewal'); assert.strictEqual(l.entity_id, 's_vendor_x'); assert.strictEqual(l.evidence.renewal_date, '2027-06-30');
   const m = f.alerts.find(a => a.kind === 'minutes_drop'); if (m) assert.ok(m.evidence.drop_pct >= 30 && m.evidence.latest_minutes < m.evidence.previous_minutes);
   assert.ok(f.counts.open > 0 && f.by_rule.length === 6 && f.timeline.length > 0);

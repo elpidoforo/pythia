@@ -9,6 +9,8 @@ const get = async (p, u = 'u_an') => { const r = await fetch(base + p, { headers
 const post = async (p, b, u = 'u_an') => { const r = await fetch(base + p, { method: 'POST', headers: H(u), body: JSON.stringify(b || {}) }); return { status: r.status, body: await r.json() }; };
 const send = async (method, p, u = 'u_an') => { const r = await fetch(base + p, { method, headers: H(u), body: method === 'GET' ? undefined : '{}' }); return r.status; };
 const REC = 'Synthetic recipient B';
+// A correction needs a real data change (SR-1): move the first season row of the report's player by one minute.
+const bump = (rid) => q.run('UPDATE player_seasons SET minutes=COALESCE(minutes,0)+1 WHERE rowid=(SELECT MIN(rowid) FROM player_seasons WHERE player_id=(SELECT player_id FROM signed_reports WHERE id=?))', rid);
 
 test('setup: server up, synthetic seed is deterministic and idempotent', async () => {
   await new Promise(r => server.listen(0, r)); base = 'http://127.0.0.1:' + server.address().port + '/api';
@@ -55,7 +57,9 @@ test('retrieval returns the body, records the recipient, and shows no correction
 test('correction: a NEW linked report, once per recipient (409 on repeat), original stays retrievable and marked superseded', async () => {
   const before = q.get("SELECT COUNT(*) n FROM signed_reports WHERE tenant_id='t_demo'").n, orig = q.get("SELECT * FROM signed_reports WHERE id='sr_syn_001'");
   assert.strictEqual((await post('/signedreports/sr_syn_001/correct', { recipient: REC })).status, 422, 'reason required'); assert.strictEqual((await post('/signedreports/sr_syn_001/correct', { reason: 'x' })).status, 422, 'recipient required');
-  const c = await post('/signedreports/sr_syn_001/correct', { recipient: REC, reason: 'Synthetic sample: test correction' }); assert.strictEqual(c.status, 200); assert.strictEqual(c.body.kind, 'correction'); assert.strictEqual(c.body.supersedes, 'sr_syn_001'); assert.strictEqual(c.body.version, 2); assert.notStrictEqual(c.body.id, 'sr_syn_001');
+  const same = await post('/signedreports/sr_syn_001/correct', { recipient: REC, reason: 'no data changed' }); assert.strictEqual(same.status, 422); assert.match(same.body.error, /Nothing changed/); assert.strictEqual(q.get("SELECT COUNT(*) n FROM signed_reports WHERE tenant_id='t_demo'").n, before, 'a no-op correction writes nothing');
+  bump('sr_syn_001');
+  const c = await post('/signedreports/sr_syn_001/correct', { recipient: REC, reason: 'Synthetic sample: test correction' }); assert.ok(c.body.changes_total >= 1 && c.body.changes.some(x => /minutes$/.test(x.path) && typeof x.from === 'number' && x.to === x.from + 1), 'the diff names the changed field with old and new value'); assert.strictEqual(JSON.parse(q.get('SELECT body FROM signed_reports WHERE id=?', c.body.id).body).correction.changes_total, c.body.changes_total, 'the diff is frozen in the body'); assert.strictEqual(c.status, 200); assert.strictEqual(c.body.kind, 'correction'); assert.strictEqual(c.body.supersedes, 'sr_syn_001'); assert.strictEqual(c.body.version, 2); assert.notStrictEqual(c.body.id, 'sr_syn_001');
   assert.strictEqual(q.get("SELECT COUNT(*) n FROM signed_reports WHERE tenant_id='t_demo'").n, before + 1);
   assert.deepStrictEqual(q.get("SELECT * FROM signed_reports WHERE id='sr_syn_001'"), orig, 'original row is byte-for-byte unchanged');
   const rep = await post('/signedreports/sr_syn_001/correct', { recipient: '  ' + REC.toUpperCase() + ' ', reason: 'again' }); assert.strictEqual(rep.status, 409); assert.match(rep.body.error, /already issued/);
@@ -122,6 +126,7 @@ test('real tenant t_open: empty state with an honest message, no sample data, no
   const g = await get(`/signedreports/${c.body.id}?recipient=x`, 'u_open_an'); assert.strictEqual(g.status, 403); assert.ok(g.body.reasons.some(x => /no recorded source/.test(x)));
 });
 test('permissions: sporting_director and analyst read and write, admin reads only, scout and head_coach nothing', async () => {
+  bump('sr_syn_003');
   for (const u of ['u_sd', 'u_an']) { assert.strictEqual((await get('/signedreports', u)).status, 200); assert.strictEqual((await post('/signedreports', { player_id: 'p_040' }, u)).status, 200); assert.strictEqual((await post('/signedreports/sr_syn_003/correct', { recipient: 'perm-' + u, reason: 'Synthetic sample: perms' }, u)).status, 200); }
   assert.strictEqual((await get('/signedreports', 'u_ad')).status, 200); assert.strictEqual((await get('/signedreports/sr_syn_003/verify', 'u_ad')).status, 200); assert.strictEqual((await get('/signedreports/sr_syn_003?recipient=x', 'u_ad')).status, 403, 'admin has no player.view: no report body');
   assert.strictEqual((await post('/signedreports', { player_id: 'p_040' }, 'u_ad')).status, 403); assert.strictEqual((await post('/signedreports/sr_syn_003/correct', { recipient: 'a', reason: 'b' }, 'u_ad')).status, 403);
@@ -172,6 +177,7 @@ test('caps and idempotence: duplicate create returns the existing report; per-te
   const n = q.get("SELECT COUNT(*) n FROM signed_reports WHERE tenant_id='t_demo'").n; process.env.PYTHIA_CAP_SR_REPORTS = String(n);
   try { assert.strictEqual((await post('/signedreports', { player_id: 'p_061' })).status, 429); assert.strictEqual((await post('/signedreports', { player_id: 'p_060' })).body.existing, true, 'an identical repeat is not a new row, so the cap does not apply'); assert.strictEqual(q.get("SELECT COUNT(*) n FROM signed_reports WHERE tenant_id='t_demo'").n, n); }
   finally { delete process.env.PYTHIA_CAP_SR_REPORTS; }
+  bump('sr_syn_003');
   const k = q.get("SELECT COUNT(*) n FROM signed_reports WHERE supersedes='sr_syn_003'").n; process.env.PYTHIA_CAP_SR_CORRECTIONS = String(k);
   try { const r = await post('/signedreports/sr_syn_003/correct', { recipient: 'cap-new-recipient', reason: 'Synthetic sample: cap' }); assert.strictEqual(r.status, 429); assert.strictEqual(q.get("SELECT COUNT(*) n FROM signed_reports WHERE supersedes='sr_syn_003'").n, k); } finally { delete process.env.PYTHIA_CAP_SR_CORRECTIONS; }
   const p1 = (await get('/signedreports?limit=2')).body; assert.strictEqual(p1.reports.length, 2); assert.strictEqual(p1.truncated, true); assert.ok(p1.total > 2);
@@ -187,5 +193,19 @@ test('page file: registers Signed Reports, order 64, group Prove, bilingual help
   const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'pages', 'signedreports.js'), 'utf8');
   assert.match(src, /PY\.register\('signedreports', 'Signed Reports', 64, 'Prove'/); assert.match(src, /const T = \(en, el\)/); assert.ok(!/[«»]/.test(src) && !/[«»]/.test(fs.readFileSync(path.join(__dirname, '..', 'modules', '86_signedreports.js'), 'utf8')));
 
+});
+test('SR-2: a minor is shown by initials only unless the role has minor.view (sporting director only)', async () => {
+  assert.ok(auth.PERMS.sporting_director.includes('minor.view')); for (const r of ['analyst', 'scout', 'head_coach', 'admin']) assert.ok(!auth.PERMS[r].includes('minor.view'), r);
+  const pid = q.get("SELECT player_id FROM signed_reports WHERE id='sr_syn_002'").player_id, full = q.get('SELECT name FROM players WHERE id=?', pid).name;
+  const hash0 = q.get("SELECT content_hash FROM signed_reports WHERE id='sr_syn_002'").content_hash;
+  q.run('UPDATE players SET minor=1 WHERE id=?', pid);
+  try {
+    const an = (await get('/signedreports/sr_syn_002?recipient=minor-check', 'u_an')); assert.strictEqual(an.status, 200); assert.notStrictEqual(an.body.body.player.name, full); assert.strictEqual(an.body.body.player.name, auth.initials(full)); assert.strictEqual(an.body.body.player.name_initials_only, true);
+    assert.ok(!JSON.stringify((await get('/signedreports', 'u_an')).body).includes(full), 'the list hides the full name');
+    assert.ok(!JSON.stringify((await get('/signedreports/players', 'u_an')).body).includes('"' + full + '"'), 'the picker hides the full name');
+    const sd = (await get('/signedreports/sr_syn_002?recipient=minor-check', 'u_sd')); assert.strictEqual(sd.body.body.player.name, full);
+    assert.strictEqual(q.get("SELECT content_hash FROM signed_reports WHERE id='sr_syn_002'").content_hash, hash0); assert.strictEqual((await get('/signedreports/sr_syn_002/verify', 'u_an')).body.tamper, false, 'masking is display only');
+  } finally { q.run('UPDATE players SET minor=0 WHERE id=?', pid); }
+  assert.strictEqual((await get('/signedreports/sr_syn_002?recipient=minor-check', 'u_an')).body.body.player.name, full, 'an unflagged player is shown in full');
 });
 test('teardown', () => { server.close(); });

@@ -5,7 +5,7 @@ const USERS = [['u_sd', 'Sporting Director'], ['u_an', 'Analyst'], ['u_s1', 'Sco
 const me = () => (document.cookie.match(/pythia_user=([^;]+)/) || [])[1] || 'u_sd';
 async function api(path, body, method) {
   const r = await fetch('/api' + path, { method: method || (body ? 'POST' : 'GET'), headers: { 'content-type': 'application/json', 'x-pythia-user': me() }, body: body ? JSON.stringify(body) : undefined });
-  const j = await r.json(); if (!r.ok) { const e = new Error(j.error || r.statusText); e.data = j; throw e; } return j;
+  const j = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(j.error || r.statusText); e.data = j; e.status = r.status; throw e; } return j;
 }
 const PM = new Proxy(window.PYM || {}, { get: (o, k) => o[k] || (() => '') }); // motion + floating UI (js/motion.js); harmless if absent
 const NAV = []; // filled by PY.register: [key, label, order, group]
@@ -14,7 +14,18 @@ BASE.forEach(b => NAV.push(b));
 const syn = '<span class="syn">Synthetic sample</span>';
 let state = { brief: null, player: null };
 const pages = {};
-const msg = (el, e) => { el.innerHTML = e ? `<div class="err">${esc(e.message)}${e.data?.missing ? ' — missing: ' + e.data.missing.map(esc).join(', ') : ''}${e.data?.reasons ? ' — ' + e.data.reasons.map(esc).join('; ') : ''}</div>` : ''; };
+// A 403 about a missing role permission gets a plain explanation (EN/EL) with the permission name in small text. Other 403 reasons (for example the
+// handover rule) are shown as the server wrote them. lang and t() are defined further down; this only runs after they exist.
+const permOf = (e) => { const m = e && e.status === 403 && /^Role (\S+) lacks permission (\S+)$/.exec(e.message || ''); return m ? { role: m[1], perm: m[2] } : null; };
+const denied = (e, cls) => { const p = permOf(e); return `<div class="${cls || 'err'} denied"><b>${esc(t('denied_t'))}</b> ${esc(t('denied_b'))}<div class="sub denied-perm">${esc(t('denied_p'))}: ${esc(p.perm)} · ${esc(t('denied_r'))}: ${esc(ROLE_EL_OR(p.role))}</div></div>`; };
+const ROLE_EL_OR = (r) => (lang === 'el' ? (ROLE_EL[r] || r) : r.replace('_', ' '));
+const userName = (id) => { if (id == null || id === '') return ''; if (id === 'system') return t('u_system'); const u = USERS.find(x => x[0] === id); return u ? (lang === 'el' ? (USER_EL[u[1]] || u[1]) : u[1]) : String(id); };
+const briefLabel = (b) => `${b.title} · v${b.current.version} ${b.current.status === 'locked' ? t('b_locked') : t('b_draft')}`;
+// Which brief a page shows: the one picked (kept across reloads), else the first. Several briefs exist (for example the locked nominated-player brief).
+const pickBrief = (briefs) => { const want = state.brief || ls.get('pythia_brief'); const b = briefs.find(x => x.id === want) || briefs[0]; if (b) state.brief = b.id; return b; };
+const briefPicker = (briefs, b) => briefs.length > 1 ? `<div class="card briefpick"><label>${esc(t('b_pick'))} <select id="bsel">${briefs.map(x => `<option value="${esc(x.id)}" ${b && x.id === b.id ? 'selected' : ''}>${esc(briefLabel(x))}</option>`).join('')}</select></label></div>` : '';
+const wireBriefPicker = () => { const el = $('#bsel'); if (el) el.onchange = () => { state.brief = el.value; ls.set('pythia_brief', el.value); render(); }; };
+const msg = (el, e) => { el.innerHTML = e ? (permOf(e) ? denied(e) : `<div class="err">${esc(e.message)}${e.data?.missing ? ' — missing: ' + e.data.missing.map(esc).join(', ') : ''}${e.data?.reasons ? ' — ' + e.data.reasons.map(esc).join('; ') : ''}</div>`) : ''; };
 
 /* ---------- storage + motion helpers ---------- */
 const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage blocked */ } } };
@@ -33,12 +44,18 @@ const I18N = {
     w_syn: 'Everything here is synthetic demo data. It shows how the workflow runs, not how well it predicts on real football.', w_start: 'Start exploring', w_close: 'Close',
     h_eyebrow: 'Live from the workspace', h_title: 'Recruit decisions you can check later', h_sub: 'Data flows from collecting agents and sources into one record, then through the loop: brief, score, forecast, decide, prove. Counts and titles are real rows; the demo pool is synthetic.', h_open: 'Open the Vortex', h_records: 'records', h_empty: 'No records in the pool yet.',
     st_long_list: 'Long list', st_shortlist: 'Shortlist', st_approached: 'Approached', st_negotiating: 'Negotiating', st_signed: 'Signed', st_rejected: 'Rejected',
-    k_briefs: 'Briefs', k_pool: 'Centre-backs in demo pool', k_frozen: 'Frozen forecasts', k_sources: 'Registered sources', k_audit: 'Audit events (recent)', k_chain: 'Audit chain', k_intact: 'Intact', k_broken: 'Broken',
+    k_briefs: 'Briefs', k_frozen: 'Frozen forecasts', k_sources: 'Registered sources', k_audit: 'Audit events (recent)', k_chain: 'Audit chain', k_intact: 'Intact', k_broken: 'Broken',
     map_title: 'Platform map', map_sub: 'Each menu section is a box: fold it, pin it as a floating panel, or drag it by its header.', open: 'Open',
     s_built: 'Built', s_data: 'Needs real data', s_script: 'Scripted demo', s_unknown: 'Status not declared',
     m_title: 'Your missions', m_none: 'No missions for this role.', unavail: 'Some figures are unavailable for this role.',
     notice: 'Everything in this workspace is synthetic demo data. The guide and chat are scripted, not a live AI model. Forecast scores shown are not evidence the method works on real football data.',
-    c_none: 'No data to chart yet.'
+    c_none: 'No data to chart yet.',
+    st_unassigned: 'Not in funnel', k_pool: 'Centre-backs in demo pool (own squad included)',
+    denied_t: 'Your role cannot open this page.', denied_b: 'Switch to another role in the Viewing as menu, or ask a Sporting Director.', denied_p: 'Permission needed', denied_r: 'your role',
+    b_pick: 'Brief', b_locked: 'locked', b_draft: 'draft', u_system: 'System (automatic)',
+    f_noedit_t: 'Your role cannot move players in the funnel.', f_noedit_b: 'Moving a player needs the pool.edit permission, which the Analyst role has. You can still read the funnel and the decision log.',
+    v_scope: 'Counts external centre-backs only: own-squad centre-backs and players in other positions are not shown here, so this total is lower than the Home count and the Funnel table.',
+    k_records_v: 'dots in total', v_legend_note: 'Grey dots are not yet in any funnel stage.', f_scope: 'Funnel rows cover every position; the Vortex shows centre-backs only.', f_total: 'players in funnel'
   },
   el: {
     search: 'Αναζήτηση σελίδων…', nomatch: 'Καμία σελίδα δεν ταιριάζει', viewing: 'Προβολή ως', about: 'Σχετικά', aboutTip: 'Αποστολή και αρχές', synPill: 'Συνθετικό δείγμα', foot: 'Πρότυπο έργο · συνθετικά δεδομένα επίδειξης',
@@ -50,12 +67,18 @@ const I18N = {
     w_syn: 'Όλα εδώ είναι συνθετικά δεδομένα επίδειξης. Δείχνουν πώς λειτουργεί η ροή εργασίας, όχι πόσο καλά προβλέπει στο πραγματικό ποδόσφαιρο.', w_start: 'Ξεκινήστε', w_close: 'Κλείσιμο',
     h_eyebrow: 'Ζωντανά από τον χώρο εργασίας', h_title: 'Αποφάσεις στρατολόγησης που μπορείτε να ελέγξετε', h_sub: 'Τα δεδομένα ρέουν από πράκτορες και πηγές σε μία εγγραφή και μετά στον κύκλο: brief, βαθμολόγηση, πρόβλεψη, απόφαση, απόδειξη. Οι αριθμοί και οι τίτλοι είναι πραγματικές εγγραφές· το δείγμα επίδειξης είναι συνθετικό.', h_open: 'Άνοιγμα της Δίνης', h_records: 'εγγραφές', h_empty: 'Δεν υπάρχουν ακόμη εγγραφές.',
     st_long_list: 'Μακρά λίστα', st_shortlist: 'Σύντομη λίστα', st_approached: 'Επαφή', st_negotiating: 'Διαπραγμάτευση', st_signed: 'Υπογραφή', st_rejected: 'Απόρριψη',
-    k_briefs: 'Brief', k_pool: 'Στόπερ στο δείγμα επίδειξης', k_frozen: 'Παγωμένες προβλέψεις', k_sources: 'Καταχωρημένες πηγές', k_audit: 'Συμβάντα ελέγχου (πρόσφατα)', k_chain: 'Αλυσίδα ελέγχου', k_intact: 'Άθικτη', k_broken: 'Κατεστραμμένη',
+    k_briefs: 'Brief', k_frozen: 'Παγωμένες προβλέψεις', k_sources: 'Καταχωρημένες πηγές', k_audit: 'Συμβάντα ελέγχου (πρόσφατα)', k_chain: 'Αλυσίδα ελέγχου', k_intact: 'Άθικτη', k_broken: 'Κατεστραμμένη',
     map_title: 'Χάρτης πλατφόρμας', map_sub: 'Κάθε ενότητα του μενού είναι ένα κουτί: συμπτύξτε το, καρφιτσώστε το ως πλωτό πάνελ ή σύρτε το από την κεφαλίδα.', open: 'Άνοιγμα',
     s_built: 'Έτοιμο', s_data: 'Χρειάζεται πραγματικά δεδομένα', s_script: 'Σεναριακή επίδειξη', s_unknown: 'Μη δηλωμένη κατάσταση',
     m_title: 'Οι αποστολές σας', m_none: 'Καμία αποστολή για αυτόν τον ρόλο.', unavail: 'Ορισμένα στοιχεία δεν είναι διαθέσιμα για αυτόν τον ρόλο.',
     notice: 'Όλα σε αυτόν τον χώρο εργασίας είναι συνθετικά δεδομένα επίδειξης. Ο οδηγός και η συνομιλία είναι σεναριακά, όχι ζωντανό μοντέλο AI. Οι βαθμολογίες πρόβλεψης δεν αποτελούν απόδειξη ότι η μέθοδος δουλεύει σε πραγματικά δεδομένα ποδοσφαίρου.',
-    c_none: 'Δεν υπάρχουν ακόμη δεδομένα για γράφημα.'
+    c_none: 'Δεν υπάρχουν ακόμη δεδομένα για γράφημα.',
+    st_unassigned: 'Εκτός χοάνης', k_pool: 'Στόπερ στο δείγμα επίδειξης (με την ομάδα μας)',
+    denied_t: 'Ο ρόλος σας δεν μπορεί να ανοίξει αυτή τη σελίδα.', denied_b: 'Αλλάξτε ρόλο από το μενού Προβολή ως ή ζητήστε από έναν Αθλητικό Διευθυντή.', denied_p: 'Απαιτούμενη άδεια', denied_r: 'ο ρόλος σας',
+    b_pick: 'Brief', b_locked: 'κλειδωμένο', b_draft: 'πρόχειρο', u_system: 'Σύστημα (αυτόματο)',
+    f_noedit_t: 'Ο ρόλος σας δεν μπορεί να μετακινεί παίκτες στη χοάνη.', f_noedit_b: 'Η μετακίνηση παίκτη απαιτεί την άδεια pool.edit, που έχει ο ρόλος του Αναλυτή. Μπορείτε να διαβάσετε τη χοάνη και το αρχείο αποφάσεων.',
+    v_scope: 'Μετρά μόνο εξωτερικούς στόπερ: οι στόπερ της δικής μας ομάδας και οι παίκτες άλλων θέσεων δεν εμφανίζονται εδώ, γι' + "'" + 'αυτό το σύνολο είναι μικρότερο από της Αρχικής και του πίνακα Χοάνης.',
+    k_records_v: 'κουκκίδες συνολικά', v_legend_note: 'Οι γκρίζες κουκκίδες δεν ανήκουν ακόμη σε κανένα στάδιο της χοάνης.', f_scope: 'Οι γραμμές της Χοάνης καλύπτουν κάθε θέση· η Δίνη δείχνει μόνο στόπερ.', f_total: 'παίκτες στη χοάνη'
   }
 };
 const t = (k) => (I18N[lang] && I18N[lang][k]) ?? I18N.en[k] ?? k;
@@ -97,7 +120,7 @@ const TOOL_BLURBS = {
   nominated: { s: 'built', en: 'Clubs nominate players for a brief. Brief filters are re-run and any exception is recorded.', el: 'Οι ομάδες προτείνουν παίκτες για brief. Τα φίλτρα εκτελούνται ξανά και κάθε εξαίρεση καταγράφεται.' },
   chat: { s: 'script', en: 'Scripted keyword assistant over this workspace. Not a language model.', el: 'Σεναριακός βοηθός λέξεων-κλειδιών πάνω στον χώρο εργασίας. Όχι γλωσσικό μοντέλο.' }
 };
-const STAGES_COL = { long_list: '#6EA8FF', shortlist: '#A78BFA', approached: '#F2B84B', negotiating: '#34D3B5', signed: '#5BE08A', rejected: '#FF6B6B' };
+const STAGES_COL = { unassigned: '#93A1B5', long_list: '#6EA8FF', shortlist: '#A78BFA', approached: '#F2B84B', negotiating: '#34D3B5', signed: '#5BE08A', rejected: '#FF6B6B' };
 
 /* ---------- tooltip + chart kit (dependency-free inline SVG) ---------- */
 const PAL = ['#34D3B5', '#6EA8FF', '#A78BFA', '#F2B84B', '#5BE08A', '#FF6B6B'];
@@ -131,7 +154,7 @@ const charts = {
     const grid = [0, 1, 2, 3].map(k => { const v = lo + (hi - lo) * k / 3; return `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="cgrid"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" class="ct">${esc(fmtN(v))}</text>`; }).join('');
     const step = Math.ceil(n / 8), xl = labels.map((l, i) => i % step === 0 ? `<text x="${x(i)}" y="${H - 10}" text-anchor="middle" class="ct">${esc(clip(l, 10))}</text>` : '').join('');
     const lines = series.map((s, si) => { const c = s.color || PAL[si % PAL.length]; let d = '', open = false; s.values.forEach((v, i) => { if (typeof v !== 'number') { open = false; return; } d += (open ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1); open = true; });
-      return `<path d="${d}" fill="none" stroke="${c}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" class="cline"/>` + s.values.map((v, i) => typeof v === 'number' ? `<circle cx="${x(i)}" cy="${y(v)}" r="3.4" fill="${c}" stroke="#0C1320" stroke-width="1.5"/>` : '').join(''); }).join('');
+      return `<path d="${d}" fill="none" stroke="${c}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" pathLength="1" class="cline"/>` + s.values.map((v, i) => typeof v === 'number' ? `<circle cx="${x(i)}" cy="${y(v)}" r="3.4" fill="${c}" stroke="#0C1320" stroke-width="1.5"/>` : '').join(''); }).join('');
     const leg = series.map((s, si) => `<span class="lg"><i style="background:${s.color || PAL[si % PAL.length]}"></i>${esc(s.name)}</span>`).join('');
     el.innerHTML = `<svg class="ch" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(o.label || 'line chart')}">${grid}${xl}${lines}<line class="cguide" x1="0" x2="0" y1="${T}" y2="${H - B}" style="display:none"/><rect class="chit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/></svg><div class="legend">${leg}</div>`;
     const svg = el.querySelector('svg'), g = svg.querySelector('.cguide'), hit = svg.querySelector('.chit');
@@ -256,9 +279,10 @@ pages.home = async () => {
 };
 pages.brief = async () => {
   const [briefs, targets, clubs] = await Promise.all([api('/briefs'), api('/targets'), api('/clubs')]);
-  const b = briefs.find(x => x.id === state.brief) || briefs[0]; if (b) state.brief = b.id;
+  const b = pickBrief(briefs);
   const cur = b?.current, sp = cur?.spec || {};
   shell('brief', `${head('Brief Builder', 'Lock a brief, version it, then seal the club list')}
+  ${briefPicker(briefs, b)}
   <div class="card"><h3>New brief</h3><div class="form"><label>Title<input id="nt" value="Centre-back, first team"></label><label>Role<input id="nr" value="CB" size="4"></label><button class="btn" id="nb">Create</button></div><div id="e1"></div></div>
   ${b ? `<div class="card"><h3>${esc(b.title)} <span class="pill ${cur.status === 'locked' ? 'p-teal' : 'p-gold'}">v${cur.version} ${cur.status === 'locked' ? 'locked' : 'draft'}</span></h3>
    <div class="form"><label>Success target<select id="st"><option value="">— unresolved —</option>${Object.entries(targets).map(([k, t]) => `<option value="${k}" ${sp.success_target === k ? 'selected' : ''}>${k}: ${t.label}</option>`).join('')}</select></label>
@@ -268,7 +292,8 @@ pages.brief = async () => {
    <table><tr><th>Version</th><th>Status</th><th>Locked at</th><th>Hash</th></tr>${b.versions.map(v => `<tr><td>v${v.version}</td><td>${v.status}</td><td>${dt(v.locked_at)}</td><td class="hash">${esc(v.lock_hash || '—')}</td></tr>`).join('')}</table></div>
    <div class="card"><h3>Sealed club list</h3>${b.club_list ? `<p class="sub">Sealed ${dt(b.club_list.sealed_at)} · <span class="hash">${b.club_list.seal_hash}</span></p><p>${JSON.parse(b.club_list.clubs).map(c => `<span class="pill">${esc(c)}</span>`).join(' ')}</p>` : '<p class="sub">Not sealed. Requires a locked brief.</p>'}
    <div class="form"><label>Pick clubs (multi-select)<select id="cl" multiple size="6">${clubs.map(c => `<option value="${c.id}">${esc(c.name)} · ${esc(c.competition)}</option>`).join('')}</select></label><button class="btn" id="sl">Seal list</button></div><div id="e3"></div></div>` : ''}`);
-  $('#nb').onclick = async () => { try { const n = await api('/briefs', { title: $('#nt').value, role: $('#nr').value }); state.brief = n.id; render(); } catch (e) { msg($('#e1'), e); } };
+  wireBriefPicker();
+  $('#nb').onclick = async () => { try { const n = await api('/briefs', { title: $('#nt').value, role: $('#nr').value }); state.brief = n.id; ls.set('pythia_brief', n.id); render(); } catch (e) { msg($('#e1'), e); } };
   if (!b) return;
   const num = (id) => $(id).value === '' ? null : Number($(id).value);
   $('#sv').onclick = async () => { try { await api(`/briefs/${b.id}/edit`, { spec: { success_target: $('#st').value || null, budget_eur: num('#bu'), age_max: num('#ag'), wage_ceiling_eur: num('#wc') } }); render(); } catch (e) { msg($('#e2'), e); } };
@@ -278,20 +303,22 @@ pages.brief = async () => {
 
 pages.scouting = async () => {
   const [briefs, players] = await Promise.all([api('/briefs'), api('/players')]);
-  const b = briefs.find(x => x.id === state.brief) || briefs[0]; if (b) state.brief = b.id;
+  const b = pickBrief(briefs);
   const pid = state.player || players[0]?.id; state.player = pid;
   const [det, arb, vs] = await Promise.all([api('/players/' + pid), b ? api(`/briefs/${b.id}/arbitration`) : [], api(`/players/${pid}/verdicts`).catch(() => [])]);
   const m = det.model;
   shell('scouting', `${head('Independent-first scoring', 'Scouts score before they see the model. Large disagreements go to arbitration.')}
   ${b ? '' : '<div class="banner">Create a brief first (Brief Builder).</div>'}
+  ${briefPicker(briefs, b)}
   <div class="grid2"><div class="card" style="max-height:60vh;overflow:auto"><h3>Centre-backs</h3><table><tr><th>Player</th><th>Club</th><th>Wage</th></tr>${players.map(p => `<tr class="click" data-p="${p.id}"><td>${p.id === pid ? '▶ ' : ''}${esc(p.name)}</td><td>${esc(p.club)}</td><td>${p.wage_eur ? '€' + p.wage_eur.toLocaleString() : 'unknown'}</td></tr>`).join('')}</table></div>
   <div class="col"><div class="card"><h3>${esc(det.player.name)}</h3><p class="sub">${esc(det.player.role)} · foot ${esc(det.player.foot)} · contract to ${esc(det.player.contract_end)} · wage ${det.player.wage_eur ? '€' + det.player.wage_eur.toLocaleString() + ' (' + det.player.wage_status + ')' : 'unknown (not zero)'}</p>
    ${m?.hidden ? `<div class="banner">Model score hidden. ${esc(m.reason)}</div>` : m ? `<p>Baseline model score <b>${m.score}</b> / 100 <span class="sub">(${m.minutes} min, ${m.season})</span></p><p class="sub">${esc(m.method)}</p>` : '<p class="sub">No season data.</p>'}
    <div class="form"><label>Your score 0–100<input id="sc" type="number" min="0" max="100"></label><label>Note<input id="sn"></label><button class="btn" id="ss" ${b ? '' : 'disabled'}>Submit score</button></div><div id="e1"></div></div>
-   <div class="card"><h3>Flag / dossier</h3><div class="form"><label>Kind<input id="fk" value="injury-history"></label><label>Evidence label<select id="fl">${['club-confirmed', 'vendor-described', 'research-method', 'proposed', 'unknown'].map(l => `<option>${l}</option>`).join('')}</select></label><label>Detail<input id="fd"></label><button class="btn ghost" id="fb">Raise flag</button></div><div id="e2"></div>
+   <div class="card"><h3>Flag / dossier</h3><div class="form"><label>Kind<input id="fk" value="injury-history"></label><label>Evidence label<select id="fl">${['club-confirmed', 'vendor-described', 'research-method', 'proposed for our product', 'unknown'].map(l => `<option>${l}</option>`).join('')}</select></label><label>Detail<input id="fd"></label><button class="btn ghost" id="fb">Raise flag</button></div><div id="e2"></div>
    ${det.flags.map(f => `<p><span class="pill p-gold">${esc(f.evidence_label)}</span> ${esc(f.kind)}: ${esc(f.detail)}</p>`).join('')}
    <h3 style="margin-top:12px">Video verdict</h3><div class="form"><label>Clip ref<input id="vc" value="clip-001"></label><label>Verdict<select id="vv"><option>pass</option><option>watch</option><option>reject</option></select></label><button class="btn ghost" id="vb">Save</button></div>${vs.map(v => `<p class="sub">${esc(v.clip_ref)}: ${v.verdict}</p>`).join('')}<div id="e3"></div></div>
    <div class="card"><h3>Arbitration log</h3>${arb.length ? `<table><tr><th>Player</th><th>Spread</th><th>Resolution</th></tr>${arb.map(a => `<tr><td>${esc(a.name)}</td><td>${a.spread}</td><td>${a.resolution ? esc(a.resolution) : `<input class="res" data-a="${a.id}" placeholder="resolution"> <button class="btn ghost rb" data-a="${a.id}">Resolve</button>`}</td></tr>`).join('')}</table>` : '<p class="sub">No disagreements ≥ 15 points yet.</p>'}</div></div></div>`);
+  wireBriefPicker();
   document.querySelectorAll('tr.click').forEach(tr => tr.onclick = () => { state.player = tr.dataset.p; render(); });
   $('#ss').onclick = async () => { try { await api(`/briefs/${b.id}/scores`, { player_id: pid, score: $('#sc').value, note: $('#sn').value }); render(); } catch (e) { msg($('#e1'), e); } };
   $('#fb').onclick = async () => { try { await api(`/players/${pid}/flags`, { kind: $('#fk').value, evidence_label: $('#fl').value, detail: $('#fd').value }); render(); } catch (e) { msg($('#e2'), e); } };
@@ -319,30 +346,33 @@ pages.forecast = async () => {
 
 pages.decisions = async () => {
   const [briefs, players] = await Promise.all([api('/briefs'), api('/players')]);
-  const b = briefs.find(x => x.id === state.brief) || briefs[0]; if (b) state.brief = b.id;
+  const b = pickBrief(briefs);
   if (!b) return shell('decisions', head('Funnel & Decisions') + '<div class="banner">Create a brief first.</div>');
   const [fn, ds] = await Promise.all([api(`/briefs/${b.id}/funnel`), api(`/briefs/${b.id}/decisions`)]);
   const opts = players.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  const canMove = fn.can ? fn.can.move : true;
   shell('decisions', `${head('Funnel & Decisions', esc(b.title))}
-  <div class="card"><h3>Funnel</h3><div class="row">${fn.stages.map(s => `<div class="card grow kpi"><b>${fn.counts[s]}</b><span>${s.replace('_', ' ')}</span></div>`).join('')}</div>
-  <div class="form" style="margin-top:12px"><label>Player<select id="mp">${opts}</select></label><label>Stage<select id="ms">${fn.stages.map(s => `<option>${s}</option>`).join('')}</select></label><label>Owner (required)<input id="mo"></label><button class="btn" id="mb">Move</button></div><div id="e1"></div>
+  ${briefPicker(briefs, b)}
+  <div class="card"><h3>Funnel</h3><div class="sub">${esc(fn.rows.length)} ${esc(t('f_total'))}. ${esc(t('f_scope'))}</div><div class="row">${fn.stages.map(s => `<div class="card grow kpi"><b>${fn.counts[s]}</b><span>${s.replace('_', ' ')}</span></div>`).join('')}</div>
+  ${canMove ? `<div class="form" style="margin-top:12px"><label>Player<select id="mp">${opts}</select></label><label>Stage<select id="ms">${fn.stages.map(s => `<option>${s}</option>`).join('')}</select></label><label>Owner (required)<input id="mo"></label><button class="btn" id="mb">Move</button></div><div id="e1"></div>` : `<div class="banner" style="margin-top:12px"><b>${esc(t('f_noedit_t'))}</b> ${esc(t('f_noedit_b'))}</div>`}
   <table><tr><th>Player</th><th>Stage</th><th>Owner</th></tr>${fn.rows.map(r => `<tr><td>${esc(r.name)}</td><td>${r.stage}</td><td>${esc(r.owner)}</td></tr>`).join('')}</table></div>
   <div class="card"><h3>Decision log</h3><div class="form"><label>Player<select id="dp">${opts}</select></label><label>State<select id="dst">${['shown', 'recommended', 'approached', 'signed', 'rejected'].map(s => `<option>${s}</option>`).join('')}</select></label><label>Reason (required for reject)<input id="dr"></label><button class="btn" id="db">Log</button></div><div id="e2"></div>
   <table><tr><th>When</th><th>Player</th><th>State</th><th>Reason</th><th>By</th></tr>${ds.map(d => `<tr><td>${dt(d.ts)}</td><td>${esc(d.name)}</td><td>${d.state}</td><td>${esc(d.reason || '')}</td><td>${d.actor}</td></tr>`).join('')}</table></div>`);
-  $('#mb').onclick = async () => { try { await api(`/briefs/${b.id}/funnel`, { player_id: $('#mp').value, stage: $('#ms').value, owner: $('#mo').value }); render(); } catch (e) { msg($('#e1'), e); } };
+  wireBriefPicker();
+  if ($('#mb')) $('#mb').onclick = async () => { try { await api(`/briefs/${b.id}/funnel`, { player_id: $('#mp').value, stage: $('#ms').value, owner: $('#mo').value }); render(); } catch (e) { msg($('#e1'), e); } };
   $('#db').onclick = async () => { try { await api(`/briefs/${b.id}/decisions`, { player_id: $('#dp').value, state: $('#dst').value, reason: $('#dr').value }); render(); } catch (e) { msg($('#e2'), e); } };
 };
 
 pages.vortex = async () => {
   const v = await api('/vortex');
-  shell('vortex', `${head('Recruitment Vortex', 'One dot per centre-back record. Position = funnel stage. No decorative data.')}<canvas id="vortex"></canvas><div class="row">${v.stages.map(s => `<span class="pill">${s.replace('_', ' ')}: ${v.dots.filter(d => d.stage === s).length}</span>`).join('')}</div><div id="vi" class="sub">Hover a dot.</div>`);
+  shell('vortex', `${head('Recruitment Vortex', 'One dot per external centre-back record. Position = funnel stage. No decorative data.')}<canvas id="vortex"></canvas><div class="row">${v.stages.map(s => `<span class="pill"><i class="dot" style="background:${STAGES_COL[s] || '#fff'}"></i> ${esc(t('st_' + s))}: ${v.dots.filter(d => d.stage === s).length}</span>`).join('')}</div><div class="sub">${esc(v.dots.length)} ${esc(t('k_records_v'))}. ${esc(t('v_scope'))} ${esc(t('v_legend_note'))}</div><div id="vi" class="sub">Hover a dot.</div>`);
   const cv = $('#vortex'), W = cv.width = cv.clientWidth * 2, H = cv.height = cv.clientHeight * 2, ctx = cv.getContext('2d');
-  const col = { long_list: '#6EA8FF', shortlist: '#A78BFA', approached: '#F2B84B', negotiating: '#34D3B5', signed: '#5BE08A', rejected: '#FF6B6B' };
+  const col = { unassigned: '#93A1B5', long_list: '#6EA8FF', shortlist: '#A78BFA', approached: '#F2B84B', negotiating: '#34D3B5', signed: '#5BE08A', rejected: '#FF6B6B' };
   const idx = Object.fromEntries(v.stages.map((s, i) => [s, i]));
   const dots = v.dots.map((d, i) => ({ ...d, a: (i * 2.399963) % 6.283, r0: 0.25 + 0.75 * ((i * 37 % 100) / 100) }));
-  let t = 0, hover = null;
-  const pos = (d) => { const k = idx[d.stage] / 5, cy = d.stage === 'long_list' ? H * (0.08 + 0.38 * d.r0) : H * (0.52 + 0.4 * ((idx[d.stage] - 1) / 4)), rad = (W * 0.42) * (1 - k * 0.8) * d.r0, an = d.a + t * (0.25 + k * 0.6); return [W / 2 + Math.cos(an) * rad, cy + Math.sin(an) * rad * 0.28]; };
-  (function frame() { if (!$('#vortex')) return; t += 0.008; ctx.clearRect(0, 0, W, H);
+  let tt = 0, hover = null;
+  const pos = (d) => { const k = idx[d.stage] / 5, cy = d.stage === 'long_list' ? H * (0.08 + 0.38 * d.r0) : H * (0.52 + 0.4 * ((idx[d.stage] - 1) / 4)), rad = (W * 0.42) * (1 - k * 0.8) * d.r0, an = d.a + tt * (0.25 + k * 0.6); return [W / 2 + Math.cos(an) * rad, cy + Math.sin(an) * rad * 0.28]; };
+  (function frame() { if (!$('#vortex')) return; tt += 0.008; ctx.clearRect(0, 0, W, H);
     dots.forEach(d => { const [x, y] = pos(d); d.x = x; d.y = y; ctx.beginPath(); ctx.fillStyle = col[d.stage]; ctx.globalAlpha = hover === d ? 1 : 0.75; ctx.arc(x, y, hover === d ? 11 : 6, 0, 7); ctx.fill(); });
     requestAnimationFrame(frame); })();
   cv.onmousemove = (e) => { const r = cv.getBoundingClientRect(), mx = (e.clientX - r.left) * 2, my = (e.clientY - r.top) * 2; hover = dots.find(d => Math.hypot(d.x - mx, d.y - my) < 14) || null; $('#vi').textContent = hover ? `${hover.name} · ${hover.stage.replace('_', ' ')} (${hover.id})` : 'Hover a dot.'; };
@@ -391,12 +421,12 @@ async function render() {
   const r = (location.hash.replace('#/', '') || 'home'); const p = pages[r] || pages.home;
   tip.hide();
   if (heroHandle) { try { heroHandle.destroy(); } catch { /* already gone */ } heroHandle = null; }
-  try { await p(); } catch (e) { shell(r, `<div class="err">${esc(e.message)}</div>`); }
+  try { await p(); } catch (e) { shell(r, permOf(e) ? denied(e, 'banner') : `<div class="err">${esc(e.message)}</div>`); }
   maybeWelcome();
 }
 // Plug-in contract: files in public/js/pages/*.js call PY.register(key, label, order, group, asyncPageFn).
 if (window.PYM) PYM.ctx = () => ({ groups: navGroups(), label: navLabel, blurbs: TOOL_BLURBS, gcol: GROUP_COL, glabel: (g) => I18N[lang]['g_' + g] || g });
-window.PY = { $, esc, dt, syn, head, shell, api, state, msg, USERS, me, render, charts, tip, t, lang: () => lang, setLang,
+window.PY = { $, esc, dt, syn, head, shell, api, state, msg, USERS, me, userName, render, charts, tip, t, lang: () => lang, setLang,
   register(key, label, order, group, fn) { pages[key] = fn; if (!NAV.find(n => n[0] === key)) NAV.push([key, label, order, group]); } };
 (async () => {
   try { const list = await (await fetch('/js/pages.json')).json(); for (const f of list) await new Promise(r => { const sc = document.createElement('script'); sc.src = '/js/pages/' + f; sc.onload = sc.onerror = r; document.body.appendChild(sc); }); } catch {}
