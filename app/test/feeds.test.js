@@ -118,15 +118,20 @@ test('GET /feeds lists adapters with licence, status and coverage', async () => 
 
 test('Football.TXT parser: dates, year rollover, awarded notes, unplayed games stay unknown', () => {
   const j = feeds.parseFootballTxt(fs.readFileSync(path.join(FX, 'openfootball_cy1_sample.txt'), 'utf8'), 2024);
-  assert.strictEqual(j.competition, 'Cyprus First Division 2024/25'); assert.strictEqual(j.matches.length, 5);
+  assert.strictEqual(j.competition, 'Cyprus First Division 2024/25'); assert.strictEqual(j.matches.length, 6);
   assert.strictEqual(j.matches[0].date, '2024-08-23'); assert.strictEqual(j.matches[0].home, 'Omonia Aradippou'); assert.strictEqual(j.matches[0].hg, 0);
   assert.strictEqual(j.matches[1].kickoff ?? j.matches[1].time, '19:00'); assert.strictEqual(j.matches[1].ag, 4);
   assert.strictEqual(j.matches[3].note, '[awarded]'); assert.strictEqual(j.matches[3].hg, 3);
   assert.strictEqual(j.matches[4].date, '2025-01-11'); assert.strictEqual(j.matches[4].hg, null);
+  assert.strictEqual(j.matches[5].hg, 0); assert.strictEqual(j.matches[5].ag, 0); assert.deepStrictEqual(j.matches[5].pens, [4, 3]); assert.strictEqual(j.matches[5].date, '2025-03-05');
 });
 test('Cyprus openfootball_txt ingest labels rows, is idempotent, and rejects odd paths', async () => {
   const r1 = (await call('/feeds/openfootball_txt/run', { body: { params: { path: 'cyprus/2024-25_cy1.txt' } } }, 'u_ad')).body;
-  assert.ok(JSON.stringify(r1).includes('5')); const r2 = (await call('/feeds/openfootball_txt/run', { body: { params: { path: 'cyprus/2024-25_cy1.txt' } } }, 'u_ad')).body;
-  assert.ok(!JSON.stringify(r2).includes('"rows_new":5'));
+  assert.ok(JSON.stringify(r1).includes('6')); const r2 = (await call('/feeds/openfootball_txt/run', { body: { params: { path: 'cyprus/2024-25_cy1.txt' } } }, 'u_ad')).body;
+  assert.ok(!JSON.stringify(r2).includes('"rows_new":6'));
   assert.notStrictEqual((await call('/feeds/openfootball_txt/run', { body: { params: { path: '../etc/passwd' } } }, 'u_ad')).status, 200);
+});
+
+test('Football.TXT parser reads the declared match count from the header', () => {
+  const j = feeds.parseFootballTxt('= X 2024/25\n# Matches    2\n\n▪ Matchday 1\n  Fri Aug 23 2024\n    20:00  A v B  1-0\n', 2024); assert.strictEqual(j.declared, 2); assert.strictEqual(j.matches.length, 1);
 });

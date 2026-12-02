@@ -180,9 +180,10 @@ const OFT_BASE = 'https://raw.githubusercontent.com/openfootball/europe/master/'
 const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
 // Pure parser: text -> { competition, season, matches:[{date,time,round,home,away,hg,ag,ht_h,ht_a,note}] }. Unplayed games keep null goals (unknown, not 0-0).
 function parseFootballTxt(text, seasonStartYear) {
-  const out = { competition: null, matches: [] }; let round = null, date = null, lastMonth = null, year = seasonStartYear;
+  const out = { competition: null, declared: null, matches: [] }; let round = null, date = null, lastMonth = null, year = seasonStartYear;
   for (const raw of String(text).split(/\r?\n/)) {
-    const line = raw.replace(/\s+$/, ''); if (!line.trim() || line.trim().startsWith('#')) continue;
+    const line = raw.replace(/\s+$/, ''); const dm = /^#\s*Matches\s+(\d+)/.exec(line); if (dm) out.declared = +dm[1];
+    if (!line.trim() || line.trim().startsWith('#')) continue;
     let m;
     if ((m = /^=\s+(.+)$/.exec(line))) { out.competition = m[1].trim(); continue; }
     if ((m = /^[▪•*]\s*(.+)$/.exec(line.trim()))) { round = m[1].trim(); continue; }
@@ -193,7 +194,11 @@ function parseFootballTxt(text, seasonStartYear) {
     }
     if ((m = /^\s+(?:(\d{1,2}[:.]\d{2})\s+)?(.+?)\s+v\s+(.+?)(?:\s+(\d+)-(\d+)(?:\s*\((\d+)-(\d+)\))?(.*))?$/.exec(line)) && date) {
       const home = m[2].trim(), away = m[3].trim(); if (!home || !away) continue;
-      out.matches.push({ date, time: m[1] ? m[1].replace('.', ':') : null, round, home, away, hg: m[4] != null ? +m[4] : null, ag: m[5] != null ? +m[5] : null, note: (m[8] || '').trim() || null });
+      let hg = m[4] != null ? +m[4] : null, ag = m[5] != null ? +m[5] : null, note = (m[8] || '').trim() || null, pens = null;
+      // Shoot-out lines read "4-3 pen. 0-0 a.e.t. (0-0)": the first score is the penalties, the match score is the one after "pen.".
+      const pm = /^pen\.\s*(\d+)-(\d+)/i.exec(note || '');
+      if (pm) { pens = [hg, ag]; hg = +pm[1]; ag = +pm[2]; note = `penalties ${pens[0]}-${pens[1]}`; }
+      out.matches.push({ date, time: m[1] ? m[1].replace('.', ':') : null, round, home, away, hg, ag, pens, note });
     }
   }
   return out;
@@ -215,7 +220,7 @@ const openfootballTxt = {
     q.tx(() => { for (const m of j.matches) {
       c.add(upsertFixture(tenant, this, { source_id: `${p}|${m.date}|${m.home}|${m.away}`, dataset: p, competition: j.competition || p, season, round: m.round, match_date: m.date, kickoff: m.time, home: m.home, away: m.away, home_goals: m.hg, away_goals: m.ag, status: m.hg != null ? 'played' : 'scheduled', has_events: false }));
     } });
-    return { ...pick(c), detail: `${j.competition || p}: ${c.rows} fixtures` };
+    return { ...pick(c), detail: `${j.competition || p}: ${c.rows} fixtures${j.declared != null && j.declared !== j.matches.length ? `. WARNING: file header declares ${j.declared} matches but ${j.matches.length} were read; check the parser` : j.declared != null ? ' (matches the file header count)' : ''}` };
   },
 };
 
