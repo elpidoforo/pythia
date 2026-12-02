@@ -98,3 +98,29 @@ test('API: export is tenant-owned, marks synthetic, writes audit; roles enforced
 test('page file registers the tool and states the no-video note', () => {
   const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'pages', 'cliptag.js'), 'utf8'); assert.match(src, /PY\.register\('cliptag', 'Clip Tagger', 63, 'Recruit'/);
 });
+test('pitch size is a parameter: validated, landmarks follow it, default is labelled assumed', () => {
+  assert.strictEqual(HG.pitchSize().assumed, true); assert.deepStrictEqual([HG.pitchSize().length, HG.pitchSize().width], [105, 68]);
+  const z = HG.pitchSize(100, 64); assert.deepStrictEqual([z.length, z.width, z.assumed], [100, 64, false]);
+  for (const bad of [[50, 60], [105, 20], ['x', 68], [60, 70], [130, 68]]) assert.ok(HG.pitchSize(...bad).error, String(bad));
+  const lm = Object.fromEntries(HG.landmarksFor(100, 64).map(l => [l.id, l]));
+  assert.deepStrictEqual([lm.corner_br.x, lm.corner_br.y], [100, 64]); assert.deepStrictEqual([lm.centre_spot.x, lm.centre_spot.y], [50, 32]); assert.deepStrictEqual([lm.pen_r_corner_top.x, lm.pen_r_corner_top.y], [83.5, 11.84]);
+  near(lm.pen_l_goalline_bottom.y - lm.pen_l_goalline_top.y, 40.32, 1e-9); near(lm.circle_e.x - lm.centre_spot.x, 9.15, 1e-9);
+  assert.deepStrictEqual(HG.landmarksFor(), HG.landmarks); assert.deepStrictEqual(HG.offPitch([10, 10], { length: 100, width: 64 }), { in_bounds: true, outside_m: 0, off_pitch: false });
+  const o = HG.offPitch([103, 30], { length: 100, width: 64 }); assert.strictEqual(o.in_bounds, false); assert.strictEqual(o.outside_m, 3); assert.strictEqual(o.off_pitch, true); assert.strictEqual(HG.offPitch(null).in_bounds, null);
+});
+test('API: calibrate with a custom pitch size maps in that size, stores it, flags off-pitch preview points, rejects bad sizes', async () => {
+  const ref = 'small-ground', L = 100, W = 64, mine = Object.fromEntries(HG.landmarksFor(L, W).map(l => [l.id, l]));
+  const imgs = SPREAD.map(id => ({ landmark: id, image: applyHomography(TRUE_P2I, [mine[id].x, mine[id].y]) }));
+  assert.strictEqual((await call('/cliptag/calibrate', { body: { clip_ref: ref, pairs: imgs, pitch_length_m: 50, pitch_width_m: 64 } })).status, 422);
+  const off = applyHomography(TRUE_P2I, [L + 20, 10]), inside = applyHomography(TRUE_P2I, [50, 32]);
+  const dry = await call('/cliptag/calibrate', { body: { clip_ref: ref, pairs: imgs, pitch_length_m: L, pitch_width_m: W, dry_run: true, map_points: [inside, off] } }); assert.strictEqual(dry.status, 200);
+  assert.deepStrictEqual([dry.body.pitch.length, dry.body.pitch.width, dry.body.pitch.assumed], [L, W, false]); assert.ok(dry.body.rms_m < 1e-5);
+  const [mi, mo] = dry.body.mapped; assert.strictEqual(mi.in_bounds, true); assert.strictEqual(mi.off_pitch, false); assert.strictEqual(mo.in_bounds, false); assert.strictEqual(mo.off_pitch, true); near(mo.outside_m, 20, 0.05); assert.strictEqual(mo.would_be_rejected_when_tagging, true);
+  assert.ok(dry.body.warnings.some(w => /outside the 100 x 64 m pitch/.test(w))); assert.ok(!dry.body.warnings.some(w => /assumed/.test(w)));
+  // the same landmark names under the default (assumed) size produce a different mapping and say that the size is assumed
+  const asm = await call('/cliptag/calibrate', { body: { clip_ref: ref, pairs: imgs, dry_run: true, map_points: [inside] } }); assert.strictEqual(asm.body.pitch.assumed, true); assert.ok(asm.body.warnings.some(w => /assumed/.test(w)));
+  const saved = await call('/cliptag/calibrate', { body: { clip_ref: ref, pairs: imgs, pitch_length_m: L, pitch_width_m: W } }); assert.strictEqual(saved.status, 200);
+  const t = await call('/cliptag/tag', { body: { clip_ref: ref, minute: 5, tag: 'shot', image_point: applyHomography(TRUE_P2I, [L - 11, 32]) } }); assert.strictEqual(t.status, 200); near(t.body.pitch_point.x, L - 11, 0.01); assert.strictEqual(t.body.pitch_point.pitch_size.length, L);
+  const beyond = await call('/cliptag/tag', { body: { clip_ref: ref, minute: 5, tag: 'shot', image_point: applyHomography(TRUE_P2I, [L + 2, 32]) } }); assert.strictEqual(beyond.status, 200); assert.strictEqual(beyond.body.pitch_point.in_bounds, false, 'between 100 and 105 m is outside THIS pitch');
+  const ov = (await call('/cliptag/overview?length=100&width=64')).body; assert.strictEqual(ov.pitch.length, 100); assert.strictEqual(ov.landmarks.find(l => l.id === 'corner_br').x, 100); assert.strictEqual((await call('/cliptag/overview?length=5')).status, 422); assert.match((await call('/cliptag/overview')).body.pitch_note, /assumed/);
+});

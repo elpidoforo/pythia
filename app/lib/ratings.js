@@ -166,6 +166,24 @@ function predictScore(fit, home, away, { maxGoals = 8 } = {}) {
   return { home, away, expected_home_goals: rt.lam, expected_away_goals: rt.mu, p_home: ph, p_draw: pd, p_away: pa, most_likely: { home_goals: best[0], away_goals: best[1], p: best[2] }, truncated_mass: 1 - tot, grid };
 }
 
+// predictWithUncertainty: predictScore plus an honest check against the bootstrap intervals. The log scoring rate of each side is
+// bounded by adding the interval ends of its parts (attack, opponent defence, and home advantage for the home side). Adding the ends
+// assumes the worst case for how the parts move together, so the bounds are deliberately wide. If the two sides' rate intervals overlap,
+// the data cannot separate the two teams and the function abstains with the reason instead of returning a win probability.
+// Baseline goals (mu) is held at its fitted value: the bootstrap does not re-estimate it separately. Sampling noise under the model only.
+function predictWithUncertainty(fit, home, away, opts = {}) {
+  if (home != null && home === away) return { abstain: true, reason: 'Home and away are the same club.', code: 'same_club' };
+  const p = predictScore(fit, home, away, opts); if (p.abstain) return p;
+  const bi = fit.intervals; if (!bi || !bi.teams || !bi.teams[home] || !bi.teams[away] || !bi.home_advantage || !bi.teams[home].attack || !bi.teams[home].defence || !bi.teams[away].attack || !bi.teams[away].defence)
+    return { abstain: true, reason: 'No bootstrap intervals for these teams, so the uncertainty of a prediction cannot be stated and none is given.', code: 'no_intervals' };
+  const H = bi.teams[home], A = bi.teams[away], ha = bi.home_advantage;
+  const homeLog = [fit.mu + ha[0] + H.attack[0] - A.defence[1], fit.mu + ha[1] + H.attack[1] - A.defence[0]], awayLog = [fit.mu + A.attack[0] - H.defence[1], fit.mu + A.attack[1] - H.defence[0]];
+  const rate = (v) => [Math.exp(v[0]), Math.exp(v[1])], overlap = homeLog[0] <= awayLog[1] && awayLog[0] <= homeLog[1];
+  const uncertainty = { level: bi.level, resamples: bi.resamples, home_goals_rate_interval: rate(homeLog), away_goals_rate_interval: rate(awayLog), intervals_overlap: overlap, note: 'Worst-case combination of bootstrap intervals; sampling noise under the model only, baseline goals held fixed.' };
+  if (overlap) return { abstain: true, code: 'intervals_overlap', reason: `The ${Math.round(bi.level * 100)}% intervals for the two sides' scoring rates overlap (home ${rate(homeLog).map(v => v.toFixed(2)).join(' to ')}, away ${rate(awayLog).map(v => v.toFixed(2)).join(' to ')} goals), so these ratings cannot separate the teams and no win probability is given.`, uncertainty };
+  return { ...p, uncertainty };
+}
+
 // How hard was a team's schedule? Mean opponent quality over the fixtures actually played, relative to the league average.
 //   opp_attack_factor  > 1: faced stronger attacks than the league average.
 //   opp_defence_factor > 1: faced leakier defences than the league average (an easier schedule for attacking numbers).
@@ -181,4 +199,4 @@ function opponentFactor(fit, teamId) {
   return { n_fixtures: n, opp_attack_factor: (sa / n) / meanAll(x => Math.exp(x.attack)), opp_defence_factor: (sd / n) / meanAll(x => Math.exp(-x.defence)) };
 }
 
-module.exports = { _objective: objective, fitDixonColes, bootstrapIntervals, predictScore, opponentFactor, tauOf, DEFAULTS };
+module.exports = { _objective: objective, fitDixonColes, bootstrapIntervals, predictScore, predictWithUncertainty, opponentFactor, tauOf, DEFAULTS };

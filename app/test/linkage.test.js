@@ -115,3 +115,16 @@ test('API: a human decision is permissioned, needs a reason to override, is writ
   const all = (await get('/linkage/pairs?decision=review&limit=200')).body.pairs; assert.strictEqual(all.find(p => p.pair_key === rv[0].pair_key).human.decision, 'reject');
   assert.strictEqual((await get('/linkage/overview')).body.human.rejected, 1);
 });
+test('Cypriot name rules: named variant pairs are exact after normalisation, unrelated names are not', () => {
+  const L = require('../lib/linkage'); const lvl = (a, b) => L.compareRecords({ name: a }, { name: b }).evidence.name.level;
+  const same = [['Georgiou', 'Yiorgou'], ['Georgiou', 'Giorgou'], ['Yiorgou', 'Giorgou'], ['Giorgos', 'Yiorgos'], ['Georgios', 'Giorgos'],
+    ['Hadjipetrou', 'Chatzipetrou'], ['Hadjipetrou', 'Hatzipetrou'], ['Hadji Petrou', 'Hatzipetrou'], ['Hadji-Petrou', 'Chatzi Petrou'], ['Hadzipetrou', 'Chatzi-Petrou'],
+    ['Charalampous', 'Charalambous'], ['Charalambos', 'Charalambous'], ['Charalampos', 'Charalambous'], ['Γεωργίου', 'Yiorgou'], ['Χατζηπέτρου', 'Hadjipetrou']];
+  for (const [a, b] of same) assert.strictEqual(lvl(a, b), 'exact', `${a} vs ${b}`);
+  assert.strictEqual(lvl('Andreou', 'Petrou'), 'different'); assert.notStrictEqual(lvl('Georgiou', 'Petrou'), 'exact'); assert.notStrictEqual(lvl('Hadjipetrou', 'Hadjiioannou'), 'exact');
+  // surname order and the displayed name are unchanged: only the comparison key is canonicalised
+  assert.strictEqual(L.normaliseName('Hadji Petrou').text, 'hadjipetrou'); assert.strictEqual(L.cypriotCanon('yiorgou'), L.cypriotCanon('georgiou'));
+  // blocking: spelling variants now share a block key, so the pair is proposed for comparison at all
+  const a = { id: 'a1', source: 'A', name: 'Yiorgos Hadji-Charalambous' }, b = { id: 'b1', source: 'B', name: 'Georgios Chatzicharalampous' };
+  assert.strictEqual(L.candidatePairs([a, b]).pairs.length, 1); assert.strictEqual(L.compareRecords(a, b).evidence.name.level, 'exact');
+});

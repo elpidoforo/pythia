@@ -91,7 +91,7 @@ function contradictions(tenant, user, playerId, note) {
   const results = latest ? cc.contradictionCheck(claims, ps, { min_peers: MIN_PEERS, min_minutes: MIN_MINUTES }) : claims.map(c => ({ metric: c.metric, field: c.field, direction: c.direction, phrase: c.phrase, status: 'abstain', percentile: null, n_peers: ps.n_peer_players, reason: 'No season rows for this player, so nothing can be compared.', label: cc.CHECK_LABEL }));
   audit.log(tenant, user.id, 'scoutai.contradictions', 'player', playerId, { note_sha256: sha256(note), note_chars: note.length, claims: claims.length, check_this: results.filter(r => r.status === 'check_this').length, abstained: results.filter(r => r.status === 'abstain').length });
   return { player_id: playerId, is_synthetic: tenantSynthetic(tenant), synthetic_label: tenantSynthetic(tenant) ? 'Synthetic sample' : null, method: 'Keyword rules extract what the note claims; percentiles among same-position peers are computed in code. No language model is used.', claims, results,
-    note_claims_found: claims.length, peers: { n: ps.n_peer_players, min: MIN_PEERS }, notice: 'Check this, not a verdict. Humans decide.' };
+    note_claims_found: claims.length, no_claims_reason: cc.noClaimsReason(note, claims), note_language: cc.noteLanguage(note), peers: { n: ps.n_peer_players, min: MIN_PEERS }, notice: 'Check this, not a verdict. Humans decide.' };
 }
 
 function register(router) {

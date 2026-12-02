@@ -55,6 +55,25 @@ function cosineSimilarity(a, b) {
   return Math.max(-1, Math.min(1, d / Math.sqrt(na * nb)));
 }
 
+// Cosine compares direction only, so a profile close to the group average (all z-scores near 0) can point the same way as a
+// strong profile and score high on noise. Two guards, both reported next to the cosine and never hidden:
+//  - low contrast: the root-mean-square z of the target (or of a neighbour) is below LOW_RMS, or the two profile sizes differ by more than SIZE_RATIO;
+//  - Euclidean distance in z units is shown beside the cosine so size differences are visible.
+const LOW_RMS = 0.5, SIZE_RATIO = 2, HIGH_CORR = 0.9;
+const norm = (v) => Math.sqrt(v.reduce((a, b) => a + b * b, 0));
+const rms = (v) => (v.length ? norm(v) / Math.sqrt(v.length) : 0);
+const distance = (a, b) => Math.sqrt(a.reduce((s, x, i) => s + (x - b[i]) ** 2, 0));
+function pearson(x, y) {
+  const n = x.length; if (n < 3) return null; const mx = x.reduce((a, b) => a + b, 0) / n, my = y.reduce((a, b) => a + b, 0) / n; let sxy = 0, sx = 0, sy = 0;
+  for (let i = 0; i < n; i++) { sxy += (x[i] - mx) * (y[i] - my); sx += (x[i] - mx) ** 2; sy += (y[i] - my) ** 2; }
+  return sx > 0 && sy > 0 ? sxy / Math.sqrt(sx * sy) : null;
+}
+// featureCorrelations(rows, keys): pairwise Pearson r over rows (arrays of z or raw values by key). Pairs with |r| above HIGH_CORR are flagged.
+function featureCorrelations(rows, keys, high = HIGH_CORR) {
+  const pairs = []; for (let i = 0; i < keys.length; i++) for (let j = i + 1; j < keys.length; j++) { const r = pearson(rows.map(o => o[keys[i]]), rows.map(o => o[keys[j]])); if (r != null) pairs.push({ a: keys[i], b: keys[j], r: +r.toFixed(3), high: Math.abs(r) > high }); }
+  return { n: rows.length, threshold: high, pairs, high_pairs: pairs.filter(p => p.high) };
+}
+
 const NOTE_LEAGUE = 'Cross-league comparison ignores league strength: each player is standardised against his own position and league group, so a high z-score in a weaker league counts the same as in a stronger one.';
 
 // nearestNeighbours(player, pool, {k, minMinutes, metrics, groupKey, minGroup, samePosition})
@@ -78,14 +97,19 @@ function nearestNeighbours(player, pool, { k = 5, minMinutes = 900, metrics, gro
     if (p.id === target.id || !z.has(p.id)) continue;
     if (samePosition && p.position !== target.position) continue;
     const pv = keys.map(m => z.get(p.id)[m]), s = cosineSimilarity(tv, pv); if (s == null) continue;
-    out.push({ id: p.id, name: p.name, club: p.club ?? null, league: p.league ?? null, league_group: p.league_group ?? null, minutes: p.minutes, similarity: s, cross_league: (p.league ?? null) !== (target.league ?? null), z: z.get(p.id), raw: Object.fromEntries(keys.map(m => [m, p.metrics[m]])) });
+    const nrm = norm(pv), flags = []; if (rms(pv) < LOW_RMS) flags.push('low-contrast profile'); if (Math.max(norm(tv), nrm) > SIZE_RATIO * Math.min(norm(tv), nrm) && !flags.includes('low-contrast profile')) flags.push('low-contrast profile');
+    out.push({ id: p.id, name: p.name, club: p.club ?? null, league: p.league ?? null, league_group: p.league_group ?? null, minutes: p.minutes, similarity: s, distance: distance(tv, pv), norm: nrm, flags, size_ratio: Math.max(norm(tv), nrm) / Math.min(norm(tv), nrm), cross_league: (p.league ?? null) !== (target.league ?? null), z: z.get(p.id), raw: Object.fromEntries(keys.map(m => [m, p.metrics[m]])) });
   }
   out.sort((a, b) => b.similarity - a.similarity || String(a.id).localeCompare(String(b.id)));
   const neighbours = out.slice(0, k).map((n, i) => ({ rank: i + 1, ...n }));
-  const res = { abstain: false, target: { id: target.id, name: target.name, position: target.position, league: target.league ?? null, minutes: target.minutes, z: tz, raw: Object.fromEntries(keys.map(m => [m, target.metrics[m]])) }, n_candidates: out.length, neighbours, ...base };
+  const tg = groupKey(target), groupRows = withTarget.filter(p => z.has(p.id) && groupKey(p) === tg).map(p => z.get(p.id)), fc = featureCorrelations(groupRows, keys), tNorm = norm(tv), tLow = rms(tv) < LOW_RMS;
+  const res = { abstain: false, feature_correlations: { group: tg, ...fc }, target: { id: target.id, name: target.name, position: target.position, league: target.league ?? null, minutes: target.minutes, z: tz, norm: tNorm, rms_z: rms(tv), low_contrast: tLow, raw: Object.fromEntries(keys.map(m => [m, target.metrics[m]])) }, n_candidates: out.length, neighbours, ...base };
+  if (tLow) res.notes.push(`Low-contrast profile: the target is close to the group average (root-mean-square z ${rms(tv).toFixed(2)}, below ${LOW_RMS}), so the direction of the profile is mostly noise and cosine similarity can look high by chance. Read the distance column, not the cosine alone.`);
+  else if (neighbours.some(n => n.flags.length)) res.notes.push(`Some neighbours are flagged low-contrast: their profile size differs from the target's by more than ${SIZE_RATIO} times, or is near average. Cosine ignores size; distance is shown beside it.`);
+  for (const hp of fc.high_pairs) res.notes.push(`${hp.a} and ${hp.b} are strongly correlated in this group (r = ${hp.r.toFixed(2)}, ${fc.n} players, computed in code): correlated, not independent, so the same information counts twice in the similarity.`);
   if (!neighbours.length) { res.abstain = true; res.reason = 'No other usable player in the same position to compare against.'; }
   else if (neighbours.length < k) res.notes.push(`Only ${neighbours.length} comparable players were available, fewer than the ${k} requested.`);
   return res;
 }
 
-module.exports = { standardise, cosineSimilarity, nearestNeighbours, evidenceProblems, MIN_GROUP, NOTE_LEAGUE };
+module.exports = { featureCorrelations, pearson, LOW_RMS, SIZE_RATIO, HIGH_CORR, standardise, cosineSimilarity, nearestNeighbours, evidenceProblems, MIN_GROUP, NOTE_LEAGUE };

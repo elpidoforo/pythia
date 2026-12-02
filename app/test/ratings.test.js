@@ -75,6 +75,15 @@ test('predictions: probabilities sum to one, stronger side favoured, unknown tea
   assert.ok(p.expected_home_goals > p.expected_away_goals); assert.ok(Math.abs(p.grid.flat().reduce((a, b) => a + b) - 1) < 1e-9);
   assert.strictEqual(R.predictScore(fit, 'T0', 'NOPE').abstain, true);
 });
+test('predictWithUncertainty: abstains when the intervals overlap, gives rate intervals when the sides are clearly apart, refuses same club', () => {
+  const strong = { a: [0.9, 0, 0, 0, 0, -0.9], d: [0.7, 0, 0, 0, 0, -0.7] }, rows = simulate(62, 6, 30, strong), fit = R.fitDixonColes(rows, { xi: 0, bootstrap: 30, seed: 5 });
+  const clear = R.predictWithUncertainty(fit, 'T0', 'T5'); assert.notStrictEqual(clear.abstain, true, JSON.stringify(clear.reason)); assert.strictEqual(clear.uncertainty.intervals_overlap, false);
+  const u = clear.uncertainty; assert.ok(u.home_goals_rate_interval[0] < clear.expected_home_goals && clear.expected_home_goals < u.home_goals_rate_interval[1]); assert.ok(Math.abs(clear.p_home + clear.p_draw + clear.p_away - 1) < 1e-9);
+  const mid = R.predictWithUncertainty(fit, 'T1', 'T2'); assert.strictEqual(mid.abstain, true); assert.strictEqual(mid.code, 'intervals_overlap'); assert.match(mid.reason, /overlap/); assert.ok(!('p_home' in mid)); assert.strictEqual(mid.uncertainty.intervals_overlap, true);
+  const same = R.predictWithUncertainty(fit, 'T1', 'T1'); assert.strictEqual(same.abstain, true); assert.strictEqual(same.code, 'same_club');
+  const noBoot = R.fitDixonColes(rows, { xi: 0 }); const nb = R.predictWithUncertainty(noBoot, 'T0', 'T5'); assert.strictEqual(nb.abstain, true); assert.strictEqual(nb.code, 'no_intervals');
+  assert.strictEqual(R.predictWithUncertainty(fit, 'T0', 'NOPE').abstain, true);
+});
 test('opponentFactor reflects who a team actually played', () => {
   const truth = { a: [0.6, 0.4, 0, 0, -0.4, -0.6], d: [0.4, 0.2, 0, 0, -0.2, -0.4] }, base = simulate(71, 6, 12, truth);
   // T5 plays the strong sides twice as often as everyone else: its schedule must read as harder than T4's.
@@ -108,7 +117,10 @@ test('GET /ratings/overview: synthetic League A fitted, labelled, with adjustmen
     assert.strictEqual(p.metrics.m_prog_passes.raw, row.m_prog_passes, 'raw value is shown unchanged'); assert.strictEqual(p.metrics.m_def_actions.adjusted, null, 'defensive metric left unknown, not zero');
     assert.ok(Math.abs(p.metrics.m_prog_passes.adjusted - row.m_prog_passes / p.opp_defence_factor) < 0.01); assert.strictEqual(p.metrics.m_prog_passes.factor, p.opp_defence_factor);
   }
-  const pr = await get('/ratings/predict?home=c_cy1_k1&away=c_cy1_k2'); assert.strictEqual(pr.status, 200); assert.ok(Math.abs(pr.body.p_home + pr.body.p_draw + pr.body.p_away - 1) < 1e-9); assert.match(pr.body.label, /Synthetic sample/);
+  const pr = await get('/ratings/predict?home=c_cy1_k1&away=c_cy1_k2'); assert.strictEqual(pr.status, 200); assert.strictEqual(pr.body.is_synthetic, true);
+  if (pr.body.abstain) { assert.ok(pr.body.reason.length > 20); assert.ok(pr.body.code === 'intervals_overlap' || pr.body.code === 'no_intervals'); assert.ok(!('p_home' in pr.body), 'no probability when the intervals cannot separate the teams'); }
+  else { assert.ok(Math.abs(pr.body.p_home + pr.body.p_draw + pr.body.p_away - 1) < 1e-9); assert.match(pr.body.label, /Synthetic sample/); assert.strictEqual(pr.body.uncertainty.intervals_overlap, false); }
+  assert.strictEqual((await get('/ratings/predict?home=c_cy1_k1&away=c_cy1_k1')).status, 422); assert.strictEqual((await get('/ratings/predict?home=c_cy1_k1')).status, 422);
   assert.strictEqual((await get('/ratings/predict?home=c_cy1_k1&away=nobody')).body.abstain, true);
 });
 test('real t_open fixtures are fitted separately and abstain honestly when too few', async () => {

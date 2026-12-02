@@ -59,7 +59,7 @@ const I18N = {
   }
 };
 const t = (k) => (I18N[lang] && I18N[lang][k]) ?? I18N.en[k] ?? k;
-const NAV_LABELS = { el: { home: 'Αρχική', brief: 'Δημιουργία Brief', scouting: 'Σκάουτινγκ', forecast: 'Πρόβλεψη & Τιμήματα', decisions: 'Χοάνη & Αποφάσεις', vortex: 'Δίνη Στρατολόγησης', sources: 'Πηγές & Δικαιώματα', ledger: 'Μητρώο Επικύρωσης', chat: 'Συνομιλία Pythia' } };
+const NAV_LABELS = { el: { home: 'Αρχική', brief: 'Δημιουργία Brief', scouting: 'Σκάουτινγκ', forecast: 'Πρόβλεψη & Τιμήματα', decisions: 'Χοάνη & Αποφάσεις', vortex: 'Δίνη Στρατολόγησης', sources: 'Πηγές & Δικαιώματα', ledger: 'Μητρώο Επικύρωσης', chat: 'Συνομιλία Pythia', uncertainty: 'Εργαστήριο Μικρών Δειγμάτων', linkage: 'Σύνδεση Ταυτότητας', scoutai: 'Scout ΤΝ', ratings: 'Φόρμα Προσαρμοσμένη στο Πρόγραμμα', similar: 'Παρόμοιοι Παίκτες', cliptag: 'Επισήμανση Κλιπ', signedreports: 'Υπογεγραμμένες Αναφορές', assignments: 'Αναθέσεις Αναλυτών', nominated: 'Προτεινόμενοι Παίκτες' } };
 const navLabel = (k, l) => (lang === 'el' && NAV_LABELS.el[k]) || l;
 const ROLE_EL = { sporting_director: 'Αθλητικός Διευθυντής', analyst: 'Αναλυτής', scout: 'Σκάουτ', head_coach: 'Προπονητής', admin: 'Διαχειριστής' };
 const USER_EL = { 'Sporting Director': 'Αθλητικός Διευθυντής', 'Analyst': 'Αναλυτής', 'Scout 1': 'Σκάουτ 1', 'Scout 2': 'Σκάουτ 2', 'Head Coach': 'Προπονητής', 'Admin': 'Διαχειριστής' };
@@ -85,6 +85,16 @@ const TOOL_BLURBS = {
   bigpicture: { s: 'unknown', en: 'Real counts and titles flowing through the recruitment loop.', el: 'Πραγματικοί αριθμοί και τίτλοι μέσα στον κύκλο στρατολόγησης.' },
   decisionroom: { s: 'unknown', en: 'Rule-based seats review one decision; a human approves the verdict.', el: 'Θέσεις βάσει κανόνων εξετάζουν μια απόφαση· άνθρωπος εγκρίνει την κρίση.' },
   agents: { s: 'unknown', en: 'Agent work waiting for a human approval.', el: 'Εργασίες πρακτόρων που περιμένουν ανθρώπινη έγκριση.' },
+  // The first sentence of each blurb (up to 42 characters) is what the menu shows under the name.
+  uncertainty: { s: 'data', en: 'Honest error bars for thin data. Shrinkage, conformal intervals, return curves, calibration and drift; each part abstains when its gate is not met.', el: 'Τίμια όρια σφάλματος για λίγα δεδομένα. Συρρίκνωση, συμμορφικά διαστήματα, καμπύλες επιστροφής, βαθμονόμηση και μετατόπιση· κάθε μέρος δεν υπολογίζει όταν δεν πληροί το όριό του.' },
+  linkage: { s: 'data', en: 'Match one player across sources. Proposes same-player pairs with a human review queue; nothing is merged.', el: 'Ο ίδιος παίκτης σε πηγές. Προτείνει ζεύγη ίδιου παίκτη με ουρά ανθρώπινου ελέγχου· τίποτα δεν συγχωνεύεται.' },
+  scoutai: { s: 'data', en: 'Checked reports and note checks. Every sentence is tied to a row, and a scout note is compared with the numbers.', el: 'Ελεγμένες αναφορές και σημειώσεις. Κάθε πρόταση δένεται με μια γραμμή και μια σημείωση σκάουτ συγκρίνεται με τους αριθμούς.' },
+  ratings: { s: 'data', en: 'Team strength adjusted for schedule. Attack and defence ratings with intervals, and how they would adjust a player\'s per-90 numbers.', el: 'Δύναμη ομάδων με βάση το πρόγραμμα. Βαθμολογίες επίθεσης και άμυνας με διαστήματα και πώς θα προσάρμοζαν τους αριθμούς ανά 90 ενός παίκτη.' },
+  similar: { s: 'data', en: 'Players with a similar per-90 profile. Standardised within position and league group, with distance and a low-contrast warning.', el: 'Παίκτες με παρόμοιο προφίλ ανά 90. Τυποποιημένοι εντός θέσης και ομάδας πρωταθλημάτων, με απόσταση και προειδοποίηση χαμηλής αντίθεσης.' },
+  cliptag: { s: 'data', en: 'Tag clips and calibrate the pitch. Manual tags with a pitch point from clicked landmarks and a stated pitch size.', el: 'Επισήμανση κλιπ και βαθμονόμηση γηπέδου. Χειροκίνητες ετικέτες με σημείο στο γήπεδο από σημεία αναφοράς και δηλωμένο μέγεθος γηπέδου.' },
+  signedreports: { s: 'built', en: 'Frozen, tamper-evident player reports. Hash-chained, dated, with rights rechecked at retrieval.', el: 'Παγωμένες αναφορές με ένδειξη παραποίησης. Αλυσίδα κατακερματισμού, ημερομηνία και επανέλεγχος δικαιωμάτων.' },
+  assignments: { s: 'built', en: 'Hand out missing-film tasks. An owner, due date and evidence for each analyst task.', el: 'Αναθέσεις για βίντεο που λείπει. Υπεύθυνος, προθεσμία και τεκμήρια για κάθε εργασία αναλυτή.' },
+  nominated: { s: 'built', en: 'Clubs nominate players for a brief. Brief filters are re-run and any exception is recorded.', el: 'Οι ομάδες προτείνουν παίκτες για brief. Τα φίλτρα εκτελούνται ξανά και κάθε εξαίρεση καταγράφεται.' },
   chat: { s: 'script', en: 'Scripted keyword assistant over this workspace. Not a language model.', el: 'Σεναριακός βοηθός λέξεων-κλειδιών πάνω στον χώρο εργασίας. Όχι γλωσσικό μοντέλο.' }
 };
 const STAGES_COL = { long_list: '#6EA8FF', shortlist: '#A78BFA', approached: '#F2B84B', negotiating: '#34D3B5', signed: '#5BE08A', rejected: '#FF6B6B' };

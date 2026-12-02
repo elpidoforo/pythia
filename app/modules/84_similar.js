@@ -14,6 +14,8 @@ const NOT_SHOWN = [
   'Cross-league matches ignore league strength: z-scores are taken within position and league group, then compared as if on one scale.',
   'The five metrics are outfield per-90 numbers; for goalkeepers they say little, so read those groups with care.',
   'Players below the minutes threshold or missing any metric are not scored; they are listed apart with the reason.',
+  'Action value (AV90) is highly correlated with progressive passes: correlated, not independent, so progressive passing counts about twice. The correlation for the shown group is computed in code and listed with each result.',
+  'Cosine compares the shape of a profile, not its size. A target close to the group average, or a neighbour of very different size, is flagged "low-contrast profile" and its distance is shown next to the cosine.',
   'Not validated on real football data. The sample here is synthetic.',
 ];
 function latestSeason(tenant) { return (q.get('SELECT MAX(season) AS s FROM player_seasons WHERE tenant_id=?', tenant) || {}).s || null; }

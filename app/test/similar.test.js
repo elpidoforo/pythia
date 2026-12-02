@@ -80,3 +80,23 @@ test('a metric turned into NULL removes the player from results instead of count
   assert.ok(!after.neighbours.some(n => n.id === victim)); assert.ok(after.excluded.some(e => e.id === victim && /missing metric: m_av90/.test(e.reasons[0])));
 });
 test.after(() => { server.close(); });
+test('magnitude guard: a near-average target is flagged low-contrast, distance is shown next to cosine, strong profiles are not flagged', () => {
+  const base = pool(30, 9), r0 = S.nearestNeighbours(base[0].id, base, { k: 5 });
+  // plant a target at the group mean (z about 0 with a tiny tilt) and a strong neighbour pointing the same way
+  const t = S.standardise(base, M, {}), mean = Object.fromEntries(M.map(k => [k, t.stats['CB|tier 1'][k].mean])), sd = Object.fromEntries(M.map(k => [k, t.stats['CB|tier 1'][k].sd]));
+  const avg = mk('avg', 'CB', 'tier 1', 1500, M.map(k => mean[k] + 0.1 * sd[k])), strong = mk('strong', 'CB', 'tier 1', 1500, M.map(k => mean[k] + 2 * sd[k]));
+  const r = S.nearestNeighbours('avg', [...base, avg, strong], { k: 30 }); assert.strictEqual(r.target.low_contrast, true); assert.ok(r.target.rms_z < S.LOW_RMS);
+  const s = r.neighbours.find(n => n.id === 'strong'); assert.ok(s.similarity > 0.9, 'cosine alone says near-identical'); assert.ok(s.flags.includes('low-contrast profile')); assert.ok(s.distance > 2 && s.size_ratio > S.SIZE_RATIO);
+  assert.ok(r.neighbours.every(n => typeof n.distance === 'number' && n.distance >= 0)); assert.ok(r.notes.some(n => /Low-contrast profile/.test(n)));
+  assert.strictEqual(r0.target.low_contrast, r0.target.rms_z < S.LOW_RMS);
+  const sdist = Math.sqrt(M.reduce((a, k) => a + ((r.target.z[k] - s.z[k]) ** 2), 0)); assert.ok(Math.abs(sdist - s.distance) < 1e-9);
+  const big = mk('big', 'CB', 'tier 1', 1500, M.map(k => mean[k] + 1.5 * sd[k])), big2 = mk('big2', 'CB', 'tier 1', 1500, M.map(k => mean[k] + 1.6 * sd[k])), rb = S.nearestNeighbours('big', [...base, big, big2], { k: 30 });
+  assert.strictEqual(rb.target.low_contrast, false); assert.deepStrictEqual(rb.neighbours.find(n => n.id === 'big2').flags, []);
+});
+test('feature correlation is computed in code and a collinear pair is called out as correlated, not independent', () => {
+  const r = rng(11), ps = Array.from({ length: 25 }, (_, i) => { const x = r.normal(); return mk('c' + i, 'CB', 'tier 1', 1500, [x * 2 + 10, x * 3 + 20 + r.normal() * 0.05, r.normal()]); });
+  const res = S.nearestNeighbours('c0', ps, { k: 3 }), fc = res.feature_correlations; assert.strictEqual(fc.n, 25); const ab = fc.pairs.find(p => p.a === 'a' && p.b === 'b'); assert.ok(ab.r > 0.99 && ab.high);
+  assert.ok(fc.high_pairs.length === 1); assert.ok(res.notes.some(n => /correlated, not independent/.test(n) && /r = (0\.99|1\.00)/.test(n)));
+  assert.ok(Math.abs(S.pearson([1, 2, 3, 4], [2, 4, 6, 8]) - 1) < 1e-12); assert.ok(Math.abs(S.pearson([1, 2, 3, 4], [4, 3, 2, 1]) + 1) < 1e-12); assert.strictEqual(S.pearson([1, 1, 1], [1, 2, 3]), null);
+  const none = S.featureCorrelations([{ a: 1, b: 2 }, { a: 2, b: 1 }, { a: 3, b: 5 }, { a: 4, b: 3 }], ['a', 'b']); assert.strictEqual(none.high_pairs.length, 0);
+});

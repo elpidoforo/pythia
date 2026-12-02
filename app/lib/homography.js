@@ -6,27 +6,44 @@
 // Honesty: this returns abstain with a reason rather than a bad answer. With exactly 4 pairs the fit is exact, so the
 // RMS error says nothing about mistyped points; that case is flagged (error_informative:false).
 
-const PITCH = { length: 105, width: 68 };
+// Pitch size is a parameter. 105 x 68 m is the common recommended size and is only an ASSUMPTION unless the club measured its ground:
+// Cypriot grounds differ, and a wrong size moves every mapped coordinate in a way the reprojection error cannot reveal (the error is
+// measured against the size you typed). Fixed markings keep their laws-of-the-game size: centre circle radius 9.15 m, penalty box 16.5 m deep
+// and 40.32 m wide, six-yard box 5.5 m deep and 18.32 m wide, penalty spot 11 m; all are centred on the goal.
+const PITCH = { length: 105, width: 68, assumed: true };
+const PITCH_LIMITS = { length: [90, 120], width: [45, 90] }; // wide bounds: the laws of the game allow 90-120 m by 45-90 m
 const R = 9.15;
-const landmarks = (() => {
-  const L = [];
+// pitchSize(length, width): validated size; a missing value falls back to the assumed default. Returns {length, width, assumed} or {error}.
+function pitchSize(length, width) {
+  const none = (v) => v == null || v === '';
+  if (none(length) && none(width)) return { ...PITCH };
+  const l = none(length) ? PITCH.length : Number(length), w = none(width) ? PITCH.width : Number(width);
+  if (!fin(l) || !fin(w)) return { error: 'Pitch length and width must be numbers in metres.' };
+  if (l < PITCH_LIMITS.length[0] || l > PITCH_LIMITS.length[1]) return { error: `Pitch length must be ${PITCH_LIMITS.length[0]} to ${PITCH_LIMITS.length[1]} m.` };
+  if (w < PITCH_LIMITS.width[0] || w > PITCH_LIMITS.width[1]) return { error: `Pitch width must be ${PITCH_LIMITS.width[0]} to ${PITCH_LIMITS.width[1]} m.` };
+  if (!(l > w)) return { error: 'Pitch length must be greater than width.' };
+  return { length: +l.toFixed(2), width: +w.toFixed(2), assumed: l === PITCH.length && w === PITCH.width ? true : false };
+}
+function landmarksFor(length = PITCH.length, width = PITCH.width) {
+  const L = [], cy = width / 2, cx = length / 2;
   const add = (id, label, x, y) => L.push({ id, label, x: +x.toFixed(2), y: +y.toFixed(2) });
-  add('corner_tl', 'Corner flag, top-left', 0, 0); add('corner_tr', 'Corner flag, top-right', 105, 0);
-  add('corner_bl', 'Corner flag, bottom-left', 0, 68); add('corner_br', 'Corner flag, bottom-right', 105, 68);
-  add('halfway_top', 'Halfway line, top touchline', 52.5, 0); add('halfway_bottom', 'Halfway line, bottom touchline', 52.5, 68);
-  add('centre_spot', 'Centre spot', 52.5, 34);
-  add('circle_n', 'Centre circle, top', 52.5, 34 - R); add('circle_s', 'Centre circle, bottom', 52.5, 34 + R);
-  add('circle_w', 'Centre circle, left', 52.5 - R, 34); add('circle_e', 'Centre circle, right', 52.5 + R, 34);
-  for (const [s, x0, dir] of [['l', 0, 1], ['r', 105, -1]]) {
+  add('corner_tl', 'Corner flag, top-left', 0, 0); add('corner_tr', 'Corner flag, top-right', length, 0);
+  add('corner_bl', 'Corner flag, bottom-left', 0, width); add('corner_br', 'Corner flag, bottom-right', length, width);
+  add('halfway_top', 'Halfway line, top touchline', cx, 0); add('halfway_bottom', 'Halfway line, bottom touchline', cx, width);
+  add('centre_spot', 'Centre spot', cx, cy);
+  add('circle_n', 'Centre circle, top', cx, cy - R); add('circle_s', 'Centre circle, bottom', cx, cy + R);
+  add('circle_w', 'Centre circle, left', cx - R, cy); add('circle_e', 'Centre circle, right', cx + R, cy);
+  for (const [s, x0, dir] of [['l', 0, 1], ['r', length, -1]]) {
     const side = s === 'l' ? 'left' : 'right';
-    add(`pen_${s}_goalline_top`, `Penalty box ${side}, goal-line top`, x0, 13.84); add(`pen_${s}_goalline_bottom`, `Penalty box ${side}, goal-line bottom`, x0, 54.16);
-    add(`pen_${s}_corner_top`, `Penalty box ${side}, top corner`, x0 + dir * 16.5, 13.84); add(`pen_${s}_corner_bottom`, `Penalty box ${side}, bottom corner`, x0 + dir * 16.5, 54.16);
-    add(`six_${s}_goalline_top`, `Six-yard box ${side}, goal-line top`, x0, 24.84); add(`six_${s}_goalline_bottom`, `Six-yard box ${side}, goal-line bottom`, x0, 43.16);
-    add(`six_${s}_corner_top`, `Six-yard box ${side}, top corner`, x0 + dir * 5.5, 24.84); add(`six_${s}_corner_bottom`, `Six-yard box ${side}, bottom corner`, x0 + dir * 5.5, 43.16);
-    add(`pen_${s}_spot`, `Penalty spot ${side}`, x0 + dir * 11, 34);
+    add(`pen_${s}_goalline_top`, `Penalty box ${side}, goal-line top`, x0, cy - 20.16); add(`pen_${s}_goalline_bottom`, `Penalty box ${side}, goal-line bottom`, x0, cy + 20.16);
+    add(`pen_${s}_corner_top`, `Penalty box ${side}, top corner`, x0 + dir * 16.5, cy - 20.16); add(`pen_${s}_corner_bottom`, `Penalty box ${side}, bottom corner`, x0 + dir * 16.5, cy + 20.16);
+    add(`six_${s}_goalline_top`, `Six-yard box ${side}, goal-line top`, x0, cy - 9.16); add(`six_${s}_goalline_bottom`, `Six-yard box ${side}, goal-line bottom`, x0, cy + 9.16);
+    add(`six_${s}_corner_top`, `Six-yard box ${side}, top corner`, x0 + dir * 5.5, cy - 9.16); add(`six_${s}_corner_bottom`, `Six-yard box ${side}, bottom corner`, x0 + dir * 5.5, cy + 9.16);
+    add(`pen_${s}_spot`, `Penalty spot ${side}`, x0 + dir * 11, cy);
   }
   return L;
-})();
+}
+const landmarks = landmarksFor();
 const LANDMARK_BY_ID = Object.fromEntries(landmarks.map(l => [l.id, l]));
 
 const fin = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -132,4 +149,11 @@ function computeHomography(pointPairs, opts = {}) {
   return { ok: true, H, n, rms_m: rms, max_err_m: mx, per_point_err_m: errs, error_informative: informative, max_rms_m: maxRms,
     warnings: informative ? [] : ['Exactly 4 pairs fit exactly, so the RMS error is about zero whatever you typed. Add a fifth landmark to get a real check.'] };
 }
-module.exports = { computeHomography, applyHomography, invert: inv3, landmarks, LANDMARK_BY_ID, PITCH };
+// offPitch(point, size, margin): where a mapped point sits relative to the touch and goal lines. outside_m is the distance to the
+// pitch rectangle (0 when inside). A point is in_bounds when it is on or inside the lines.
+function offPitch(pt, size = PITCH, margin = 0) {
+  if (!isPt(pt)) return { in_bounds: null, outside_m: null, off_pitch: null };
+  const dx = Math.max(0 - pt[0], 0, pt[0] - size.length), dy = Math.max(0 - pt[1], 0, pt[1] - size.width), d = Math.hypot(dx, dy);
+  return { in_bounds: d === 0, outside_m: +d.toFixed(2), off_pitch: d > margin };
+}
+module.exports = { computeHomography, applyHomography, invert: inv3, landmarks, landmarksFor, pitchSize, offPitch, PITCH_LIMITS, LANDMARK_BY_ID, PITCH };

@@ -79,3 +79,19 @@ test('ledger refuses an outcome before the window has elapsed, and scores reject
   assert.strictEqual((await call(`/briefs/${brief.id}/scores`, { body: { player_id: 'p_003', score: null } }, 'u_s1')).status, 400);
   assert.strictEqual((await call('/players/p_001', {}, 'u_s2')).body.player.wage_eur, undefined);
 });
+
+test('Greek: the nine newer pages have menu blurbs and nav labels in both languages, and the six analytic pages use the page-local T(en, el) helper', () => {
+  const fs2 = require('node:fs'), path2 = require('node:path'), root = path2.join(__dirname, '..', 'public', 'js'), app = fs2.readFileSync(path2.join(root, 'app.js'), 'utf8');
+  const blurbs = eval('(' + app.match(/const TOOL_BLURBS = (\{[\s\S]*?\n\});/)[1] + ')'), nav = eval('(' + app.match(/const NAV_LABELS = (\{[\s\S]*?\}) \};/)[1] + ' }' + ')');
+  const keys = ['uncertainty', 'linkage', 'scoutai', 'ratings', 'similar', 'cliptag', 'signedreports', 'assignments', 'nominated'];
+  for (const k of keys) {
+    const b = blurbs[k]; assert.ok(b && b.en && b.el && b.s, 'blurb for ' + k); assert.match(b.el, /[Α-Ωα-ω]/, 'Greek blurb for ' + k); assert.ok(nav.el[k] && /[Α-Ωα-ω]/.test(nav.el[k]), 'NAV_LABELS.el for ' + k);
+    for (const l of ['en', 'el']) { const first = b[l].split(/[.:·]/)[0].trim(); assert.ok(first.length >= 12 && first.length <= 42, `${k} ${l} menu hint length ${first.length}`); }
+    assert.ok(!/Platform tool/i.test(b.en));
+  }
+  for (const k of ['uncertainty', 'linkage', 'scoutai', 'ratings', 'similar', 'cliptag']) {
+    const src = fs2.readFileSync(path2.join(root, 'pages', k + '.js'), 'utf8');
+    assert.ok(/const T = \(en, el\) => \(PY\.lang\(\) === 'el' \? el : en\);/.test(src), k + ' has the local T helper'); assert.ok((src.match(/T\('/g) || []).length >= 15, k + ' uses T(en, el) throughout');
+    assert.ok((src.match(/[Α-Ωα-ω]/g) || []).length > 300, k + ' carries Greek text'); assert.ok(!/[«»]/.test(src), k + ' has no guillemets');
+  }
+});

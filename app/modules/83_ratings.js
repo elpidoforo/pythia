@@ -11,6 +11,7 @@ const NOT_SHOWN = [
   'A rating describes the results in this data. It is not a forecast of strength next season and has not been validated on real football data.',
   'Intervals are bootstrap intervals over the matches in this data: sampling noise under the model only. They ignore model error.',
   'The player adjustment is a transparent scaling by schedule strength, not a measured causal effect. Raw numbers always stay visible.',
+  'A score prediction for two named clubs is given only when the bootstrap intervals for the two sides\' scoring rates separate; if they overlap the endpoint abstains and says so, instead of returning a win probability the data cannot support.',
   'Defensive per-90 metrics are not adjusted: the direction of the schedule effect on them is not established here, so the adjusted value is left unknown rather than guessed.',
 ];
 const cache = new Map();
@@ -91,7 +92,10 @@ function register(router) {
   router.get('/ratings/predict', 'pool.view', ({ tenant, query }) => {
     const s = syntheticFit(tenant); if (!s) throw new HttpError(404, 'No synthetic fixtures in this workspace');
     const nm = (v) => { const c = q.get('SELECT name FROM clubs WHERE tenant_id=? AND id=?', tenant, v || ''); return c ? c.name : v; };
-    const p = R.predictScore(s.fit, nm(query.home), nm(query.away));
+    const h = nm(query.home), a = nm(query.away);
+    if (!h || !a) throw new HttpError(422, 'home and away are both required');
+    if (h === a) throw new HttpError(422, 'home and away must be different clubs');
+    const p = R.predictWithUncertainty(s.fit, h, a);
     if (p.abstain) return { is_synthetic: true, ...p };
     const { grid, ...rest } = p; return { is_synthetic: true, label: `${SYN}: ratings from invented results`, ...rest, evidence_label: EVIDENCE.model };
   });

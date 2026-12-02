@@ -64,7 +64,9 @@ function conformal(tenant) {
 // Spells from the availability board: an injured entry is closed by a later "available" entry (returned) or left open (censored at last record).
 function availabilitySpells(tenant) {
   let rows; try { rows = q.all("SELECT player_id, status, entered_at FROM availability_log WHERE tenant_id=? ORDER BY player_id, entered_at, rowid", tenant); } catch { return { durations: [], events: [], note: 'availability table not present' }; }
-  const times = rows.map(r => Date.parse(r.entered_at)).filter(Number.isFinite), asof = times.length ? Math.max(...times) : 0, d = [], e = [], by = {}; // asof = latest log time, so the curve does not change with the wall clock for (const r of rows) (by[r.player_id] = by[r.player_id] || []).push(r);
+  const times = rows.map(r => Date.parse(r.entered_at)).filter(Number.isFinite), asof = times.length ? Math.max(...times) : 0, d = [], e = [], by = {};
+  // asof = latest log time, so the curve does not change with the wall clock.
+  for (const r of rows) (by[r.player_id] = by[r.player_id] || []).push(r);
   for (const list of Object.values(by)) { let open = null; for (const r of list) { const t = Date.parse(r.entered_at); if (!Number.isFinite(t)) continue; if (r.status === 'injured' && open == null) open = t; else if (open != null && r.status === 'available') { d.push(Math.max(0, (t - open) / 864e5)); e.push(1); open = null; } } if (open != null) { d.push(Math.max(0, (asof - open) / 864e5)); e.push(0); } }
   return { durations: d, events: e };
 }
@@ -106,4 +108,4 @@ function register(router) {
   router.get('/uncertainty/reliability', P, ({ tenant }) => { ensure(tenant); return reliability(tenant); });
   router.get('/uncertainty/drift', P, ({ tenant }) => { ensure(tenant); return drift(tenant); });
 }
-module.exports = { register, GATES, shrinkage, conformal, survival, reliability, drift, ensure };
+module.exports = { register, GATES, shrinkage, conformal, survival, reliability, drift, ensure, availabilitySpells };

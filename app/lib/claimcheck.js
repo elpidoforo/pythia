@@ -76,11 +76,26 @@ const METRIC_RULES = [
 const POS = /\b(excellent|outstanding|dominant|dominates?|commanding|strong|great|elite|superb|very good|good|exceptional|wins everything|wins most|reliable|top class|world[- ]class|sharp|brilliant|impressive)\b/i;
 const NEG = /\b(poor|weak|bad|struggles?|struggling|limited|average at best|below par|lacking|lacks|unreliable|beaten|loses|loses most|avoids|shy|vulnerable|inconsistent|mediocre)\b/i;
 const NOT = /\b(not|isn'?t|never|hardly|no)\s+(?:\w+\s+){0,2}$/i;
+const AERIAL_DUEL = /\b(?:aerial|air|header|heading)\s+duels?\b|\bduels?\s+in\s+the\s+air\b|\baerial\s+\w+\s+duels?\b/gi;
+// Claim extraction reads English wording only. noteLanguage says how much of a note is outside Latin letters (Greek script, mostly), so
+// the caller can say plainly that nothing was extracted because of the language, not because the note makes no claim. Greeklish (Greek
+// written in Latin letters) cannot be told from English here, so a Latin-script note with no claims gets the general reason instead.
+function noteLanguage(noteText) {
+  const t = String(noteText == null ? '' : noteText), latin = (t.match(/[A-Za-z]/g) || []).length, other = (t.match(/[\u0370-\u03FF\u1F00-\u1FFF\u0400-\u04FF\u0590-\u06FF]/g) || []).length, total = latin + other;
+  const share = total ? other / total : 0;
+  return { latin_letters: latin, non_latin_letters: other, non_latin_share: +share.toFixed(3), mostly_non_latin: total > 0 && share >= 0.5, english_only: true };
+}
+function noClaimsReason(noteText, claims) {
+  if (claims && claims.length) return null; const l = noteLanguage(noteText);
+  if (l.non_latin_letters > 0 && l.non_latin_share >= 0.2) return { code: 'non_english_note', en: 'No claims were extracted. Claim extraction reads English wording only (keyword rules), and this note is written largely in Greek script, so nothing was read or compared. This is not a finding that the note agrees with the numbers.', el: 'Δεν εξήχθη καμία διαπίστωση. Η εξαγωγή διαπιστώσεων διαβάζει μόνο αγγλική διατύπωση (κανόνες λέξεων-κλειδιών) και η σημείωση είναι γραμμένη κυρίως με ελληνικούς χαρακτήρες, άρα δεν διαβάστηκε ούτε συγκρίθηκε τίποτα. Αυτό δεν σημαίνει ότι η σημείωση συμφωνεί με τους αριθμούς.', non_latin_share: l.non_latin_share };
+  return { code: 'no_known_wording', en: 'No claims were extracted. The rules know only English wording about aerial, progressive, defensive, final-third and overall output, with one praise or criticism word per clause. Greek written in Latin letters (Greeklish) is not read. This is not a finding that the note agrees with the numbers.', el: 'Δεν εξήχθη καμία διαπίστωση. Οι κανόνες γνωρίζουν μόνο αγγλική διατύπωση για αεροπορικά, προωθητικές πάσες, αμυντικές ενέργειες, τελευταίο τρίτο και συνολική απόδοση, με μία λέξη επαίνου ή κριτικής ανά πρόταση. Τα ελληνικά με λατινικούς χαρακτήρες (Greeklish) δεν διαβάζονται. Αυτό δεν σημαίνει ότι η σημείωση συμφωνεί με τους αριθμούς.', non_latin_share: l.non_latin_share };
+}
 function noteClaims(noteText) {
   const text = String(noteText == null ? '' : noteText).slice(0, 2000), out = [];
   for (const clause of text.split(/[.;!?\n]+|\bbut\b|\bhowever\b/i).map(s => s.trim()).filter(Boolean)) {
     for (const rule of METRIC_RULES) {
-      const m = rule.re.exec(clause); if (!m) continue;
+      // an aerial duel is an aerial claim only; without this strip, the word "duels" would also count it as a defensive-actions claim
+      const m = rule.re.exec(rule.field === 'm_def_actions' ? clause.replace(AERIAL_DUEL, ' ') : clause); if (!m) continue;
       let pos = POS.exec(clause), neg = NEG.exec(clause), dir = null, hit = null;
       if (pos && !neg) { dir = 'high'; hit = pos; } else if (neg && !pos) { dir = 'low'; hit = neg; } else continue; // none, or mixed words in one clause: no claim rather than a guess
       if (!dir) continue;
@@ -112,4 +127,4 @@ function contradictionCheck(claims, peerStats, opts = {}) {
     return { ...r, status: 'inconclusive', reason: `percentile ${pct} among ${peers.length} peers: neither clearly for nor against the note.` };
   });
 }
-module.exports = { verifyReport, noteClaims, contradictionCheck, percentileRank, numEq, nums, CHECK_LABEL };
+module.exports = { verifyReport, noteClaims, noteLanguage, noClaimsReason, contradictionCheck, percentileRank, numEq, nums, CHECK_LABEL };

@@ -125,3 +125,9 @@ test('API: overview is synthetic, labelled, deterministic, every row has tenant_
   for (const p of ['shrinkage', 'conformal', 'survival', 'reliability', 'drift']) assert.strictEqual((await get('/uncertainty/' + p)).status, 200);
 });
 test('API: roles without forecast.view are refused', async () => { const u = q.get("SELECT id FROM users WHERE role='scout' LIMIT 1"); if (u) assert.strictEqual((await get('/uncertainty/overview', u.id)).status, 403); assert.strictEqual((await get('/uncertainty/overview', 'u_sd')).status, 200); });
+test('API: availability spells are built from the sample log (regression: a comment once swallowed the loop)', async () => {
+  const o = (await get('/uncertainty/survival')).body, av = o.availability_board;
+  assert.ok(av.spells > 0, 'spells non-empty from the sample availability log'); assert.strictEqual(av.abstain, true, 'still abstains: too few events, with a reason'); assert.ok(av.reason);
+  const { availabilitySpells } = (() => { const m = require('../modules/80_uncertainty'); return { availabilitySpells: m.availabilitySpells }; })();
+  assert.strictEqual(typeof availabilitySpells, 'function'); const s = availabilitySpells('t_demo'); assert.ok(s.durations.length > 0 && s.durations.length === s.events.length);
+});

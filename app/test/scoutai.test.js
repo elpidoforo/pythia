@@ -157,3 +157,16 @@ test('security: text shown for a verified model claim is written by code, not th
   assert.ok(!/Real Madrid/.test(JSON.stringify(r.text)));
   off(); const sc = await call('/scoutai/report', { body: { player_id: 'p_004' } }, 'u_s1'); assert.strictEqual(sc.status, 403);
 });
+test('Greek note: says plainly that nothing was extracted and why; aerial duels are not double counted', async () => {
+  assert.deepStrictEqual(cc.noteClaims('Poor aerial duels').map(c => [c.field, c.direction]), [['m_aerials_won', 'low']], 'aerial duels: one aerial claim, no defensive claim');
+  assert.deepStrictEqual(cc.noteClaims('Weak in aerial duels. Strong in ground duels').map(c => [c.field, c.direction]).sort(), [['m_aerials_won', 'low'], ['m_def_actions', 'high']].sort());
+  assert.deepStrictEqual(cc.noteClaims('Poor duels').map(c => c.field), ['m_def_actions'], 'plain duels still count as defensive');
+  const gr = 'Δυνατός στο ψηλό παιχνίδι'; assert.deepStrictEqual(cc.noteClaims(gr), []); const r = cc.noClaimsReason(gr, []);
+  assert.strictEqual(r.code, 'non_english_note'); assert.match(r.en, /English wording only/); assert.match(r.el, /ελληνικούς χαρακτήρες/); assert.ok(r.non_latin_share > 0.9);
+  assert.strictEqual(cc.noClaimsReason('Nice lad', []).code, 'no_known_wording'); assert.strictEqual(cc.noClaimsReason('Excellent in the air', [{}]), null);
+  assert.strictEqual(cc.noteLanguage('').mostly_non_latin, false);
+  const off = () => { llm.setFetch(async () => { throw new Error('no network'); }); };
+  const api = (await call('/scoutai/contradictions', { body: { player_id: 'p_001', note: gr } })).body;
+  assert.deepStrictEqual(api.results, []); assert.strictEqual(api.note_claims_found, 0); assert.strictEqual(api.no_claims_reason.code, 'non_english_note'); assert.strictEqual(api.note_language.mostly_non_latin, true);
+  const ok = (await call('/scoutai/contradictions', { body: { player_id: 'p_001', note: 'Excellent in the air.' } })).body; assert.strictEqual(ok.no_claims_reason, null);
+});

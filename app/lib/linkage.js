@@ -104,11 +104,31 @@ function fold(token) {
 }
 // normaliseName: Greek script is transliterated, marks and punctuation are removed, tokens are lower-cased. Token order is
 // irrelevant to comparison, so "Surname, Given" and "Given Surname" give the same sorted tokens.
+// Cypriot spelling rules. Hand-written for this project from the publicly documented ways Greek and Cypriot names are written in
+// Latin letters (ELOT 743 / ISO 843 style, passport style, and the informal "Yiorgos" and "Hadji-" habits); no list or code was
+// copied from another system. They only change the comparison key (the fold), never the displayed name, and they are deliberately
+// coarse: two different people can still share a key, which is why date of birth and club are compared as well.
+//  1. Hadji prefix: Hadji, Hadzi, Hatzi, Chatzi, Chadji, Xatzi ... (with or without hyphen or space) all become "hatzi".
+//  2. Giorgos family: Georgiou, Georgios, Giorgos, Giorgou, Yiorgos, Yiorgou, Yorgou, Iorgou all share the stem "giorg".
+//  3. Nasal clusters: mb and mp are the same sound (Charalambous = Charalampous).
+//  4. Endings: nominative -os / -us and genitive -ou / -ous (also -ios / -iou / -ious) collapse to "ou" (Charalambos = Charalambous;
+//     Georgios = Georgiou). The cost is that a first name and a surname that differ only by this ending also match.
+const HADJI_PREFIX = '(?:hadji|hadzi|hadgi|hadjy|hatzi|hatzy|chatzi|chatzy|chadji|chadzi|xatzi)';
+function cypriotCanon(t) {
+  let s = String(t || '');
+  s = s.replace(new RegExp('^' + HADJI_PREFIX + '(?=[a-z]{2})'), 'hatzi');
+  s = s.replace(/^(?:gheorg|georg|giorg|gjorg|yiorg|yorg|iorg)(?=[a-z])/, 'giorg');
+  s = s.replace(/mb/g, 'mp');
+  if (s.length >= 5) s = s.replace(/(?:ious|iou|ios|ous|ou|os|us)$/, 'ou');
+  return s;
+}
 function normaliseName(raw) {
   if (raw == null || !String(raw).trim()) return { raw: raw ?? null, tokens: [], folded: [], text: '', key: '' };
   const latin = transliterateGreek(String(raw));
-  const tokens = stripMarks(latin).toLowerCase().replace(/[^a-z\s'-]/g, ' ').replace(/['-]/g, '').split(/\s+/).filter(Boolean);
-  const folded = tokens.map(fold).filter(Boolean).sort();
+  // join a separated Hadji prefix to the next word: "Hadji Petrou" and "Hadji-Petrou" become one token like "Hadjipetrou"
+  const cleaned = stripMarks(latin).toLowerCase().replace(/[^a-z\s'-]/g, ' ').replace(new RegExp('\\b(' + HADJI_PREFIX + ')[\\s-]+(?=[a-z])', 'g'), '$1');
+  const tokens = cleaned.replace(/['-]/g, '').split(/\s+/).filter(Boolean);
+  const folded = tokens.map(t => fold(cypriotCanon(t))).filter(Boolean).sort();
   return { raw, tokens: [...tokens].sort(), folded, text: tokens.join(' '), key: folded.join(' ') };
 }
 
@@ -256,4 +276,4 @@ function fellegiSunter(cmp, params, thresholds = {}) {
   return { ...out, decision: 'review', needs_human: true, reason: `Match probability ${probability.toFixed(3)} is between ${th.nonmatch} and ${th.match}: not clear enough either way. Sent to the human review queue.` };
 }
 
-module.exports = { LETTER, LATIN_VARIANTS, FIELDS, DEFAULT_THRESHOLDS, transliterateGreek, transliterationVariants, normaliseName, fold, jaro, jaroWinkler, blockKeys, candidatePairs, compareRecords, compareDob, estimateEM, initialParams, fellegiSunter };
+module.exports = { cypriotCanon, LETTER, LATIN_VARIANTS, FIELDS, DEFAULT_THRESHOLDS, transliterateGreek, transliterationVariants, normaliseName, fold, jaro, jaroWinkler, blockKeys, candidatePairs, compareRecords, compareDob, estimateEM, initialParams, fellegiSunter };
