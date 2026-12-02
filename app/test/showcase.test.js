@@ -16,3 +16,14 @@ test('showcase scenario is synthetic, idempotent, and gives the demo tools somet
   assert.ok(l.entries.every(e => e.outcome_minutes != null)); assert.ok(l.scores !== null);
   assert.ok(q.get("SELECT COUNT(*) n FROM audit WHERE action='showcase.seed'").n === 1);
 });
+test('demo alerts: seeded once on the demo tenant from the existing rules, never on the real-data tenant', async () => {
+  const { seedAlerts } = require('../seed/showcase');
+  assert.strictEqual(seedAlerts(), true); assert.strictEqual(seedAlerts(), false);
+  assert.ok(q.get("SELECT COUNT(*) n FROM alerts WHERE tenant_id='t_demo'").n >= 1);
+  assert.strictEqual(q.get("SELECT COUNT(*) n FROM alerts WHERE tenant_id='t_open'").n, 0);
+});
+test('registry: football.json does not claim Cyprus; the europe repository does', async () => {
+  const reg = require('../seed/sources_registry.json');
+  assert.notStrictEqual(reg.find(r => r.id === 'openfootball').cyprus_coverage_status, 'confirmed');
+  assert.strictEqual(reg.find(r => r.id === 'openfootball-europe').cyprus_coverage_status, 'confirmed');
+});

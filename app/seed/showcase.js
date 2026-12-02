@@ -48,4 +48,12 @@ function seedShowcase() {
   audit.log(T, 'system', 'showcase.seed', 'tenant', T, { scores: cbs.length * 2, ledger_entries: n, destination_clubs: dests.size, synthetic: true });
   return true;
 }
-module.exports = { seedShowcase };
+// Demo alerts: run the existing rule evaluation once on the demo tenant so the Alerts page has rows to show. Idempotent.
+function seedAlerts() {
+  if (!q.get('SELECT 1 AS x FROM tenants WHERE id=? AND is_synthetic=1', T)) return false;
+  if (q.get('SELECT 1 AS x FROM alerts WHERE tenant_id=?', T)) return false;
+  const al = require('../modules/70_alerts'); al.ensureSeed();
+  const u = q.get('SELECT id FROM users WHERE tenant_id=? ORDER BY rowid LIMIT 1', T); if (!u) return false;
+  al.evaluate(T, { id: u.id }, new Date().toISOString().slice(0, 10)); return true;
+}
+module.exports = { seedShowcase, seedAlerts };

@@ -7,7 +7,7 @@ const { q } = require('./lib/db');
 for (const f of fs.readdirSync(path.join(__dirname, 'modules')).sort()) if (f.endsWith('.js')) require('./modules/' + f).register(router);
 if (!q.get('SELECT 1 AS x FROM tenants LIMIT 1')) require('./seed/synthetic').seed();
 try { require('./modules/70_alerts').ensureSeed(); } catch (e) { console.error('startup seed', e.message); }
-if (require.main === module) { try { require('./seed/showcase').seedShowcase(); const col = require('./lib/collectors'); for (const d of col.CATALOGUE.datasets) col.ensure(d.key, 't_demo'); } catch (e) { console.error('showcase seed', e.message); } } // tests start from the plain seed
+if (require.main === module) { try { require('./seed/showcase').seedShowcase(); require('./seed/showcase').seedAlerts(); const col = require('./lib/collectors'); for (const d of col.CATALOGUE.datasets) col.ensure(d.key, 't_demo'); } catch (e) { console.error('showcase seed', e.message); } } // tests start from the plain seed
 const PUB = path.join(__dirname, 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json' };
 const SEC = {

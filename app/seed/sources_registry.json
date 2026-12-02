@@ -26,11 +26,27 @@
       "lineups-none",
       "standings (derivable)"
     ],
+    "cyprus_coverage_status": "unconfirmed",
+    "commercial_use": "permitted",
+    "export_allowed_default": true,
+    "renewal_date": null,
+    "notes": "Community-maintained league files (football.json). Cyprus is not confirmed in this dataset: the confirmed Cyprus files are in the separate openfootball/europe repository (see that row). Fixtures and results only; no players or events.",
+    "terms_url": "https://github.com/openfootball/europe",
+    "label": "vendor-described"
+  },
+  {
+    "id": "openfootball-europe",
+    "name": "openfootball/europe (Football.TXT, includes Cyprus)",
+    "category": "open",
+    "data_types": [
+      "fixtures",
+      "results"
+    ],
     "cyprus_coverage_status": "confirmed",
     "commercial_use": "permitted",
     "export_allowed_default": true,
     "renewal_date": null,
-    "notes": "Community-maintained; Cyprus coverage may be stale or partial. Verify last commit date for cyprus folder before relying on it. Checked 2 Dec 2026: openfootball/europe is CC0-1.0 and has a cyprus folder (2023-24_cy1.txt, 2024-25_cy1.txt, 2024-25_cycup.txt). Fixtures and results only; no players or events.",
+    "notes": "CC0-1.0 per the repository page, read 2 Dec 2026. Has a cyprus folder (2023-24_cy1.txt, 2024-25_cy1.txt, 2024-25_cycup.txt). Community-maintained: verify the last commit date for the cyprus folder before relying on it. Fixtures and results only; no players or events.",
     "terms_url": "https://github.com/openfootball/europe",
     "label": "vendor-described"
   },
