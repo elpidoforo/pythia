@@ -26,9 +26,9 @@
       "lineups-none",
       "standings (derivable)"
     ],
-    "cyprus_coverage_status": "confirmed",
-    "commercial_use": "permitted",
-    "export_allowed_default": true,
+    "cyprus_coverage_status": "unconfirmed",
+    "commercial_use": "unknown",
+    "export_allowed_default": false,
     "renewal_date": null,
     "notes": "Community-maintained; Cyprus coverage may be stale or partial. Verify last commit date for cyprus folder before relying on it.",
     "terms_url": "https://github.com/openfootball/football.json/blob/master/README.md",

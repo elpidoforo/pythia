@@ -7,6 +7,7 @@ async function api(path, body, method) {
   const r = await fetch('/api' + path, { method: method || (body ? 'POST' : 'GET'), headers: { 'content-type': 'application/json', 'x-pythia-user': me() }, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json(); if (!r.ok) { const e = new Error(j.error || r.statusText); e.data = j; throw e; } return j;
 }
+const PM = new Proxy(window.PYM || {}, { get: (o, k) => o[k] || (() => '') }); // motion + floating UI (js/motion.js); harmless if absent
 const NAV = []; // filled by PY.register: [key, label, order, group]
 const BASE = [['home', 'Home', 0, 'Start'], ['brief', 'Brief Builder', 10, 'Recruit'], ['scouting', 'Scouting', 20, 'Recruit'], ['forecast', 'Forecast & Fees', 30, 'Decide'], ['decisions', 'Funnel & Decisions', 40, 'Decide'], ['vortex', 'Recruitment Vortex', 50, 'Recruit'], ['sources', 'Sources & Rights', 60, 'Data'], ['ledger', 'Validation Ledger', 70, 'Prove'], ['chat', 'Pythia Chat', 90, 'Start']];
 BASE.forEach(b => NAV.push(b));
@@ -24,16 +25,16 @@ let lang = ls.get('pythia_lang') === 'el' ? 'el' : 'en';
 const I18N = {
   en: {
     search: 'Search pages…', nomatch: 'No page matches', viewing: 'Viewing as', about: 'About', aboutTip: 'Mission and principles', synPill: 'Synthetic sample', foot: 'Concept build · synthetic demo data',
-    g_Start: 'Start', g_Recruit: 'Recruit', g_Decide: 'Decide', g_Data: 'Data', g_Prove: 'Prove', g_Other: 'More',
+    g_Start: 'Start', g_Recruit: 'Recruit', g_Decide: 'Decide', g_Data: 'Data', g_Agents: 'Agents', g_Prove: 'Prove', g_Other: 'More',
     w_eyebrow: 'Welcome to Pythia', w_title: 'Recruitment decisions you can check later', w_mission: 'Pythia helps a football club make recruitment decisions that can be reviewed afterwards: a locked brief, independent scouting, honest forecasts and a ledger that scores them.',
     w_p1t: 'Checkable decisions', w_p1: 'Briefs are locked and versioned, and every action is logged.',
     w_p2t: 'Independent scoring', w_p2: 'Scouts score before they see the model; big gaps go to arbitration.',
     w_p3t: 'Forecasts abstain when evidence is thin', w_p3: 'No number is better than a made-up number, and the reason is shown.',
     w_syn: 'Everything here is synthetic demo data. It shows how the workflow runs, not how well it predicts on real football.', w_start: 'Start exploring', w_close: 'Close',
-    h_eyebrow: 'Live from the workspace', h_title: 'Recruitment Vortex', h_sub: 'Each dot is one centre-back record from the demo pool, placed by funnel stage. The data is synthetic; the counts are live.', h_open: 'Open the full Vortex', h_records: 'records', h_empty: 'No records in the pool yet.',
+    h_eyebrow: 'Live from the workspace', h_title: 'Recruit decisions you can check later', h_sub: 'Data flows from collecting agents and sources into one record, then through the loop: brief, score, forecast, decide, prove. Counts and titles are real rows; the demo pool is synthetic.', h_open: 'Open the Vortex', h_records: 'records', h_empty: 'No records in the pool yet.',
     st_long_list: 'Long list', st_shortlist: 'Shortlist', st_approached: 'Approached', st_negotiating: 'Negotiating', st_signed: 'Signed', st_rejected: 'Rejected',
     k_briefs: 'Briefs', k_pool: 'Centre-backs in demo pool', k_frozen: 'Frozen forecasts', k_sources: 'Registered sources', k_audit: 'Audit events (recent)', k_chain: 'Audit chain', k_intact: 'Intact', k_broken: 'Broken',
-    map_title: 'Platform map', map_sub: 'Every registered tool, grouped like the menu.', open: 'Open',
+    map_title: 'Platform map', map_sub: 'Each menu section is a box: fold it, pin it as a floating panel, or drag it by its header.', open: 'Open',
     s_built: 'Built', s_data: 'Needs real data', s_script: 'Scripted demo', s_unknown: 'Status not declared',
     m_title: 'Your missions', m_none: 'No missions for this role.', unavail: 'Some figures are unavailable for this role.',
     notice: 'Everything in this workspace is synthetic demo data. The guide and chat are scripted, not a live AI model. Forecast scores shown are not evidence the method works on real football data.',
@@ -41,16 +42,16 @@ const I18N = {
   },
   el: {
     search: 'Αναζήτηση σελίδων…', nomatch: 'Καμία σελίδα δεν ταιριάζει', viewing: 'Προβολή ως', about: 'Σχετικά', aboutTip: 'Αποστολή και αρχές', synPill: 'Συνθετικό δείγμα', foot: 'Πρότυπο έργο · συνθετικά δεδομένα επίδειξης',
-    g_Start: 'Έναρξη', g_Recruit: 'Στρατολόγηση', g_Decide: 'Απόφαση', g_Data: 'Δεδομένα', g_Prove: 'Απόδειξη', g_Other: 'Περισσότερα',
+    g_Start: 'Έναρξη', g_Recruit: 'Στρατολόγηση', g_Decide: 'Απόφαση', g_Data: 'Δεδομένα', g_Agents: 'Πράκτορες', g_Prove: 'Απόδειξη', g_Other: 'Περισσότερα',
     w_eyebrow: 'Καλώς ήρθατε στην Pythia', w_title: 'Αποφάσεις στρατολόγησης που μπορούν να ελεγχθούν', w_mission: 'Η Pythia βοηθά μια ποδοσφαιρική ομάδα να παίρνει αποφάσεις στρατολόγησης που μπορούν να αξιολογηθούν εκ των υστέρων: κλειδωμένο brief, ανεξάρτητο σκάουτινγκ, ειλικρινείς προβλέψεις και ένα μητρώο που τις βαθμολογεί.',
     w_p1t: 'Ελέγξιμες αποφάσεις', w_p1: 'Τα brief κλειδώνουν και έχουν εκδόσεις, και κάθε ενέργεια καταγράφεται.',
     w_p2t: 'Ανεξάρτητη βαθμολόγηση', w_p2: 'Οι σκάουτ βαθμολογούν πριν δουν το μοντέλο· οι μεγάλες διαφωνίες πάνε σε διαιτησία.',
     w_p3t: 'Η πρόβλεψη δεν απαντά όταν τα στοιχεία δεν αρκούν', w_p3: 'Καλύτερα κανένας αριθμός παρά ένας επινοημένος, και εμφανίζεται ο λόγος.',
     w_syn: 'Όλα εδώ είναι συνθετικά δεδομένα επίδειξης. Δείχνουν πώς λειτουργεί η ροή εργασίας, όχι πόσο καλά προβλέπει στο πραγματικό ποδόσφαιρο.', w_start: 'Ξεκινήστε', w_close: 'Κλείσιμο',
-    h_eyebrow: 'Ζωντανά από τον χώρο εργασίας', h_title: 'Δίνη Στρατολόγησης', h_sub: 'Κάθε κουκκίδα είναι μία εγγραφή στόπερ από το δείγμα επίδειξης, τοποθετημένη ανά στάδιο της χοάνης. Τα δεδομένα είναι συνθετικά· οι αριθμοί είναι ζωντανοί.', h_open: 'Άνοιγμα της Δίνης', h_records: 'εγγραφές', h_empty: 'Δεν υπάρχουν ακόμη εγγραφές.',
+    h_eyebrow: 'Ζωντανά από τον χώρο εργασίας', h_title: 'Αποφάσεις στρατολόγησης που μπορείτε να ελέγξετε', h_sub: 'Τα δεδομένα ρέουν από πράκτορες και πηγές σε μία εγγραφή και μετά στον κύκλο: brief, βαθμολόγηση, πρόβλεψη, απόφαση, απόδειξη. Οι αριθμοί και οι τίτλοι είναι πραγματικές εγγραφές· το δείγμα επίδειξης είναι συνθετικό.', h_open: 'Άνοιγμα της Δίνης', h_records: 'εγγραφές', h_empty: 'Δεν υπάρχουν ακόμη εγγραφές.',
     st_long_list: 'Μακρά λίστα', st_shortlist: 'Σύντομη λίστα', st_approached: 'Επαφή', st_negotiating: 'Διαπραγμάτευση', st_signed: 'Υπογραφή', st_rejected: 'Απόρριψη',
     k_briefs: 'Brief', k_pool: 'Στόπερ στο δείγμα επίδειξης', k_frozen: 'Παγωμένες προβλέψεις', k_sources: 'Καταχωρημένες πηγές', k_audit: 'Συμβάντα ελέγχου (πρόσφατα)', k_chain: 'Αλυσίδα ελέγχου', k_intact: 'Άθικτη', k_broken: 'Κατεστραμμένη',
-    map_title: 'Χάρτης πλατφόρμας', map_sub: 'Όλα τα εργαλεία, ομαδοποιημένα όπως στο μενού.', open: 'Άνοιγμα',
+    map_title: 'Χάρτης πλατφόρμας', map_sub: 'Κάθε ενότητα του μενού είναι ένα κουτί: συμπτύξτε το, καρφιτσώστε το ως πλωτό πάνελ ή σύρτε το από την κεφαλίδα.', open: 'Άνοιγμα',
     s_built: 'Έτοιμο', s_data: 'Χρειάζεται πραγματικά δεδομένα', s_script: 'Σεναριακή επίδειξη', s_unknown: 'Μη δηλωμένη κατάσταση',
     m_title: 'Οι αποστολές σας', m_none: 'Καμία αποστολή για αυτόν τον ρόλο.', unavail: 'Ορισμένα στοιχεία δεν είναι διαθέσιμα για αυτόν τον ρόλο.',
     notice: 'Όλα σε αυτόν τον χώρο εργασίας είναι συνθετικά δεδομένα επίδειξης. Ο οδηγός και η συνομιλία είναι σεναριακά, όχι ζωντανό μοντέλο AI. Οι βαθμολογίες πρόβλεψης δεν αποτελούν απόδειξη ότι η μέθοδος δουλεύει σε πραγματικά δεδομένα ποδοσφαίρου.',
@@ -75,6 +76,15 @@ const TOOL_BLURBS = {
   roleprofiles: { s: 'unknown', en: 'Role Profile Studio: describe what a position needs before the search starts.', el: 'Role Profile Studio: περιγράψτε τι χρειάζεται μια θέση πριν ξεκινήσει η αναζήτηση.' },
   opposition: { s: 'unknown', en: 'Opposition Pack: prepare a view of the opponents you will face.', el: 'Opposition Pack: προετοιμάστε μια εικόνα των αντιπάλων που θα αντιμετωπίσετε.' },
   coachevidence: { s: 'unknown', en: 'Coach Evidence Sheet: compare coaches side by side on recorded evidence.', el: 'Coach Evidence Sheet: συγκρίνετε προπονητές δίπλα-δίπλα με βάση καταγεγραμμένα στοιχεία.' },
+  alerts: { s: 'unknown', en: 'Rule-based checks that list the rows behind each alert.', el: 'Έλεγχοι βάσει κανόνων που δείχνουν τις γραμμές πίσω από κάθε ειδοποίηση.' },
+  succession: { s: 'unknown', en: 'Squad succession: who can replace whom.', el: 'Διαδοχή στο ρόστερ: ποιος μπορεί να αντικαταστήσει ποιον.' },
+  availability: { s: 'unknown', en: 'Club-approved player status: who set it, when, from which source.', el: 'Κατάσταση παικτών εγκεκριμένη από τη λέσχη: ποιος, πότε, από ποια πηγή.' },
+  pitch: { s: 'unknown', en: 'Layers over the pitch, one mark per player row.', el: 'Στρώματα πάνω στον αγωνιστικό χώρο, ένα σημάδι ανά παίκτη.' },
+  atlas: { s: 'unknown', en: 'Researched real data sources, coverage and licences.', el: 'Πραγματικές πηγές δεδομένων, κάλυψη και άδειες.' },
+  feeds: { s: 'unknown', en: 'Data feeds and their status.', el: 'Τροφοδοσίες δεδομένων και η κατάστασή τους.' },
+  bigpicture: { s: 'unknown', en: 'Real counts and titles flowing through the recruitment loop.', el: 'Πραγματικοί αριθμοί και τίτλοι μέσα στον κύκλο στρατολόγησης.' },
+  decisionroom: { s: 'unknown', en: 'Rule-based seats review one decision; a human approves the verdict.', el: 'Θέσεις βάσει κανόνων εξετάζουν μια απόφαση· άνθρωπος εγκρίνει την κρίση.' },
+  agents: { s: 'unknown', en: 'Agent work waiting for a human approval.', el: 'Εργασίες πρακτόρων που περιμένουν ανθρώπινη έγκριση.' },
   chat: { s: 'script', en: 'Scripted keyword assistant over this workspace. Not a language model.', el: 'Σεναριακός βοηθός λέξεων-κλειδιών πάνω στον χώρο εργασίας. Όχι γλωσσικό μοντέλο.' }
 };
 const STAGES_COL = { long_list: '#6EA8FF', shortlist: '#A78BFA', approached: '#F2B84B', negotiating: '#34D3B5', signed: '#5BE08A', rejected: '#FF6B6B' };
@@ -136,8 +146,8 @@ const charts = {
 };
 
 /* ---------- shell ---------- */
-const GROUP_ORDER = ['Start', 'Recruit', 'Decide', 'Data', 'Prove'];
-const GROUP_COL = { Start: 'teal', Recruit: 'blue', Decide: 'violet', Data: 'gold', Prove: 'green' };
+const GROUP_ORDER = ['Start', 'Recruit', 'Decide', 'Data', 'Agents', 'Prove'];
+const GROUP_COL = { Start: 'teal', Recruit: 'blue', Decide: 'violet', Data: 'gold', Agents: 'rose', Prove: 'green' };
 function navGroups() {
   const m = new Map(); [...NAV].sort((a, b) => a[2] - b[2]).forEach(n => { const g = n[3] || 'Other'; if (!m.has(g)) m.set(g, []); m.get(g).push(n); });
   const keys = [...m.keys()].sort((a, b) => { const ia = GROUP_ORDER.indexOf(a), ib = GROUP_ORDER.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
@@ -150,19 +160,20 @@ const logoHtml = `<a class="logo" href="#/home" aria-label="Pythia">
 function shell(route, inner) {
   const groups = navGroups(), coll = collapsedSet();
   const side = groups.map(([g, items]) => { const hasOn = items.some(n => n[0] === route), c = coll.has(g) && !hasOn;
-    return `<section class="grp ${c ? 'collapsed' : ''} gc-${GROUP_COL[g] || 'blue'}" data-g="${esc(g)}"><button class="gh" type="button" aria-expanded="${!c}"><span>${esc(I18N[lang]['g_' + g] || g)}</span><em></em></button><div class="gi">${items.map(([k, l]) => `<a class="nav ${k === route ? 'on' : ''}" href="#/${k}" data-k="${esc(k)}" data-n="${esc((navLabel(k, l) + ' ' + l).toLowerCase())}" title="${esc(navLabel(k, l))}"><i></i><span>${esc(navLabel(k, l))}</span></a>`).join('')}</div></section>`; }).join('');
+    return `<section class="grp ${c ? 'collapsed' : ''} gc-${GROUP_COL[g] || 'blue'}" data-g="${esc(g)}"><button class="gh" type="button" aria-expanded="${!c}"><span class="gt"><b>${esc(I18N[lang]['g_' + g] || g)}</b><small>${esc(PM.question(g))}</small></span><em></em></button><div class="gi">${items.map(([k, l]) => `<a class="nav ${k === route ? 'on' : ''}" href="#/${k}" data-k="${esc(k)}" data-n="${esc((navLabel(k, l) + ' ' + l).toLowerCase())}" title="${esc(navLabel(k, l))}">${PM.icon(k)}<span class="nt"><b>${esc(navLabel(k, l))}</b><small>${esc(PM.hint(k, TOOL_BLURBS[k]))}</small></span></a>`).join('')}</div></section>`; }).join('');
   const roleOpts = USERS.map(([id, n]) => `<option value="${id}" ${id === me() ? 'selected' : ''}>${esc(lang === 'el' ? (USER_EL[n] || n) : n)}</option>`).join('');
   $('#app').innerHTML = `<aside class="side">${logoHtml}<nav class="navs" id="navs">${side}<div class="nomatch" id="nomatch" hidden>${esc(t('nomatch'))}</div></nav><div class="sidefoot">${esc(t('foot'))}</div></aside>
   <main class="main" id="main"><header class="floatbar"><label class="searchbox"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input id="navq" type="search" autocomplete="off" placeholder="${esc(t('search'))}" aria-label="${esc(t('search'))}"><kbd>/</kbd></label>
-  <span class="grow"></span><button class="tbtn" id="about" type="button" title="${esc(t('aboutTip'))}">${esc(t('about'))}</button><label class="rolebox"><span>${esc(t('viewing'))}</span><select id="who" aria-label="${esc(t('viewing'))}">${roleOpts}</select></label>
+  <span class="grow"></span><button class="tbtn legendbtn" id="legendbtn" type="button" aria-haspopup="dialog" aria-expanded="false" title="${esc(PM.s('legend_t'))}"><i>?</i><span>${esc(PM.s('legend'))}</span></button><button class="tbtn" id="about" type="button" title="${esc(t('aboutTip'))}">${esc(t('about'))}</button><label class="rolebox"><span>${esc(t('viewing'))}</span><select id="who" aria-label="${esc(t('viewing'))}">${roleOpts}</select></label>
   <div class="seg" role="group" aria-label="Language"><button type="button" data-l="en" class="${lang === 'en' ? 'on' : ''}">EN</button><button type="button" data-l="el" class="${lang === 'el' ? 'on' : ''}">EL</button></div><span class="syn">${esc(t('synPill'))}</span></header><div class="page" id="page">${inner}</div></main>`;
   $('#who').onchange = (e) => { document.cookie = 'pythia_user=' + e.target.value + ';path=/'; render(); };
   document.querySelectorAll('.seg button').forEach(b => b.onclick = () => setLang(b.dataset.l));
   $('#about').onclick = () => openWelcome();
   document.querySelectorAll('.gh').forEach(b => b.onclick = () => { const s = b.parentElement, g = s.dataset.g, set = collapsedSet(), c = !s.classList.contains('collapsed'); s.classList.toggle('collapsed', c); b.setAttribute('aria-expanded', String(!c)); c ? set.add(g) : set.delete(g); ls.set('pythia_nav_collapsed', JSON.stringify([...set])); });
   const q = $('#navq'), filt = () => { const v = q.value.trim().toLowerCase(); let any = false; document.querySelectorAll('#navs .grp').forEach(s => { let vis = 0; s.querySelectorAll('.nav').forEach(a => { const m = !v || a.dataset.n.includes(v); a.classList.toggle('hide', !m); if (m) vis++; }); s.classList.toggle('hide', !vis); s.classList.toggle('searching', !!v); if (vis) any = true; }); $('#nomatch').hidden = any; };
-  q.oninput = filt; q.onkeydown = (e) => { if (e.key === 'Enter') { const a = document.querySelector('#navs .nav:not(.hide)'); if (a) { q.value = ''; location.hash = a.getAttribute('href'); } } else if (e.key === 'Escape') { q.value = ''; filt(); q.blur(); } };
+  q.oninput = () => { filt(); PM.settle(); }; q.onkeydown = (e) => { if (e.key === 'Enter') { const a = document.querySelector('#navs .nav:not(.hide)'); if (a) { q.value = ''; location.hash = a.getAttribute('href'); } } else if (e.key === 'Escape') { q.value = ''; filt(); q.blur(); } };
   document.documentElement.lang = lang;
+  PM.after(route);
 }
 function setLang(l) { if (l === lang) return; lang = l; ls.set('pythia_lang', l); if ($('#welcome')) openWelcome(true); render(); }
 const head = (t, s) => `<div class="top"><div><h1>${t}</h1><div class="sub">${s || ''}</div></div></div>`;
@@ -174,12 +185,13 @@ function openWelcome(keep) {
   w.className = 'welcome-wrap'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-label', t('w_title'));
   w.innerHTML = `<div class="welcome glass"><img class="wmark" src="/mark.svg" alt=""><div class="eyebrow">${esc(t('w_eyebrow'))}</div><h2>${esc(t('w_title'))}</h2><p class="wm">${esc(t('w_mission'))}</p>
   <ol class="princ">${[1, 2, 3].map(i => `<li><b>${esc(t('w_p' + i + 't'))}</b><span>${esc(t('w_p' + i))}</span></li>`).join('')}</ol>
-  <div class="warn">${esc(t('w_syn'))}</div><div class="wact"><div class="seg"><button type="button" data-l="en" class="${lang === 'en' ? 'on' : ''}">EN</button><button type="button" data-l="el" class="${lang === 'el' ? 'on' : ''}">EL</button></div><button class="btn" id="wgo" type="button">${esc(t('w_start'))}</button></div></div>`;
+  <div class="warn">${esc(t('w_syn'))}</div><div class="wact"><div class="seg"><button type="button" data-l="en" class="${lang === 'en' ? 'on' : ''}">EN</button><button type="button" data-l="el" class="${lang === 'el' ? 'on' : ''}">EL</button></div><button class="btn ghost" id="wreset" type="button">${esc(PM.s('fb_reset'))}</button><button class="btn" id="wgo" type="button">${esc(t('w_start'))}</button></div></div>`;
   const close = () => { ls.set('pythia_welcome_seen', '1'); w.remove(); document.removeEventListener('keydown', esc_); };
   const esc_ = (e) => { if (e.key === 'Escape') close(); };
   if (!keep) document.addEventListener('keydown', esc_); else document.addEventListener('keydown', esc_);
   w.querySelectorAll('.seg button').forEach(b => b.onclick = () => setLang(b.dataset.l));
   w.onclick = (e) => { if (e.target === w) close(); };
+  $('#wreset').onclick = () => PM.resetFloat();
   $('#wgo').onclick = close; $('#wgo').focus();
 }
 let welcomeChecked = false;
@@ -214,21 +226,23 @@ function heroFunnel(cv, v) {
   cv.onmousemove = (e) => { const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top; hover = dots.find(d => Math.hypot(d.x - mx, d.y - my) < 9) || null; if (hover) tip.show(`<b>${esc(hover.name)}</b><div>${esc(t('st_' + hover.stage))} · ${esc(hover.id)}</div>`, e.clientX, e.clientY); else tip.hide(); if (reduced()) draw(); };
   cv.onmouseleave = () => { hover = null; tip.hide(); if (reduced()) draw(); };
 }
+let heroHandle = null; // the reactor (if present) mounted in the Home hero; destroyed when we leave or redraw Home
 pages.home = async () => {
   const safe = (p) => api(p).catch(() => null);
   const [g, briefs, pl, a, v, led, src] = await Promise.all([safe('/guide'), safe('/briefs'), safe('/players'), safe('/audit'), safe('/vortex'), safe('/ledger'), safe('/sources')]);
   const kp = (key, val, cls) => val == null ? '' : `<div class="card kpi tile ${cls || ''}"><b class="cu" data-to="${val}">0</b><span>${esc(t(key))}</span></div>`;
   const chain = a ? `<div class="card kpi tile"><b class="chain ${a.verify.ok ? 'ok2' : 'bad2'}">${esc(a.verify.ok ? t('k_intact') : t('k_broken'))}</b><span>${esc(t('k_chain'))}</span></div>` : '';
   const total = v ? v.dots.length : 0, cnt = v ? Object.fromEntries(v.stages.map(s => [s, v.dots.filter(d => d.stage === s).length])) : {};
-  const hero = v ? `<section class="hero card"><div class="hero-txt"><div class="eyebrow">${esc(t('h_eyebrow'))}</div><h1>${esc(t('h_title'))}</h1><p>${esc(t('h_sub'))}</p><div class="chips">${v.stages.map(s => `<span class="chip" style="--c:${STAGES_COL[s]}"><i></i>${esc(t('st_' + s))} <b>${cnt[s]}</b></span>`).join('')}</div><a class="btn" href="#/vortex">${esc(t('h_open'))}</a></div><div class="hero-cv">${total ? '<canvas id="hv" aria-label="' + esc(t('h_title')) + '"></canvas>' : `<div class="sub chart-empty">${esc(t('h_empty'))}</div>`}</div></section>` : '';
-  const grp = navGroups().map(([gname, items]) => { const its = items.filter(n => n[0] !== 'home'); if (!its.length) return '';
-    return `<div class="mapgrp gc-${GROUP_COL[gname] || 'blue'}"><h3><i></i>${esc(I18N[lang]['g_' + gname] || gname)}</h3><div class="mapgrid">${its.map(([k, l]) => { const b = TOOL_BLURBS[k], st = b ? b.s : 'unknown', pill = { built: 'p-teal', data: 'p-gold', script: 'p-violet', unknown: 'p-grey' }[st];
-      return `<a class="card tool" href="#/${k}"><div class="tool-h"><b>${esc(navLabel(k, l))}</b><span class="pill ${pill}">${esc(t('s_' + (st === 'built' ? 'built' : st)))}</span></div><p>${esc(b ? b[lang] : (lang === 'el' ? 'Εργαλείο της πλατφόρμας.' : 'Platform tool.'))}</p><span class="go">${esc(t('open'))} →</span></a>`; }).join('')}</div></div>`; }).join('');
+  const reactor = !!(window.PY && PY.reactor && typeof PY.reactor.mount === 'function');
+  const hero = (v || reactor) ? `<section class="hero card"><div class="hero-txt"><div class="eyebrow">${esc(t('h_eyebrow'))}</div><h1>${esc(t('h_title'))}</h1><p>${esc(t('h_sub'))}</p><div class="chips">${(v ? v.stages : []).map(s => `<span class="chip" style="--c:${STAGES_COL[s]}"><i></i>${esc(t('st_' + s))} <b>${cnt[s]}</b></span>`).join('')}</div><a class="btn" href="#/vortex">${esc(t('h_open'))}</a></div><div class="hero-cv" id="hrx">${reactor ? '' : total ? '<canvas id="hv" aria-label="' + esc(t('h_title')) + '"></canvas>' : `<div class="sub chart-empty">${esc(t('h_empty'))}</div>`}</div></section>` : '';
   const roleName = g ? (lang === 'el' ? (ROLE_EL[g.role] || g.role) : g.role.replace('_', ' ')) : '';
   const miss = g ? `<section><h2 class="sec">${esc(t('m_title'))} <span class="pill p-blue">${esc(roleName)}</span></h2><div class="missions">${g.missions.map((m, i) => `<a class="card mission" href="${esc(m.href)}"><span class="n">${i + 1}</span>${esc(lang === 'el' ? (MISSION_EL[m.title] || m.title) : m.title)}</a>`).join('') || `<span class="sub">${esc(t('m_none'))}</span>`}</div></section>` : '';
   shell('home', `${hero}<div class="kpis">${kp('k_briefs', briefs && briefs.length)}${kp('k_pool', pl && pl.length)}${kp('k_frozen', led && led.frozen)}${kp('k_sources', src && src.length)}${kp('k_audit', a && a.events.length)}${chain}</div>
-  <section><h2 class="sec">${esc(t('map_title'))}</h2><div class="sub secsub">${esc(t('map_sub'))}</div>${grp}</section>${miss}<div class="banner">${esc(t('notice'))}</div>`);
-  const cv = $('#hv'); if (cv && v) heroFunnel(cv, v); countUp($('#page'));
+  <section><h2 class="sec">${esc(t('map_title'))}</h2><div class="sub secsub">${esc(t('map_sub'))}</div><div class="fboxes" id="pyboxes"></div></section>${miss}<div class="banner">${esc(t('notice'))}</div>`);
+  const hx = $('#hrx'); let mounted = false;
+  if (reactor && hx) { try { const h = PY.reactor.mount(hx, { lang }); if (h && typeof h.destroy === 'function') heroHandle = h; mounted = true; } catch (e) { console.warn('reactor mount failed, using the funnel', e); } }
+  if (!mounted && hx && v) { hx.innerHTML = total ? '<canvas id="hv" aria-label="' + esc(t('h_title')) + '"></canvas>' : `<div class="sub chart-empty">${esc(t('h_empty'))}</div>`; }
+  const cv = $('#hv'); if (cv && v && !mounted) heroFunnel(cv, v); countUp($('#page'));
 };
 pages.brief = async () => {
   const [briefs, targets, clubs] = await Promise.all([api('/briefs'), api('/targets'), api('/clubs')]);
@@ -366,10 +380,12 @@ pages.chat = async () => {
 async function render() {
   const r = (location.hash.replace('#/', '') || 'home'); const p = pages[r] || pages.home;
   tip.hide();
+  if (heroHandle) { try { heroHandle.destroy(); } catch { /* already gone */ } heroHandle = null; }
   try { await p(); } catch (e) { shell(r, `<div class="err">${esc(e.message)}</div>`); }
   maybeWelcome();
 }
 // Plug-in contract: files in public/js/pages/*.js call PY.register(key, label, order, group, asyncPageFn).
+if (window.PYM) PYM.ctx = () => ({ groups: navGroups(), label: navLabel, blurbs: TOOL_BLURBS, gcol: GROUP_COL, glabel: (g) => I18N[lang]['g_' + g] || g });
 window.PY = { $, esc, dt, syn, head, shell, api, state, msg, USERS, me, render, charts, tip, t, lang: () => lang, setLang,
   register(key, label, order, group, fn) { pages[key] = fn; if (!NAV.find(n => n[0] === key)) NAV.push([key, label, order, group]); } };
 (async () => {

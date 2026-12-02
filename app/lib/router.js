@@ -1,4 +1,5 @@
 'use strict';
+function safeDec(v) { try { return decodeURIComponent(v); } catch { const e = new Error('Bad request encoding'); e.status = 400; throw e; } }
 const { HttpError } = require('./util');
 const auth = require('./auth');
 const routes = [];
@@ -12,7 +13,7 @@ async function dispatch(req, url, body) {
     if (r.method !== req.method) continue;
     const m = r.re.exec(url.pathname); if (!m) continue;
     const user = auth.resolveUser(req); auth.require(user, r.perm);
-    const params = {}; r.keys.forEach((k, i) => params[k] = decodeURIComponent(m[i + 1]));
+    const params = {}; r.keys.forEach((k, i) => params[k] = safeDec(m[i + 1]));
     return r.handler({ user, tenant: user.tenant_id, params, query: Object.fromEntries(url.searchParams), body });
   }
   return undefined;

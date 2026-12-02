@@ -1,0 +1,154 @@
+/* Pythia motion + floating UI. Owned by the UI shell agent. Loaded after app.css. */
+:root{--rose:#F28BC0}
+.gc-rose{--gc:var(--rose)}
+
+/* aurora: slow ambient light behind everything */
+#app::before{content:"";position:absolute;inset:-25%;z-index:0;pointer-events:none;background:radial-gradient(38% 34% at 20% 30%,rgba(52,211,181,.12),transparent 70%),radial-gradient(34% 38% at 80% 18%,rgba(110,168,255,.11),transparent 70%),radial-gradient(40% 40% at 62% 86%,rgba(167,139,250,.11),transparent 70%),radial-gradient(24% 24% at 28% 82%,rgba(242,184,75,.06),transparent 70%);animation:pyaur 46s ease-in-out infinite alternate;will-change:transform}
+@keyframes pyaur{to{transform:translate3d(5%,3%,0) rotate(6deg) scale(1.08)}}
+.side{position:relative;z-index:1}.main{z-index:1}
+
+/* page entry: children rise one after another (class set only when the route changes) */
+.page.py-enter{animation:none}
+.py-enter>*{animation:pyin .55s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*55ms)}
+@keyframes pyin{from{opacity:0;transform:translateY(14px)}}
+
+/* cards: soft light that follows the pointer, small tilt on small cards */
+.card{position:relative}
+.card::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(240px circle at var(--lx,50%) var(--ly,50%),rgba(255,255,255,.075),transparent 70%)}
+.card.lit::before{opacity:1}
+.card[data-tilt]{transition:transform .12s ease-out;will-change:transform}
+
+/* ---------- menu ---------- */
+.navs{position:relative}
+.navs .nav{z-index:1;gap:10px;padding:7px 10px;overflow:hidden}
+.nav .ic{width:20px;height:20px;flex:0 0 20px;display:grid;place-items:center;color:var(--gc);opacity:.75;transition:opacity .2s,color .2s,filter .2s}
+.nav .ic svg{display:block;overflow:visible}
+.nav .nt{display:flex;flex-direction:column;min-width:0;line-height:1.2;flex:1}
+.nav .nt b{font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav .nt small{font-size:10.5px;color:var(--mut);opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.nav.on .nt b{color:var(--text)}
+.nav.on,.nav.on:hover{background:none;border-color:transparent;box-shadow:none}
+.nav:hover,.nav:focus-visible,.nav.hot{color:var(--text);background:linear-gradient(90deg,color-mix(in srgb,var(--gc) 16%,transparent),transparent);transform:translateX(3px)}
+.nav:hover .ic,.nav:focus-visible .ic,.nav.hot .ic,.nav.on .ic{opacity:1;color:var(--gc);filter:drop-shadow(0 0 5px color-mix(in srgb,var(--gc) 70%,transparent))}
+.nav{transition:background .15s,color .15s,transform .18s cubic-bezier(.3,1.5,.5,1)}
+.nav::after{content:"";position:absolute;inset:0;border-radius:12px;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(110px 30px at var(--mx,50%) 50%,color-mix(in srgb,var(--gc) 20%,transparent),transparent)}
+.nav:hover::after,.nav.hot::after{opacity:1}
+.gh{align-items:flex-start;padding:9px 10px 5px}
+.gh .gt{display:flex;flex-direction:column;gap:2px;min-width:0;text-align:left}
+.gh .gt b{font-weight:700;color:inherit}
+.gh .gt small{font:500 10.5px Inter,sans-serif;letter-spacing:0;text-transform:none;color:var(--gc);opacity:.85}
+.gh em{margin-top:5px}
+.grp .gh .gt b::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--gc);box-shadow:0 0 8px var(--gc);margin-right:7px;vertical-align:1px}
+/* gliding marker */
+.mk{position:absolute;left:0;right:2px;top:0;border-radius:12px;pointer-events:none;z-index:0;background:linear-gradient(90deg,color-mix(in srgb,var(--mc,#34D3B5) 22%,transparent),color-mix(in srgb,var(--mc,#34D3B5) 4%,transparent));box-shadow:0 0 22px -8px var(--mc,#34D3B5);transition:transform .5s cubic-bezier(.3,1.15,.4,1),height .3s}
+.mk::before{content:"";position:absolute;left:0;top:7px;bottom:7px;width:3px;border-radius:3px;background:var(--mc,#34D3B5);box-shadow:0 0 10px var(--mc,#34D3B5)}
+/* first opening */
+.mm-open .nav,.mm-open .gh{animation:mmin .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*32ms)}
+@keyframes mmin{from{opacity:0;transform:translateX(-14px)}}
+/* icon hovers: each matched to what the page is */
+.nav:hover .ic svg,.nav:focus-visible .ic svg,.nav.hot .ic svg{animation:mm-hop .7s ease-in-out infinite}
+.nav:is([data-k=scouting]):hover .ic svg,.nav:is([data-k=scouting]).hot .ic svg{animation:mm-sweep 1s ease-in-out infinite}
+.nav:is([data-k=vortex],[data-k=atlas]):hover .ic svg{animation:mm-spin 2.6s linear infinite}
+.nav:is([data-k=alerts]):hover .ic svg{transform-origin:50% 0;animation:mm-ring .6s ease-in-out infinite}
+.nav:is([data-k=ledger],[data-k=chat],[data-k=agents],[data-k=availability]):hover .ic svg{animation:mm-pulse .9s ease-in-out infinite}
+.nav:is([data-k=forecast],[data-k=succession]):hover .ic svg{transform-origin:50% 100%;animation:mm-grow .8s ease-in-out infinite}
+.nav:is([data-k=feeds]):hover .ic svg{animation:mm-flash .6s steps(2) infinite}
+.nav:is([data-k=brief],[data-k=coachevidence]):hover .ic svg{animation:mm-tilt .8s ease-in-out infinite}
+.nav:is([data-k=opposition]):hover .ic svg{transform-origin:0 100%;animation:mm-tilt .7s ease-in-out infinite alternate}
+.nav:is([data-k=roleprofiles]):hover .ic svg{animation:mm-nod .8s ease-in-out infinite}
+@keyframes mm-sweep{50%{transform:translate(2px,2px) rotate(10deg)}}
+@keyframes mm-spin{to{transform:rotate(360deg)}}
+@keyframes mm-ring{25%{transform:rotate(16deg)}75%{transform:rotate(-16deg)}}
+@keyframes mm-pulse{50%{transform:scale(1.2)}}
+@keyframes mm-hop{50%{transform:translateY(-2px)}}
+@keyframes mm-grow{50%{transform:scaleY(1.22)}}
+@keyframes mm-flash{50%{opacity:.35}}
+@keyframes mm-tilt{50%{transform:rotate(-9deg)}}
+@keyframes mm-nod{50%{transform:translateY(1.5px) scale(1.1)}}
+/* live badge */
+.live{margin-left:auto;font:700 10.5px Inter,sans-serif;font-variant-numeric:tabular-nums;color:var(--rose);background:color-mix(in srgb,var(--rose) 14%,transparent);border:1px solid color-mix(in srgb,var(--rose) 45%,transparent);border-radius:99px;padding:0 7px;line-height:17px;flex:0 0 auto;animation:livedot 2.2s infinite}
+.live.fl{animation:livefl .9s}
+@keyframes livedot{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--rose) 55%,transparent)}70%,100%{box-shadow:0 0 0 8px transparent}}
+@keyframes livefl{30%{background:var(--rose);color:#1a0612;transform:scale(1.25)}}
+
+/* ---------- state orbs ---------- */
+.orb{--oc:var(--mut);width:11px;height:11px;border-radius:50%;background:var(--oc);position:relative;flex:0 0 11px;display:inline-block}
+.orb::after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid var(--oc);opacity:0;pointer-events:none}
+.o-done{--oc:var(--green);box-shadow:0 0 9px color-mix(in srgb,var(--oc) 70%,transparent)}
+.o-needs{--oc:var(--gold)}.o-needs::after{animation:orbring 2s ease-out infinite}
+.o-watch{--oc:var(--violet);animation:orbhop 1.8s ease-in-out infinite}
+.o-wait{--oc:#8392A8;background:transparent;border:2px dashed var(--oc);animation:orbspin 6s linear infinite}
+.o-work{--oc:var(--teal);background:transparent;border:2px solid rgba(52,211,181,.25);border-top-color:var(--oc);animation:orbspin .9s linear infinite}
+.o-blocked{--oc:var(--red);animation:orbpulse 1.4s ease-in-out infinite}
+@keyframes orbring{0%{transform:scale(.8);opacity:.85}100%{transform:scale(2.3);opacity:0}}
+@keyframes orbhop{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-3.5px)}}
+@keyframes orbspin{to{transform:rotate(360deg)}}
+@keyframes orbpulse{50%{transform:scale(1.25);box-shadow:0 0 10px var(--oc)}}
+
+/* ---------- section boxes ---------- */
+.fboxes{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px;align-items:start}
+.fbox{position:relative;border:1px solid color-mix(in srgb,var(--gc) 32%,var(--line));border-radius:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--gc) 8%,rgba(14,22,38,.86)),rgba(14,22,38,.86));backdrop-filter:blur(16px);box-shadow:0 12px 34px -16px rgba(0,0,0,.6);overflow:hidden}
+.py-enter .fbox{animation:pyin .55s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*70ms)}
+.fb-h{display:flex;align-items:center;gap:10px;padding:10px 10px 10px 14px;cursor:grab;touch-action:none;user-select:none}
+.fb-h:active{cursor:grabbing}
+.fb-h:focus-visible{outline:2px solid var(--gc);outline-offset:-2px;border-radius:14px}
+.fb-dot{width:9px;height:9px;border-radius:50%;background:var(--gc);box-shadow:0 0 10px var(--gc);flex:0 0 9px}
+.fb-t{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.25}
+.fb-t b{font:700 11px Inter,sans-serif;letter-spacing:.13em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fb-t small{font-size:12px;color:var(--gc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fb-b{all:unset;box-sizing:border-box;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;cursor:pointer;color:var(--mut);transition:background .15s,color .15s,transform .2s}
+.fb-b:hover{background:rgba(255,255,255,.08);color:var(--text)}.fb-b:focus-visible{outline:2px solid var(--gc)}
+.fb-fold svg{transition:transform .2s}.fbox.c .fb-fold svg{transform:rotate(-90deg)}
+.fb-pin[aria-pressed=true]{color:var(--gc);background:color-mix(in srgb,var(--gc) 16%,transparent)}
+.fb-pin svg{transform:rotate(35deg)}.fb-pin[aria-pressed=true] svg{transform:rotate(0)}
+.fb-l{list-style:none;margin:0;padding:0 8px 8px;display:flex;flex-direction:column;gap:2px}
+.fbox.c .fb-l{display:none}
+.fbox:not(.c) .fb-l{animation:fbopen .28s ease both}
+@keyframes fbopen{from{opacity:0;transform:translateY(-6px)}}
+.fb-l a{display:flex;align-items:center;gap:11px;padding:7px 8px;border-radius:10px;text-decoration:none;color:var(--text);transition:background .15s,transform .15s}
+.fb-l a:hover,.fb-l a:focus-visible{background:color-mix(in srgb,var(--gc) 14%,transparent);transform:translateX(2px)}
+.fb-n{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.fb-n b{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fb-n small{font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* pinned: floating panels that start small and never sit on the page content */
+#pyfloat{position:fixed;inset:0;z-index:60;pointer-events:none}
+.fbox.pinned{position:fixed;width:298px;pointer-events:auto;box-shadow:0 18px 50px -12px rgba(0,0,0,.75),0 0 28px -12px var(--gc);z-index:1}
+.fbox.pinned.c{width:196px}
+.fbox.pinned.c .fb-t small{display:none}
+.fbox.pinned.c .fb-h{padding:7px 6px 7px 12px}
+.fbox.pinned .fb-l{max-height:min(56vh,420px);overflow:auto}
+.fbox.pinned.drag{z-index:5;box-shadow:0 26px 60px -10px rgba(0,0,0,.85),0 0 34px -8px var(--gc);cursor:grabbing}
+.py-pinned .main{padding-bottom:64px}
+
+/* ---------- legend ---------- */
+.legendbtn{display:inline-flex;align-items:center;gap:8px}
+.legendbtn i{width:17px;height:17px;border-radius:50%;background:var(--teal);color:#04141A;display:grid;place-items:center;font:800 11px/1 Inter,sans-serif;font-style:normal;animation:legping 3s infinite}
+@keyframes legping{0%{box-shadow:0 0 0 0 rgba(52,211,181,.55)}60%,100%{box-shadow:0 0 0 8px rgba(52,211,181,0)}}
+.legendpop{position:fixed;z-index:90;width:min(340px,calc(100vw - 16px));border-radius:16px;padding:16px 18px;box-shadow:0 24px 60px rgba(0,0,0,.65);animation:legpop .22s cubic-bezier(.2,.8,.2,1) both;transform-origin:top right}
+@keyframes legpop{from{opacity:0;transform:perspective(900px) rotateX(-14deg) scale(.94)}}
+.legendpop h3{font-size:14px;margin-bottom:10px}
+.legendpop ul{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:9px}
+.legendpop li{display:flex;gap:12px;align-items:flex-start}.legendpop li .orb{margin-top:3px}
+.legendpop li b{display:block;font-size:13px}.legendpop li small{display:block;color:var(--mut);font-size:12px;line-height:1.4}
+.legendpop p{margin:0 0 8px;font-size:12px;line-height:1.5;color:var(--mut)}.legendpop p:last-child{margin:0}
+
+/* hero: reactor container fills the same space as the funnel canvas */
+.hero-cv>*:not(canvas){max-width:100%}
+
+/* rail (narrow) mode: icons only */
+@media(max-width:1100px){
+  .side .nav .nt,.side .nav .live{display:none}
+  .nav .ic{opacity:.9}
+  .nav{justify-content:center}
+  .gh .gt small{display:none}
+}
+@media(max-width:760px){.legendbtn span{display:none}.fboxes{grid-template-columns:1fr}}
+
+@media(prefers-reduced-motion:reduce){
+  #app::before,.orb,.orb::after,.live,.legendbtn i,.mk,.mm-open .nav,.mm-open .gh,.py-enter>*,.py-enter .fbox,.fbox .fb-l,.legendpop,.nav .ic svg{animation:none!important;transition:none!important}
+  .nav:hover,.nav:focus-visible,.nav.hot,.fb-l a:hover{transform:none}
+  .card[data-tilt]{transform:none!important}
+}
+.wact .btn.ghost{border:1px solid var(--line)}
+.nav.on .nt small{color:var(--mut)}
+.fbox.pinned:not(.c){z-index:3}

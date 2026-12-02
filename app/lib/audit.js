@@ -10,6 +10,13 @@ function log(tenantId, actor, action, entity, entityId, payload) {
   q.run('INSERT INTO audit(ts,tenant_id,actor,action,entity,entity_id,payload,prev_hash,hash) VALUES(?,?,?,?,?,?,?,?,?)', ts, tenantId, actor, action, entity || null, entityId || null, body, prev_hash, hash);
   return hash;
 }
+const vcache = new Map();
+function verifyCached(tenantId) {
+  const top = q.get('SELECT MAX(seq) AS m, COUNT(*) AS n FROM audit WHERE tenant_id=?', tenantId) || {};
+  const key = top.m + ':' + top.n, hit = vcache.get(tenantId);
+  if (hit && hit.key === key) return hit.res;
+  const res = verify(tenantId); vcache.set(tenantId, { key, res }); return res;
+}
 function verify(tenantId) {
   let prev = 'GENESIS';
   for (const r of q.all('SELECT * FROM audit WHERE tenant_id=? ORDER BY seq', tenantId)) {
@@ -19,4 +26,4 @@ function verify(tenantId) {
   }
   return { ok: true };
 }
-module.exports = { log, verify };
+module.exports = { log, verify, verifyCached };

@@ -38,13 +38,13 @@ function register(router) {
     const restricted = q.all('SELECT name FROM sources WHERE tenant_id=? AND export_allowed=0', tenant).map(s => s.name);
     const rows = q.all("SELECT p.id,p.name,p.dob,p.position,ps.season,ps.minutes,ps.m_av90,ps.source_id FROM players p JOIN player_seasons ps ON ps.player_id=p.id WHERE p.tenant_id=? AND ps.source_id IN (SELECT id FROM sources WHERE tenant_id=? AND export_allowed=1)", tenant, tenant);
     audit.log(tenant, user.id, 'export.players', 'export', null, { rows: rows.length, withheld_sources: restricted });
-    return { exported_rows: rows.length, withheld_sources: restricted, withheld_note: 'Rows from sources whose licence does not allow export are excluded.', rows };
+    return { is_synthetic: true, exported_rows: rows.length, withheld_sources: restricted, withheld_note: 'Rows from sources whose licence does not allow export are excluded. Synthetic sample data: not real players.', rows };
   });
   // Vortex: one dot per real record in the DB, positioned by funnel stage.
   router.get('/vortex', 'pool.view', ({ tenant }) => {
-    const players = q.all("SELECT id,name FROM players WHERE tenant_id=? AND position='CB'", tenant);
+    const players = q.all("SELECT id,name FROM players WHERE tenant_id=? AND position='CB' AND id NOT LIKE 'sq\\_%' ESCAPE '\\'", tenant);
     const stage = Object.fromEntries(q.all('SELECT player_id,stage FROM funnel WHERE tenant_id=?', tenant).map(f => [f.player_id, f.stage]));
-    return { is_synthetic: true, stages: ['long_list', 'shortlist', 'approached', 'negotiating', 'signed', 'rejected'], dots: players.map(p => ({ id: p.id, name: p.name, stage: stage[p.id] || 'long_list' })) };
+    return { is_synthetic: true, stages: ['unassigned', 'long_list', 'shortlist', 'approached', 'negotiating', 'signed', 'rejected'], dots: players.map(p => ({ id: p.id, name: p.name, stage: stage[p.id] || 'unassigned' })) };
   });
 }
 module.exports = { register };

@@ -22,6 +22,11 @@ function register(router) {
     const rows = q.all(`SELECT source,source_id,dataset,competition,season,round,match_date,kickoff,home,away,home_goals,away_goals,status,has_events,licence,attribution FROM open_fixtures WHERE ${w.join(' AND ')} ORDER BY match_date DESC, id DESC LIMIT ?`, ...a, limit);
     return { ...LABEL, count: rows.length, rows };
   });
+  router.get('/open/people', 'feeds.view', ({ query }) => {
+    const limit = Math.min(500, Math.max(1, +query.limit || 100));
+    const rows = q.all('SELECT source,qid,label,birth_date,birth_precision,positions,citizenship,source_url,licence,attribution FROM open_people WHERE tenant_id=? ORDER BY qid LIMIT ?', T, limit).map(r => ({ ...r, positions: JSON.parse(r.positions) }));
+    return { ...LABEL, note: 'Identity records only (Wikidata, CC0). Birth dates with precision below 11 are not exact days.', count: rows.length, rows };
+  });
   router.get('/open/players', 'feeds.view', ({ query }) => {
     const w = ['tenant_id=?'], a = [T]; if (query.source) { w.push('source=?'); a.push(query.source); }
     const limit = Math.min(500, Math.max(1, +query.limit || 100));

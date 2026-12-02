@@ -74,6 +74,7 @@ function register(router) {
   });
   router.post('/briefs/:id/decisions', 'decision.write', ({ tenant, user, params, body }) => {
     must(params.id, tenant);
+    if (!q.get('SELECT 1 AS x FROM players WHERE id=? AND tenant_id=?', body.player_id, tenant)) throw new HttpError(404, 'Player not found');
     if (!DECISIONS.includes(body.state)) throw new HttpError(400, 'bad state');
     if (body.state === 'rejected' && !body.reason) throw new HttpError(422, 'A rejection needs a reason');
     const id = uid('d'); q.run('INSERT INTO decisions VALUES(?,?,?,?,?,?,?,?)', id, params.id, tenant, body.player_id, body.state, body.reason || null, user.id, now());

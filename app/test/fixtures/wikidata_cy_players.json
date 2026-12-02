@@ -1,0 +1,6 @@
+{"head":{"vars":["p","pLabel","dob","prec","posLabel"]},"results":{"bindings":[
+{"p":{"type":"uri","value":"http://www.wikidata.org/entity/Q900001"},"pLabel":{"type":"literal","value":"Test Player One"},"dob":{"type":"literal","value":"1995-03-04T00:00:00Z"},"prec":{"type":"literal","value":"11"},"posLabel":{"type":"literal","value":"midfielder"}},
+{"p":{"type":"uri","value":"http://www.wikidata.org/entity/Q900001"},"pLabel":{"type":"literal","value":"Test Player One"},"dob":{"type":"literal","value":"1995-03-04T00:00:00Z"},"prec":{"type":"literal","value":"11"},"posLabel":{"type":"literal","value":"forward"}},
+{"p":{"type":"uri","value":"http://www.wikidata.org/entity/Q900002"},"pLabel":{"type":"literal","value":"Q900002"},"dob":{"type":"literal","value":"2001-01-01T00:00:00Z"},"prec":{"type":"literal","value":"9"}},
+{"p":{"type":"uri","value":"http://www.wikidata.org/entity/Q900003"},"pLabel":{"type":"literal","value":"Test Player Three"}}
+]}}

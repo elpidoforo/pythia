@@ -16,6 +16,11 @@ CREATE INDEX open_fixtures_idx ON open_fixtures(tenant_id, match_date);
 CREATE TABLE open_player_matches (id INTEGER PRIMARY KEY AUTOINCREMENT, tenant_id TEXT NOT NULL, source TEXT NOT NULL, source_id TEXT NOT NULL, match_source_id TEXT NOT NULL, player_ref TEXT NOT NULL, player_name TEXT NOT NULL, team TEXT, minutes REAL NOT NULL, goals INTEGER NOT NULL DEFAULT 0, shots INTEGER NOT NULL DEFAULT 0, passes INTEGER NOT NULL DEFAULT 0, passes_completed INTEGER NOT NULL DEFAULT 0, tackles INTEGER NOT NULL DEFAULT 0, interceptions INTEGER NOT NULL DEFAULT 0, pressures INTEGER NOT NULL DEFAULT 0, licence TEXT NOT NULL, attribution TEXT NOT NULL, ingested_at TEXT NOT NULL, UNIQUE(tenant_id, source, source_id));
 CREATE INDEX open_pm_idx ON open_player_matches(tenant_id, source, player_ref);
 `);
+// Identity spine rows (Wikidata, CC0). Stored only in t_open, stamped with source + licence.
+migrate('feeds_002_people', `
+CREATE TABLE open_people (id INTEGER PRIMARY KEY AUTOINCREMENT, tenant_id TEXT NOT NULL, source TEXT NOT NULL, qid TEXT NOT NULL, label TEXT, birth_date TEXT, birth_precision INTEGER, positions TEXT NOT NULL DEFAULT '[]', citizenship TEXT, source_url TEXT, licence TEXT NOT NULL, attribution TEXT NOT NULL, ingested_at TEXT NOT NULL, UNIQUE(tenant_id, source, qid));
+CREATE INDEX open_people_idx ON open_people(tenant_id, source);
+`);
 
 // ---------- small helpers ----------
 function parseCSV(text) {
@@ -46,13 +51,13 @@ const clock = (s) => { if (s == null) return null; const m = /^(\d+):(\d+)/.exec
 const slug = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
 
 // Size-capped, time-limited text fetch using global fetch (or an injected one).
-async function fetchText(url, { fetch: f = globalThis.fetch, timeoutMs = 20000, maxBytes = 5e6, allowHosts } = {}) {
+async function fetchText(url, { fetch: f = globalThis.fetch, timeoutMs = 20000, maxBytes = 5e6, allowHosts, headers } = {}) {
   let u; try { u = new URL(url); } catch { throw new Error('Bad URL'); }
   if (u.protocol !== 'https:') throw new Error('Only https URLs are allowed');
   if (allowHosts && !allowHosts.includes(u.hostname)) throw new Error(`Host ${u.hostname} is not allowed for this feed`);
   const ac = new AbortController(); const t = setTimeout(() => ac.abort(), timeoutMs);
   try {
-    const res = await f(url, { signal: ac.signal, headers: { 'user-agent': 'pythia-feeds/0.1 (open-data client)', accept: 'text/plain,application/json,text/csv,*/*' } });
+    const res = await f(url, { signal: ac.signal, redirect: 'error', headers: { 'user-agent': 'pythia-feeds/0.1 (open-data client)', accept: 'text/plain,application/json,text/csv,*/*', ...(headers || {}) } });
     if (!res.ok) throw new Error(`HTTP ${res.status} for ${u.pathname}`);
     const len = Number(res.headers?.get?.('content-length') || 0);
     if (len && len > maxBytes) throw new Error(`Response too large (${len} bytes > cap ${maxBytes})`);
@@ -208,8 +213,8 @@ const upload = {
   },
   async ingest(tenant, { params = {} } = {}) {
     if (params.rights_confirmed !== true) throw new Error('rights_confirmed must be true: confirm you may use this data');
-    const label = String(params.source_label || '').trim(); if (!label) throw new Error('source_label is required');
-    const rows = this.parse(String(params.text || ''), String(params.format || '')); const c = counter();
+    const label = String(params.source_label || '').trim().slice(0, 120); if (!label) throw new Error('source_label is required');
+    const rows = this.parse(String(params.text || ''), String(params.format || '')).slice(0, 5000).map(r => (r && typeof r === 'object' ? Object.fromEntries(Object.entries(r).map(([k, v]) => [String(k).slice(0, 40), typeof v === 'string' ? v.slice(0, 120) : v])) : {})); const c = counter();
     const ds = 'upload:' + slug(label); const self = { id: this.id, licence: this.licence, attribution: `Supplied by user: ${label.slice(0, 120)}` };
     let skipped = 0;
     q.tx(() => { for (const r of rows) {
@@ -222,7 +227,67 @@ const upload = {
   },
 };
 
-const ADAPTERS = [statsbomb, openfootball, footballData, upload];
+
+// Wikidata identity spine: people with Cyprus citizenship who are association-football players. CC0.
+// Polite: identifying User-Agent, small pages, pause between pages, hard page cap. Never run live in this build.
+const WD_ENDPOINT = 'https://query.wikidata.org/sparql';
+const wdUserAgent = () => `pythia-feeds/0.1 (football recruitment research; contact: ${process.env.PYTHIA_CONTACT || 'set PYTHIA_CONTACT to a contact URL or email'})`;
+const wdQuery = (limit, offset) => `SELECT ?p ?pLabel ?dob ?prec ?posLabel WHERE {
+  ?p wdt:P27 wd:Q229 ; wdt:P106 wd:Q937857 .
+  OPTIONAL { ?p wdt:P569 ?dob . }
+  OPTIONAL { ?p p:P569/psv:P569/wikibase:timePrecision ?prec . }
+  OPTIONAL { ?p wdt:P413 ?pos . }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en,el,mul". }
+} ORDER BY ?p LIMIT ${limit} OFFSET ${offset}`;
+function upsertPerson(tenant, a, r) {
+  const ex = q.get('SELECT id,positions FROM open_people WHERE tenant_id=? AND source=? AND qid=?', tenant, a.id, r.qid);
+  const positions = [...new Set([...(ex ? JSON.parse(ex.positions) : []), ...r.positions])].sort(); // union: a person can span pages
+  q.run(`INSERT INTO open_people(tenant_id,source,qid,label,birth_date,birth_precision,positions,citizenship,source_url,licence,attribution,ingested_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(tenant_id,source,qid) DO UPDATE SET label=excluded.label,birth_date=COALESCE(excluded.birth_date,birth_date),birth_precision=COALESCE(excluded.birth_precision,birth_precision),positions=excluded.positions,citizenship=excluded.citizenship,source_url=excluded.source_url,licence=excluded.licence,attribution=excluded.attribution,ingested_at=excluded.ingested_at`,
+    tenant, a.id, r.qid, r.label ?? null, r.birth_date ?? null, r.birth_precision ?? null, JSON.stringify(positions), 'Cyprus', `https://www.wikidata.org/entity/${r.qid}`, a.licence, a.attribution, now());
+  return ex ? 'updated' : 'new';
+}
+const wikidata = {
+  id: 'wikidata', name: 'Wikidata: Cypriot footballers (identity)',
+  licence: 'CC0 1.0 for Wikidata structured data, as recorded in the Pythia source registry (seed/sources_registry.json, "vendor-described"). The licensing page was not re-fetched in this build (network blocked). Identity only: IDs and birth dates can be wrong or missing, especially for youth and lower-division players.',
+  termsUrl: 'https://www.wikidata.org/wiki/Wikidata:Licensing', attribution: 'Identity data: Wikidata (CC0).',
+  commercialUse: 'yes (CC0, per registry)', enabledByDefault: true, allowHosts: ['query.wikidata.org'],
+  note: 'Public SPARQL endpoint, read-only, 500 rows per page, at most PYTHIA_WIKIDATA_MAX_PAGES pages (default 3) per run, with a pause between pages. Set PYTHIA_CONTACT so the User-Agent carries a contact. Never run live in this build.',
+  params: { max_pages: '1-10, default 3', page_size: '50-500, default 500', delay_ms: 'pause between pages, default 1500' },
+  fetchText(url, o = {}) { return fetchText(url, { maxBytes: 5e6, timeoutMs: 45000, ...o, allowHosts: this.allowHosts, headers: { 'user-agent': wdUserAgent(), accept: 'application/sparql-results+json' } }); },
+  parse(text) { const j = JSON.parse(text); if (!j?.results || !Array.isArray(j.results.bindings)) throw new Error('Wikidata: expected SPARQL JSON results.bindings'); return j.results.bindings; },
+  // Pure: SPARQL bindings -> one record per QID (positions merged).
+  collapse(bindings) {
+    const by = new Map();
+    for (const b of bindings) {
+      const m = /\/(Q\d+)$/.exec(b.p?.value || ''); if (!m) continue;
+      const r = by.get(m[1]) || { qid: m[1], label: null, birth_date: null, birth_precision: null, positions: new Set() };
+      const lab = b.pLabel?.value; if (lab && lab !== m[1] && !r.label) r.label = lab;
+      const d = isoDate(b.dob?.value); if (d && !r.birth_date) { r.birth_date = d; r.birth_precision = b.prec ? +b.prec.value : null; }
+      const pos = b.posLabel?.value; if (pos && !/^Q\d+$/.test(pos)) r.positions.add(pos);
+      by.set(m[1], r);
+    }
+    return [...by.values()].map(r => ({ ...r, positions: [...r.positions] }));
+  },
+  async ingest(tenant, { fetch: f, params = {} } = {}) {
+    const maxPages = Math.max(1, Math.min(10, +params.max_pages || +process.env.PYTHIA_WIKIDATA_MAX_PAGES || 3));
+    const size = Math.max(50, Math.min(500, +params.page_size || 500));
+    const delay = params.delay_ms != null && Number.isFinite(+params.delay_ms) ? Math.min(5000, Math.max(500, +params.delay_ms)) : 1500;
+    const c = counter(); let pages = 0, lastFull = false;
+    for (let i = 0; i < maxPages; i++) {
+      const url = `${WD_ENDPOINT}?format=json&query=${encodeURIComponent(wdQuery(size, i * size))}`;
+      const rows = this.parse(await this.fetchText(url, { fetch: f })); pages++;
+      const people = this.collapse(rows);
+      q.tx(() => { for (const p of people) c.add(upsertPerson(tenant, this, p)); });
+      lastFull = rows.length >= size; if (!lastFull) break;
+      if (i < maxPages - 1 && delay) await new Promise(r => setTimeout(r, delay));
+    }
+    return { ...pick(c), detail: `${pages} page(s) of SPARQL results, ${c.rows} people${lastFull ? ' (page cap reached; more may exist)' : ''}` };
+  },
+};
+
+const ADAPTERS = [statsbomb, openfootball, footballData, upload, wikidata];
 const byId = (id) => ADAPTERS.find(a => a.id === id);
 function isEnabled(a) {
   const on = String(process.env.PYTHIA_FEEDS_ENABLE || '').split(',').map(s => s.trim()).filter(Boolean);
@@ -261,8 +326,9 @@ function describe(a, tenant = OPEN_TENANT) {
   const lastOk = q.get("SELECT finished FROM feed_runs WHERE tenant_id=? AND feed_id=? AND status='ok' ORDER BY started DESC LIMIT 1", tenant, a.id);
   const fx = q.get('SELECT COUNT(*) AS n, MIN(match_date) AS d0, MAX(match_date) AS d1, COUNT(DISTINCT dataset) AS ds, SUM(has_events) AS ev FROM open_fixtures WHERE tenant_id=? AND source=?', tenant, a.id);
   const pm = q.get('SELECT COUNT(*) AS n, COUNT(DISTINCT player_ref) AS players FROM open_player_matches WHERE tenant_id=? AND source=?', tenant, a.id);
+  const pe = q.get('SELECT COUNT(*) AS n FROM open_people WHERE tenant_id=? AND source=?', tenant, a.id);
   return { id: a.id, name: a.name, licence: a.licence, terms_url: a.termsUrl, attribution: a.attribution, commercial_use: a.commercialUse, enabled: isEnabled(a), note: a.note, params: a.params, is_synthetic: false, last_run: last || null, last_ok_at: lastOk?.finished || null,
-    coverage: { fixtures: fx.n, datasets: fx.ds, matches_with_events: fx.ev || 0, player_match_rows: pm.n, players: pm.players, date_from: fx.d0, date_to: fx.d1 } };
+    coverage: { fixtures: fx.n, datasets: fx.ds, matches_with_events: fx.ev || 0, player_match_rows: pm.n, players: pm.players, people: pe.n, date_from: fx.d0, date_to: fx.d1 } };
 }
 const listFeeds = (tenant) => ADAPTERS.map(a => describe(a, tenant));
 const listRuns = (tenant = OPEN_TENANT, limit = 50) => q.all('SELECT id,feed_id,started,finished,status,rows,rows_new,rows_updated,error,actor FROM feed_runs WHERE tenant_id=? ORDER BY started DESC, rowid DESC LIMIT ?', tenant, Math.min(200, Math.max(1, limit)));

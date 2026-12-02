@@ -109,7 +109,7 @@ test('official upload needs rights confirmation and label; skips bad rows; label
   const runs = (await call('/feeds/runs')).body.runs; assert.ok(!JSON.stringify(runs).includes('Cyprus Test A'));
 });
 test('GET /feeds lists adapters with licence, status and coverage', async () => {
-  const l = (await call('/feeds')).body; assert.strictEqual(l.feeds.length, 4); assert.strictEqual(l.is_synthetic, false);
+  const l = (await call('/feeds')).body; assert.strictEqual(l.feeds.length, 5); assert.strictEqual(l.is_synthetic, false);
   for (const f of l.feeds) { assert.ok(f.licence && f.attribution !== undefined && typeof f.enabled === 'boolean'); }
   const of = l.feeds.find(f => f.id === 'openfootball'); assert.strictEqual(of.coverage.fixtures, 3); assert.ok(['ok', 'error'].includes(of.last_run.status));
   assert.strictEqual(l.feeds.find(f => f.id === 'football_data').enabled, false);
