@@ -1,0 +1,39 @@
+{
+ "name": "Test League 2099/00",
+ "matches": [
+  {
+   "round": "Matchday 1",
+   "date": "2099-08-10",
+   "team1": "Alpha Test FC",
+   "team2": "Beta Test FC",
+   "score": {
+    "ft": [
+     2,
+     1
+    ],
+    "ht": [
+     1,
+     0
+    ]
+   }
+  },
+  {
+   "round": "Matchday 1",
+   "date": "2099-08-10",
+   "team1": "Gamma Test FC",
+   "team2": "Delta Test FC",
+   "score": {
+    "ft": [
+     0,
+     0
+    ]
+   }
+  },
+  {
+   "round": "Matchday 2",
+   "date": "2099-08-17",
+   "team1": "Beta Test FC",
+   "team2": "Gamma Test FC"
+  }
+ ]
+}

@@ -14,24 +14,222 @@ const syn = '<span class="syn">Synthetic sample</span>';
 let state = { brief: null, player: null };
 const pages = {};
 const msg = (el, e) => { el.innerHTML = e ? `<div class="err">${esc(e.message)}${e.data?.missing ? ' — missing: ' + e.data.missing.join(', ') : ''}${e.data?.reasons ? ' — ' + e.data.reasons.join('; ') : ''}</div>` : ''; };
-function shell(route, inner) {
-  $('#app').innerHTML = `<aside class="side"><img src="/logo_full.svg" alt="Pythia">${[...NAV].sort((a, b) => a[2] - b[2]).map(([k, l, , g]) => `<a class="nav ${k === route ? 'on' : ''}" href="#/${k}" title="${esc(g || '')}"><i></i><span>${l}</span></a>`).join('')}
-  <div style="margin-top:auto"><div class="sub">Viewing as</div><select id="who">${USERS.map(([id, n]) => `<option value="${id}" ${id === me() ? 'selected' : ''}>${n}</option>`).join('')}</select></div></aside><main class="main" id="main">${inner}</main>`;
-  $('#who').onchange = (e) => { document.cookie = 'pythia_user=' + e.target.value + ';path=/'; render(); };
-}
-const head = (t, s) => `<div class="top"><div><h1>${t}</h1><div class="sub">${s || ''}</div></div>${syn}</div>`;
-const dt = (s) => s ? new Date(s).toLocaleString() : '—';
 
-pages.home = async () => {
-  const [g, briefs, a] = await Promise.all([api('/guide'), api('/briefs'), api('/audit')]);
-  const pl = await api('/players');
-  shell('home', `${head('Welcome to Pythia', 'Independent football recruitment intelligence — concept build')}
-  <div class="card"><h3>Mission</h3><p>${esc(g.mission)}</p><div class="sub">${esc(g.note)}</div></div>
-  <div class="grid3"><div class="card kpi"><b>${briefs.length}</b><span>Briefs</span></div><div class="card kpi"><b>${pl.length}</b><span>Centre-backs in demo pool</span></div><div class="card kpi"><b>${a.verify.ok ? 'Intact' : 'BROKEN'}</b><span>Audit chain (${a.events.length} recent events)</span></div></div>
-  <div class="card"><h3>Your missions (${esc(g.role.replace('_', ' '))})</h3>${g.missions.map(m => `<p><a class="pill p-teal" href="${m.href}">${esc(m.title)}</a></p>`).join('') || '<span class="sub">None for this role.</span>'}</div>
-  <div class="banner">Everything in this workspace is synthetic demo data. The guide and chat are scripted, not a live AI model. Forecast scores shown are not evidence the method works on real football data.</div>`);
+/* ---------- storage + motion helpers ---------- */
+const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage blocked */ } } };
+const reduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; } };
+
+/* ---------- i18n (shell, menu, home, welcome only; page-internal strings stay English) ---------- */
+let lang = ls.get('pythia_lang') === 'el' ? 'el' : 'en';
+const I18N = {
+  en: {
+    search: 'Search pages…', nomatch: 'No page matches', viewing: 'Viewing as', about: 'About', aboutTip: 'Mission and principles', synPill: 'Synthetic sample', foot: 'Concept build · synthetic demo data',
+    g_Start: 'Start', g_Recruit: 'Recruit', g_Decide: 'Decide', g_Data: 'Data', g_Prove: 'Prove', g_Other: 'More',
+    w_eyebrow: 'Welcome to Pythia', w_title: 'Recruitment decisions you can check later', w_mission: 'Pythia helps a football club make recruitment decisions that can be reviewed afterwards: a locked brief, independent scouting, honest forecasts and a ledger that scores them.',
+    w_p1t: 'Checkable decisions', w_p1: 'Briefs are locked and versioned, and every action is logged.',
+    w_p2t: 'Independent scoring', w_p2: 'Scouts score before they see the model; big gaps go to arbitration.',
+    w_p3t: 'Forecasts abstain when evidence is thin', w_p3: 'No number is better than a made-up number, and the reason is shown.',
+    w_syn: 'Everything here is synthetic demo data. It shows how the workflow runs, not how well it predicts on real football.', w_start: 'Start exploring', w_close: 'Close',
+    h_eyebrow: 'Live from the workspace', h_title: 'Recruitment Vortex', h_sub: 'Each dot is one centre-back record from the demo pool, placed by funnel stage. The data is synthetic; the counts are live.', h_open: 'Open the full Vortex', h_records: 'records', h_empty: 'No records in the pool yet.',
+    st_long_list: 'Long list', st_shortlist: 'Shortlist', st_approached: 'Approached', st_negotiating: 'Negotiating', st_signed: 'Signed', st_rejected: 'Rejected',
+    k_briefs: 'Briefs', k_pool: 'Centre-backs in demo pool', k_frozen: 'Frozen forecasts', k_sources: 'Registered sources', k_audit: 'Audit events (recent)', k_chain: 'Audit chain', k_intact: 'Intact', k_broken: 'Broken',
+    map_title: 'Platform map', map_sub: 'Every registered tool, grouped like the menu.', open: 'Open',
+    s_built: 'Built', s_data: 'Needs real data', s_script: 'Scripted demo', s_unknown: 'Status not declared',
+    m_title: 'Your missions', m_none: 'No missions for this role.', unavail: 'Some figures are unavailable for this role.',
+    notice: 'Everything in this workspace is synthetic demo data. The guide and chat are scripted, not a live AI model. Forecast scores shown are not evidence the method works on real football data.',
+    c_none: 'No data to chart yet.'
+  },
+  el: {
+    search: 'Αναζήτηση σελίδων…', nomatch: 'Καμία σελίδα δεν ταιριάζει', viewing: 'Προβολή ως', about: 'Σχετικά', aboutTip: 'Αποστολή και αρχές', synPill: 'Συνθετικό δείγμα', foot: 'Πρότυπο έργο · συνθετικά δεδομένα επίδειξης',
+    g_Start: 'Έναρξη', g_Recruit: 'Στρατολόγηση', g_Decide: 'Απόφαση', g_Data: 'Δεδομένα', g_Prove: 'Απόδειξη', g_Other: 'Περισσότερα',
+    w_eyebrow: 'Καλώς ήρθατε στην Pythia', w_title: 'Αποφάσεις στρατολόγησης που μπορούν να ελεγχθούν', w_mission: 'Η Pythia βοηθά μια ποδοσφαιρική ομάδα να παίρνει αποφάσεις στρατολόγησης που μπορούν να αξιολογηθούν εκ των υστέρων: κλειδωμένο brief, ανεξάρτητο σκάουτινγκ, ειλικρινείς προβλέψεις και ένα μητρώο που τις βαθμολογεί.',
+    w_p1t: 'Ελέγξιμες αποφάσεις', w_p1: 'Τα brief κλειδώνουν και έχουν εκδόσεις, και κάθε ενέργεια καταγράφεται.',
+    w_p2t: 'Ανεξάρτητη βαθμολόγηση', w_p2: 'Οι σκάουτ βαθμολογούν πριν δουν το μοντέλο· οι μεγάλες διαφωνίες πάνε σε διαιτησία.',
+    w_p3t: 'Η πρόβλεψη δεν απαντά όταν τα στοιχεία δεν αρκούν', w_p3: 'Καλύτερα κανένας αριθμός παρά ένας επινοημένος, και εμφανίζεται ο λόγος.',
+    w_syn: 'Όλα εδώ είναι συνθετικά δεδομένα επίδειξης. Δείχνουν πώς λειτουργεί η ροή εργασίας, όχι πόσο καλά προβλέπει στο πραγματικό ποδόσφαιρο.', w_start: 'Ξεκινήστε', w_close: 'Κλείσιμο',
+    h_eyebrow: 'Ζωντανά από τον χώρο εργασίας', h_title: 'Δίνη Στρατολόγησης', h_sub: 'Κάθε κουκκίδα είναι μία εγγραφή στόπερ από το δείγμα επίδειξης, τοποθετημένη ανά στάδιο της χοάνης. Τα δεδομένα είναι συνθετικά· οι αριθμοί είναι ζωντανοί.', h_open: 'Άνοιγμα της Δίνης', h_records: 'εγγραφές', h_empty: 'Δεν υπάρχουν ακόμη εγγραφές.',
+    st_long_list: 'Μακρά λίστα', st_shortlist: 'Σύντομη λίστα', st_approached: 'Επαφή', st_negotiating: 'Διαπραγμάτευση', st_signed: 'Υπογραφή', st_rejected: 'Απόρριψη',
+    k_briefs: 'Brief', k_pool: 'Στόπερ στο δείγμα επίδειξης', k_frozen: 'Παγωμένες προβλέψεις', k_sources: 'Καταχωρημένες πηγές', k_audit: 'Συμβάντα ελέγχου (πρόσφατα)', k_chain: 'Αλυσίδα ελέγχου', k_intact: 'Άθικτη', k_broken: 'Κατεστραμμένη',
+    map_title: 'Χάρτης πλατφόρμας', map_sub: 'Όλα τα εργαλεία, ομαδοποιημένα όπως στο μενού.', open: 'Άνοιγμα',
+    s_built: 'Έτοιμο', s_data: 'Χρειάζεται πραγματικά δεδομένα', s_script: 'Σεναριακή επίδειξη', s_unknown: 'Μη δηλωμένη κατάσταση',
+    m_title: 'Οι αποστολές σας', m_none: 'Καμία αποστολή για αυτόν τον ρόλο.', unavail: 'Ορισμένα στοιχεία δεν είναι διαθέσιμα για αυτόν τον ρόλο.',
+    notice: 'Όλα σε αυτόν τον χώρο εργασίας είναι συνθετικά δεδομένα επίδειξης. Ο οδηγός και η συνομιλία είναι σεναριακά, όχι ζωντανό μοντέλο AI. Οι βαθμολογίες πρόβλεψης δεν αποτελούν απόδειξη ότι η μέθοδος δουλεύει σε πραγματικά δεδομένα ποδοσφαίρου.',
+    c_none: 'Δεν υπάρχουν ακόμη δεδομένα για γράφημα.'
+  }
+};
+const t = (k) => (I18N[lang] && I18N[lang][k]) ?? I18N.en[k] ?? k;
+const NAV_LABELS = { el: { home: 'Αρχική', brief: 'Δημιουργία Brief', scouting: 'Σκάουτινγκ', forecast: 'Πρόβλεψη & Τιμήματα', decisions: 'Χοάνη & Αποφάσεις', vortex: 'Δίνη Στρατολόγησης', sources: 'Πηγές & Δικαιώματα', ledger: 'Μητρώο Επικύρωσης', chat: 'Συνομιλία Pythia' } };
+const navLabel = (k, l) => (lang === 'el' && NAV_LABELS.el[k]) || l;
+const ROLE_EL = { sporting_director: 'Αθλητικός Διευθυντής', analyst: 'Αναλυτής', scout: 'Σκάουτ', head_coach: 'Προπονητής', admin: 'Διαχειριστής' };
+const USER_EL = { 'Sporting Director': 'Αθλητικός Διευθυντής', 'Analyst': 'Αναλυτής', 'Scout 1': 'Σκάουτ 1', 'Scout 2': 'Σκάουτ 2', 'Head Coach': 'Προπονητής', 'Admin': 'Διαχειριστής' };
+const MISSION_EL = { 'Lock your first brief': 'Κλειδώστε το πρώτο σας brief', 'Seal the club list': 'Σφραγίστε τη λίστα ομάδων', 'Review arbitration cases': 'Εξετάστε τις υποθέσεις διαιτησίας', 'Record a decision with a reason': 'Καταγράψτε μια απόφαση με αιτιολογία', 'Check data coverage': 'Ελέγξτε την κάλυψη δεδομένων', 'Run a destination forecast': 'Τρέξτε πρόβλεψη προορισμού', 'Freeze a forecast in the ledger': 'Παγώστε μια πρόβλεψη στο μητρώο', 'Score a player before seeing the model': 'Βαθμολογήστε έναν παίκτη πριν δείτε το μοντέλο', 'Flag a concern with an evidence label': 'Σημειώστε μια ανησυχία με ετικέτα τεκμηρίου', 'Review the shortlist': 'Εξετάστε τη σύντομη λίστα', 'Check source licences': 'Ελέγξτε τις άδειες των πηγών', 'Verify the audit chain': 'Επαληθεύστε την αλυσίδα ελέγχου' };
+// One-line purpose + honest status per known tool key. status: built | data (needs real data) | script
+const TOOL_BLURBS = {
+  brief: { s: 'built', en: 'Lock a recruitment brief, keep its versions and seal the club list.', el: 'Κλειδώστε ένα brief στρατολόγησης, κρατήστε εκδόσεις και σφραγίστε τη λίστα ομάδων.' },
+  scouting: { s: 'built', en: 'Scouts score before seeing the model; big gaps go to arbitration.', el: 'Οι σκάουτ βαθμολογούν πριν δουν το μοντέλο· τα μεγάλα χάσματα πάνε σε διαιτησία.' },
+  forecast: { s: 'data', en: 'Minutes-played forecast that abstains when evidence is thin, plus fee ranges.', el: 'Πρόβλεψη λεπτών συμμετοχής που απέχει όταν τα στοιχεία είναι λίγα, και εύρη τιμημάτων.' },
+  decisions: { s: 'built', en: 'Move players through the funnel with an owner and log every decision.', el: 'Μετακινήστε παίκτες στη χοάνη με υπεύθυνο και καταγράψτε κάθε απόφαση.' },
+  vortex: { s: 'built', en: 'Every centre-back record, placed by funnel stage.', el: 'Κάθε εγγραφή στόπερ, τοποθετημένη ανά στάδιο της χοάνης.' },
+  sources: { s: 'built', en: 'Source register, licence rights, coverage audit and export gating.', el: 'Μητρώο πηγών, δικαιώματα αδειών, έλεγχος κάλυψης και περιορισμοί εξαγωγής.' },
+  ledger: { s: 'data', en: 'Frozen forecasts scored against a baseline once outcomes mature; audit chain.', el: 'Παγωμένες προβλέψεις που βαθμολογούνται έναντι βάσης όταν ωριμάσουν τα αποτελέσματα· αλυσίδα ελέγχου.' },
+  roleprofiles: { s: 'unknown', en: 'Role Profile Studio: describe what a position needs before the search starts.', el: 'Role Profile Studio: περιγράψτε τι χρειάζεται μια θέση πριν ξεκινήσει η αναζήτηση.' },
+  opposition: { s: 'unknown', en: 'Opposition Pack: prepare a view of the opponents you will face.', el: 'Opposition Pack: προετοιμάστε μια εικόνα των αντιπάλων που θα αντιμετωπίσετε.' },
+  coachevidence: { s: 'unknown', en: 'Coach Evidence Sheet: compare coaches side by side on recorded evidence.', el: 'Coach Evidence Sheet: συγκρίνετε προπονητές δίπλα-δίπλα με βάση καταγεγραμμένα στοιχεία.' },
+  chat: { s: 'script', en: 'Scripted keyword assistant over this workspace. Not a language model.', el: 'Σεναριακός βοηθός λέξεων-κλειδιών πάνω στον χώρο εργασίας. Όχι γλωσσικό μοντέλο.' }
+};
+const STAGES_COL = { long_list: '#6EA8FF', shortlist: '#A78BFA', approached: '#F2B84B', negotiating: '#34D3B5', signed: '#5BE08A', rejected: '#FF6B6B' };
+
+/* ---------- tooltip + chart kit (dependency-free inline SVG) ---------- */
+const PAL = ['#34D3B5', '#6EA8FF', '#A78BFA', '#F2B84B', '#5BE08A', '#FF6B6B'];
+const tip = {
+  el: null,
+  show(html, x, y) { if (!this.el) { this.el = document.createElement('div'); this.el.className = 'pytip'; document.body.appendChild(this.el); } const e = this.el; e.innerHTML = html; e.style.display = 'block'; const w = e.offsetWidth, h = e.offsetHeight; e.style.left = Math.max(6, Math.min(innerWidth - w - 6, x + 14)) + 'px'; e.style.top = Math.max(6, Math.min(innerHeight - h - 6, y + 14)) + 'px'; },
+  hide() { if (this.el) this.el.style.display = 'none'; }
+};
+function wireTips(root) {
+  root.addEventListener('mousemove', (ev) => { const n = ev.target.closest && ev.target.closest('[data-tip]'); if (n && root.contains(n)) tip.show(n.getAttribute('data-tip'), ev.clientX, ev.clientY); else tip.hide(); });
+  root.addEventListener('mouseleave', () => tip.hide());
+}
+const fmtN = (v) => (typeof v === 'number' ? (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString() : String(Math.round(v * 100) / 100)) : String(v));
+const clip = (s, n) => { s = String(s ?? ''); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+const emptyChart = (el) => { el.innerHTML = `<div class="sub chart-empty">${esc(t('c_none'))}</div>`; };
+const charts = {
+  // data: [{label, value, color?}] -> horizontal bars
+  bar(el, data, o = {}) {
+    data = (data || []).filter(d => d && typeof d.value === 'number'); if (!data.length) return emptyChart(el);
+    const rowH = 28, W = 560, lw = o.labelWidth || 170, rw = 56, H = data.length * rowH + 6, max = Math.max(...data.map(d => d.value), 1);
+    const rows = data.map((d, i) => { const c = d.color || PAL[0], bw = Math.max(d.value > 0 ? 3 : 0, (W - lw - rw) * d.value / max), y = i * rowH + 4;
+      return `<g class="bar-row" data-tip="${esc(d.label)}: <b>${esc(fmtN(d.value))}${o.unit ? ' ' + esc(o.unit) : ''}</b>"><rect x="0" y="${y - 2}" width="${W}" height="${rowH - 2}" fill="transparent"/><text x="0" y="${y + 14}" class="ct">${esc(clip(d.label, 26))}</text><rect x="${lw}" y="${y + 3}" width="${W - lw - rw}" height="12" rx="6" class="ctrack"/><rect x="${lw}" y="${y + 3}" width="${bw}" height="12" rx="6" fill="${c}" class="cbar" style="animation-delay:${i * 50}ms"/><text x="${lw + bw + 8}" y="${y + 14}" class="ct cv">${esc(fmtN(d.value))}</text></g>`; }).join('');
+    el.innerHTML = `<svg class="ch" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(o.label || 'bar chart')}">${rows}</svg>`; wireTips(el);
+  },
+  // series: [{name, values:[n|null], color?}], o.labels: x labels
+  line(el, series, o = {}) {
+    series = (series || []).filter(s => s && (s.values || []).some(v => typeof v === 'number')); if (!series.length) return emptyChart(el);
+    const n = Math.max(...series.map(s => s.values.length)), W = 560, H = o.height || 210, L = 44, R = 14, T = 12, B = 30, labels = o.labels || Array.from({ length: n }, (_, i) => String(i + 1));
+    const all = series.flatMap(s => s.values.filter(v => typeof v === 'number')); let lo = Math.min(...all, o.zero === false ? Infinity : 0), hi = Math.max(...all); if (hi === lo) hi = lo + 1;
+    const x = (i) => n === 1 ? (L + (W - R)) / 2 : L + (W - L - R) * i / (n - 1), y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+    const grid = [0, 1, 2, 3].map(k => { const v = lo + (hi - lo) * k / 3; return `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" class="cgrid"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" class="ct">${esc(fmtN(v))}</text>`; }).join('');
+    const step = Math.ceil(n / 8), xl = labels.map((l, i) => i % step === 0 ? `<text x="${x(i)}" y="${H - 10}" text-anchor="middle" class="ct">${esc(clip(l, 10))}</text>` : '').join('');
+    const lines = series.map((s, si) => { const c = s.color || PAL[si % PAL.length]; let d = '', open = false; s.values.forEach((v, i) => { if (typeof v !== 'number') { open = false; return; } d += (open ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1); open = true; });
+      return `<path d="${d}" fill="none" stroke="${c}" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" class="cline"/>` + s.values.map((v, i) => typeof v === 'number' ? `<circle cx="${x(i)}" cy="${y(v)}" r="3.4" fill="${c}" stroke="#0C1320" stroke-width="1.5"/>` : '').join(''); }).join('');
+    const leg = series.map((s, si) => `<span class="lg"><i style="background:${s.color || PAL[si % PAL.length]}"></i>${esc(s.name)}</span>`).join('');
+    el.innerHTML = `<svg class="ch" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(o.label || 'line chart')}">${grid}${xl}${lines}<line class="cguide" x1="0" x2="0" y1="${T}" y2="${H - B}" style="display:none"/><rect class="chit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/></svg><div class="legend">${leg}</div>`;
+    const svg = el.querySelector('svg'), g = svg.querySelector('.cguide'), hit = svg.querySelector('.chit');
+    hit.addEventListener('mousemove', (ev) => { const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) * W / r.width; let i = n === 1 ? 0 : Math.round((px - L) / ((W - L - R) / (n - 1))); i = Math.max(0, Math.min(n - 1, i)); g.setAttribute('x1', x(i)); g.setAttribute('x2', x(i)); g.style.display = '';
+      tip.show(`<b>${esc(labels[i] ?? i + 1)}</b>` + series.map((s, si) => `<div><i class="dot" style="background:${s.color || PAL[si % PAL.length]}"></i>${esc(s.name)}: <b>${typeof s.values[i] === 'number' ? esc(fmtN(s.values[i])) : '—'}</b></div>`).join(''), ev.clientX, ev.clientY); });
+    hit.addEventListener('mouseleave', () => { g.style.display = 'none'; tip.hide(); });
+  },
+  // data: [{label, value, color?}]
+  donut(el, data, o = {}) {
+    data = (data || []).filter(d => d && typeof d.value === 'number' && d.value > 0); const tot = data.reduce((a, d) => a + d.value, 0); if (!tot) return emptyChart(el);
+    const R = 52, C = 2 * Math.PI * R; let off = 0;
+    const segs = data.map((d, i) => { const len = C * d.value / tot, c = d.color || PAL[i % PAL.length], s = `<circle cx="70" cy="70" r="${R}" fill="none" stroke="${c}" stroke-width="18" stroke-dasharray="${Math.max(0, len - (data.length > 1 ? 2 : 0)).toFixed(2)} ${(C - len + (data.length > 1 ? 2 : 0)).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 70 70)" class="cseg" data-tip="${esc(d.label)}: <b>${esc(fmtN(d.value))}</b> (${Math.round(100 * d.value / tot)}%)"/>`; off += len; return s; }).join('');
+    const leg = data.map((d, i) => `<div class="lgrow"><i style="background:${d.color || PAL[i % PAL.length]}"></i><span>${esc(clip(d.label, 24))}</span><b>${esc(fmtN(d.value))}</b></div>`).join('');
+    el.innerHTML = `<div class="donut"><svg viewBox="0 0 140 140" width="140" height="140" role="img" aria-label="${esc(o.label || 'donut chart')}"><circle cx="70" cy="70" r="${R}" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="18"/>${segs}<text x="70" y="68" text-anchor="middle" class="cc">${esc(fmtN(tot))}</text><text x="70" y="84" text-anchor="middle" class="ct">${esc(o.center || '')}</text></svg><div class="dleg">${leg}</div></div>`; wireTips(el);
+  },
+  sparkline(el, vals, o = {}) {
+    vals = (vals || []).filter(v => typeof v === 'number'); if (vals.length < 2) { el.innerHTML = ''; return; }
+    const W = o.width || 120, H = o.height || 30, p = 3, lo = Math.min(...vals), hi = Math.max(...vals), c = o.color || PAL[0], x = (i) => p + (W - 2 * p) * i / (vals.length - 1), y = (v) => hi === lo ? H / 2 : H - p - (H - 2 * p) * (v - lo) / (hi - lo);
+    const d = vals.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join('');
+    el.innerHTML = `<svg class="spark" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(o.label || 'trend')}"><path d="${d}L${x(vals.length - 1)} ${H}L${x(0)} ${H}Z" fill="${c}" opacity=".13"/><path d="${d}" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>${vals.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="${i === vals.length - 1 ? 3 : 5}" fill="${i === vals.length - 1 ? c : 'transparent'}" data-tip="${esc((o.labels && o.labels[i]) || '#' + (i + 1))}: <b>${esc(fmtN(v))}</b>"/>`).join('')}</svg>`; wireTips(el);
+  }
 };
 
+/* ---------- shell ---------- */
+const GROUP_ORDER = ['Start', 'Recruit', 'Decide', 'Data', 'Prove'];
+const GROUP_COL = { Start: 'teal', Recruit: 'blue', Decide: 'violet', Data: 'gold', Prove: 'green' };
+function navGroups() {
+  const m = new Map(); [...NAV].sort((a, b) => a[2] - b[2]).forEach(n => { const g = n[3] || 'Other'; if (!m.has(g)) m.set(g, []); m.get(g).push(n); });
+  const keys = [...m.keys()].sort((a, b) => { const ia = GROUP_ORDER.indexOf(a), ib = GROUP_ORDER.indexOf(b); return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib); });
+  return keys.map(k => [k, m.get(k)]);
+}
+const collapsedSet = () => { try { return new Set(JSON.parse(ls.get('pythia_nav_collapsed') || '[]')); } catch { return new Set(); } };
+const logoHtml = `<a class="logo" href="#/home" aria-label="Pythia">
+  <span class="logo-full"><img src="/logo_full.svg" alt="Pythia"><svg class="orbit" viewBox="0 0 760 200" aria-hidden="true"><g transform="translate(104 82)"><g class="orbit-spin"><circle r="52" fill="none" stroke="rgba(93,240,210,.25)" stroke-dasharray="3 7"/><circle cx="52" cy="0" r="5" fill="#5DF0D2"/></g></g></svg></span>
+  <span class="logo-mark"><img src="/mark.svg" alt="Pythia"><svg class="orbit" viewBox="0 0 200 200" aria-hidden="true"><g transform="translate(104 82)"><g class="orbit-spin"><circle cx="52" cy="0" r="6" fill="#5DF0D2"/></g></g></svg></span></a>`;
+function shell(route, inner) {
+  const groups = navGroups(), coll = collapsedSet();
+  const side = groups.map(([g, items]) => { const hasOn = items.some(n => n[0] === route), c = coll.has(g) && !hasOn;
+    return `<section class="grp ${c ? 'collapsed' : ''} gc-${GROUP_COL[g] || 'blue'}" data-g="${esc(g)}"><button class="gh" type="button" aria-expanded="${!c}"><span>${esc(I18N[lang]['g_' + g] || g)}</span><em></em></button><div class="gi">${items.map(([k, l]) => `<a class="nav ${k === route ? 'on' : ''}" href="#/${k}" data-k="${esc(k)}" data-n="${esc((navLabel(k, l) + ' ' + l).toLowerCase())}" title="${esc(navLabel(k, l))}"><i></i><span>${esc(navLabel(k, l))}</span></a>`).join('')}</div></section>`; }).join('');
+  const roleOpts = USERS.map(([id, n]) => `<option value="${id}" ${id === me() ? 'selected' : ''}>${esc(lang === 'el' ? (USER_EL[n] || n) : n)}</option>`).join('');
+  $('#app').innerHTML = `<aside class="side">${logoHtml}<nav class="navs" id="navs">${side}<div class="nomatch" id="nomatch" hidden>${esc(t('nomatch'))}</div></nav><div class="sidefoot">${esc(t('foot'))}</div></aside>
+  <main class="main" id="main"><header class="floatbar"><label class="searchbox"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input id="navq" type="search" autocomplete="off" placeholder="${esc(t('search'))}" aria-label="${esc(t('search'))}"><kbd>/</kbd></label>
+  <span class="grow"></span><button class="tbtn" id="about" type="button" title="${esc(t('aboutTip'))}">${esc(t('about'))}</button><label class="rolebox"><span>${esc(t('viewing'))}</span><select id="who" aria-label="${esc(t('viewing'))}">${roleOpts}</select></label>
+  <div class="seg" role="group" aria-label="Language"><button type="button" data-l="en" class="${lang === 'en' ? 'on' : ''}">EN</button><button type="button" data-l="el" class="${lang === 'el' ? 'on' : ''}">EL</button></div><span class="syn">${esc(t('synPill'))}</span></header><div class="page" id="page">${inner}</div></main>`;
+  $('#who').onchange = (e) => { document.cookie = 'pythia_user=' + e.target.value + ';path=/'; render(); };
+  document.querySelectorAll('.seg button').forEach(b => b.onclick = () => setLang(b.dataset.l));
+  $('#about').onclick = () => openWelcome();
+  document.querySelectorAll('.gh').forEach(b => b.onclick = () => { const s = b.parentElement, g = s.dataset.g, set = collapsedSet(), c = !s.classList.contains('collapsed'); s.classList.toggle('collapsed', c); b.setAttribute('aria-expanded', String(!c)); c ? set.add(g) : set.delete(g); ls.set('pythia_nav_collapsed', JSON.stringify([...set])); });
+  const q = $('#navq'), filt = () => { const v = q.value.trim().toLowerCase(); let any = false; document.querySelectorAll('#navs .grp').forEach(s => { let vis = 0; s.querySelectorAll('.nav').forEach(a => { const m = !v || a.dataset.n.includes(v); a.classList.toggle('hide', !m); if (m) vis++; }); s.classList.toggle('hide', !vis); s.classList.toggle('searching', !!v); if (vis) any = true; }); $('#nomatch').hidden = any; };
+  q.oninput = filt; q.onkeydown = (e) => { if (e.key === 'Enter') { const a = document.querySelector('#navs .nav:not(.hide)'); if (a) { q.value = ''; location.hash = a.getAttribute('href'); } } else if (e.key === 'Escape') { q.value = ''; filt(); q.blur(); } };
+  document.documentElement.lang = lang;
+}
+function setLang(l) { if (l === lang) return; lang = l; ls.set('pythia_lang', l); if ($('#welcome')) openWelcome(true); render(); }
+const head = (t, s) => `<div class="top"><div><h1>${t}</h1><div class="sub">${s || ''}</div></div></div>`;
+const dt = (s) => s ? new Date(s).toLocaleString() : '—';
+
+/* ---------- welcome pop-up ---------- */
+function openWelcome(keep) {
+  let w = $('#welcome'); if (!w) { w = document.createElement('div'); w.id = 'welcome'; document.body.appendChild(w); }
+  w.className = 'welcome-wrap'; w.setAttribute('role', 'dialog'); w.setAttribute('aria-modal', 'true'); w.setAttribute('aria-label', t('w_title'));
+  w.innerHTML = `<div class="welcome glass"><img class="wmark" src="/mark.svg" alt=""><div class="eyebrow">${esc(t('w_eyebrow'))}</div><h2>${esc(t('w_title'))}</h2><p class="wm">${esc(t('w_mission'))}</p>
+  <ol class="princ">${[1, 2, 3].map(i => `<li><b>${esc(t('w_p' + i + 't'))}</b><span>${esc(t('w_p' + i))}</span></li>`).join('')}</ol>
+  <div class="warn">${esc(t('w_syn'))}</div><div class="wact"><div class="seg"><button type="button" data-l="en" class="${lang === 'en' ? 'on' : ''}">EN</button><button type="button" data-l="el" class="${lang === 'el' ? 'on' : ''}">EL</button></div><button class="btn" id="wgo" type="button">${esc(t('w_start'))}</button></div></div>`;
+  const close = () => { ls.set('pythia_welcome_seen', '1'); w.remove(); document.removeEventListener('keydown', esc_); };
+  const esc_ = (e) => { if (e.key === 'Escape') close(); };
+  if (!keep) document.addEventListener('keydown', esc_); else document.addEventListener('keydown', esc_);
+  w.querySelectorAll('.seg button').forEach(b => b.onclick = () => setLang(b.dataset.l));
+  w.onclick = (e) => { if (e.target === w) close(); };
+  $('#wgo').onclick = close; $('#wgo').focus();
+}
+let welcomeChecked = false;
+function maybeWelcome() { if (welcomeChecked) return; welcomeChecked = true; if (!ls.get('pythia_welcome_seen')) openWelcome(); }
+addEventListener('keydown', (e) => { if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '')) { const q = $('#navq'); if (q) { e.preventDefault(); q.focus(); } } });
+
+/* ---------- Home ---------- */
+function countUp(root) {
+  root.querySelectorAll('.cu').forEach(el => { const to = Number(el.dataset.to); if (!isFinite(to)) return; if (reduced() || to === 0) { el.textContent = to.toLocaleString(); return; } const t0 = performance.now(), D = 900;
+    (function f(now) { if (!document.contains(el)) return; const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3); el.textContent = Math.round(to * e).toLocaleString(); if (k < 1) requestAnimationFrame(f); })(t0); });
+}
+function heroFunnel(cv, v) {
+  const ctx = cv.getContext('2d'), main = v.stages.filter(s => s !== 'rejected'), by = {}; v.stages.forEach(s => by[s] = []);
+  v.dots.forEach(d => (by[d.stage] || (by[d.stage] = [])).push(d));
+  const dots = []; v.stages.forEach(s => by[s].forEach((d, i) => dots.push({ ...d, a: (i * 2.399963) % 6.283, r0: 0.3 + 0.7 * ((i * 37 % 100) / 100), k: v.stages.indexOf(s) })));
+  let W = 0, H = 0, tt = 0, hover = null, raf = 0; const dpr = Math.min(2, devicePixelRatio || 1);
+  const geo = () => { const top = H * 0.05, bh = (H * 0.9) / main.length, hw = (i) => W * 0.30 * (1 - i * 0.15); return { top, bh, hw }; };
+  const place = (d) => { const g = geo(), isRej = d.stage === 'rejected', i = main.indexOf(d.stage);
+    if (isRej) { const cx = W * 0.86, cy = H * 0.74, rr = W * 0.08 * d.r0; const an = d.a + tt * 0.5; return [cx + Math.cos(an) * rr, cy + Math.sin(an) * rr * 0.4, 0.5 + 0.5 * Math.sin(an)]; }
+    const cx = W * 0.5, cy = g.top + g.bh * (i + 0.5), rx = (g.hw(i) + g.hw(i + 1)) / 2 * 0.92 * d.r0, an = d.a + tt * (0.35 + i * 0.12); return [cx + Math.cos(an) * rx, cy + Math.sin(an) * g.bh * 0.26 * d.r0, 0.5 + 0.5 * Math.sin(an)]; };
+  const draw = () => { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); const g = geo();
+    main.forEach((s, i) => { const y0 = g.top + g.bh * i, y1 = y0 + g.bh, c = STAGES_COL[s], cx = W * 0.5, a = g.hw(i), b = g.hw(i + 1);
+      ctx.beginPath(); ctx.moveTo(cx - a, y0 + 3); ctx.lineTo(cx + a, y0 + 3); ctx.lineTo(cx + b, y1 - 3); ctx.lineTo(cx - b, y1 - 3); ctx.closePath();
+      const gr = ctx.createLinearGradient(0, y0, 0, y1); gr.addColorStop(0, c + '26'); gr.addColorStop(1, c + '0D'); ctx.fillStyle = gr; ctx.fill(); ctx.strokeStyle = c + '66'; ctx.lineWidth = 1; ctx.stroke();
+      ctx.fillStyle = '#93A1B5'; ctx.font = '12px Inter, sans-serif'; ctx.textAlign = 'left'; const lab = t('st_' + s), lw = ctx.measureText(lab).width; ctx.fillText(lab, 10, y0 + g.bh / 2 + 4);
+      ctx.fillStyle = c; ctx.font = '700 14px Montserrat, Inter, sans-serif'; ctx.fillText(String(by[s].length), 10 + lw + 8, y0 + g.bh / 2 + 5); });
+    if (v.stages.includes('rejected')) { const cx = W * 0.86, cy = H * 0.74, rr = W * 0.1; ctx.beginPath(); ctx.ellipse(cx, cy, rr, rr * 0.42, 0, 0, 7); ctx.fillStyle = '#FF6B6B14'; ctx.fill(); ctx.strokeStyle = '#FF6B6B55'; ctx.stroke(); ctx.fillStyle = '#93A1B5'; ctx.font = '12px Inter, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(t('st_rejected') + ' · ' + by.rejected.length, cx, cy + rr * 0.42 + 18); }
+    dots.forEach(d => { const [x, y, z] = place(d); d.x = x; d.y = y; const c = STAGES_COL[d.stage] || '#fff', h = hover === d; ctx.globalAlpha = h ? 0.3 : 0.14 * (0.5 + z); ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, h ? 11 : 7, 0, 7); ctx.fill(); ctx.globalAlpha = h ? 1 : 0.55 + 0.4 * z; ctx.beginPath(); ctx.arc(x, y, h ? 5 : 2.6 + z * 1.2, 0, 7); ctx.fill(); }); ctx.globalAlpha = 1; };
+  const size = () => { W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); draw(); };
+  const loop = () => { if (!document.contains(cv)) return; tt += 0.006; draw(); raf = requestAnimationFrame(loop); };
+  size(); if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (document.contains(cv)) size(); }).observe(cv); if (!reduced()) raf = requestAnimationFrame(loop);
+  cv.onmousemove = (e) => { const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top; hover = dots.find(d => Math.hypot(d.x - mx, d.y - my) < 9) || null; if (hover) tip.show(`<b>${esc(hover.name)}</b><div>${esc(t('st_' + hover.stage))} · ${esc(hover.id)}</div>`, e.clientX, e.clientY); else tip.hide(); if (reduced()) draw(); };
+  cv.onmouseleave = () => { hover = null; tip.hide(); if (reduced()) draw(); };
+}
+pages.home = async () => {
+  const safe = (p) => api(p).catch(() => null);
+  const [g, briefs, pl, a, v, led, src] = await Promise.all([safe('/guide'), safe('/briefs'), safe('/players'), safe('/audit'), safe('/vortex'), safe('/ledger'), safe('/sources')]);
+  const kp = (key, val, cls) => val == null ? '' : `<div class="card kpi tile ${cls || ''}"><b class="cu" data-to="${val}">0</b><span>${esc(t(key))}</span></div>`;
+  const chain = a ? `<div class="card kpi tile"><b class="chain ${a.verify.ok ? 'ok2' : 'bad2'}">${esc(a.verify.ok ? t('k_intact') : t('k_broken'))}</b><span>${esc(t('k_chain'))}</span></div>` : '';
+  const total = v ? v.dots.length : 0, cnt = v ? Object.fromEntries(v.stages.map(s => [s, v.dots.filter(d => d.stage === s).length])) : {};
+  const hero = v ? `<section class="hero card"><div class="hero-txt"><div class="eyebrow">${esc(t('h_eyebrow'))}</div><h1>${esc(t('h_title'))}</h1><p>${esc(t('h_sub'))}</p><div class="chips">${v.stages.map(s => `<span class="chip" style="--c:${STAGES_COL[s]}"><i></i>${esc(t('st_' + s))} <b>${cnt[s]}</b></span>`).join('')}</div><a class="btn" href="#/vortex">${esc(t('h_open'))}</a></div><div class="hero-cv">${total ? '<canvas id="hv" aria-label="' + esc(t('h_title')) + '"></canvas>' : `<div class="sub chart-empty">${esc(t('h_empty'))}</div>`}</div></section>` : '';
+  const grp = navGroups().map(([gname, items]) => { const its = items.filter(n => n[0] !== 'home'); if (!its.length) return '';
+    return `<div class="mapgrp gc-${GROUP_COL[gname] || 'blue'}"><h3><i></i>${esc(I18N[lang]['g_' + gname] || gname)}</h3><div class="mapgrid">${its.map(([k, l]) => { const b = TOOL_BLURBS[k], st = b ? b.s : 'unknown', pill = { built: 'p-teal', data: 'p-gold', script: 'p-violet', unknown: 'p-grey' }[st];
+      return `<a class="card tool" href="#/${k}"><div class="tool-h"><b>${esc(navLabel(k, l))}</b><span class="pill ${pill}">${esc(t('s_' + (st === 'built' ? 'built' : st)))}</span></div><p>${esc(b ? b[lang] : (lang === 'el' ? 'Εργαλείο της πλατφόρμας.' : 'Platform tool.'))}</p><span class="go">${esc(t('open'))} →</span></a>`; }).join('')}</div></div>`; }).join('');
+  const roleName = g ? (lang === 'el' ? (ROLE_EL[g.role] || g.role) : g.role.replace('_', ' ')) : '';
+  const miss = g ? `<section><h2 class="sec">${esc(t('m_title'))} <span class="pill p-blue">${esc(roleName)}</span></h2><div class="missions">${g.missions.map((m, i) => `<a class="card mission" href="${esc(m.href)}"><span class="n">${i + 1}</span>${esc(lang === 'el' ? (MISSION_EL[m.title] || m.title) : m.title)}</a>`).join('') || `<span class="sub">${esc(t('m_none'))}</span>`}</div></section>` : '';
+  shell('home', `${hero}<div class="kpis">${kp('k_briefs', briefs && briefs.length)}${kp('k_pool', pl && pl.length)}${kp('k_frozen', led && led.frozen)}${kp('k_sources', src && src.length)}${kp('k_audit', a && a.events.length)}${chain}</div>
+  <section><h2 class="sec">${esc(t('map_title'))}</h2><div class="sub secsub">${esc(t('map_sub'))}</div>${grp}</section>${miss}<div class="banner">${esc(t('notice'))}</div>`);
+  const cv = $('#hv'); if (cv && v) heroFunnel(cv, v); countUp($('#page'));
+};
 pages.brief = async () => {
   const [briefs, targets, clubs] = await Promise.all([api('/briefs'), api('/targets'), api('/clubs')]);
   const b = briefs.find(x => x.id === state.brief) || briefs[0]; if (b) state.brief = b.id;
@@ -131,8 +329,11 @@ pages.sources = async () => {
   shell('sources', `${head('Sources & Rights', 'Unknown licence terms are treated as not exportable.')}
   <div class="card"><h3>Source register</h3><table><tr><th>Source</th><th>Kind</th><th>Commercial use</th><th>Export</th><th>Renewal</th><th></th></tr>${src.map(s => `<tr><td>${esc(s.name)}<div class="sub">${esc(s.notes || '')}</div></td><td>${s.kind}</td><td>${esc(s.commercial_use)}</td><td>${s.export_allowed ? '<span class="pill p-teal">allowed</span>' : '<span class="pill p-red">restricted</span>'}</td><td>${esc(s.renewal_date || '—')}</td><td><button class="btn ghost del" data-s="${s.id}">Delete</button></td></tr>`).join('')}</table>
   <div class="form" style="margin-top:12px"><label>Name<input id="sn"></label><label>Kind<select id="sk"><option>licensed</option><option>club-owned</option><option>open</option><option>scraped</option></select></label><button class="btn" id="sa">Add (export off by default)</button></div><div id="e1"></div></div>
+  <div class="grid2"><div class="card"><h3>Source rights at a glance</h3><div id="ch_rights"></div></div><div class="card"><h3>Players per competition</h3><div id="ch_cov"></div></div></div>
   <div class="grid2"><div class="card"><h3>Coverage auditor</h3><p class="sub">${esc(cov.note)}</p><table><tr><th>Competition</th><th>Players</th><th>≥900 min seasons</th></tr>${cov.rows.map(r => `<tr><td>${esc(r.name)}</td><td>${r.players}</td><td>${r.with_900 || 0}</td></tr>`).join('')}</table></div>
   <div class="card"><h3>Club-owned export</h3><p class="sub">Only rows from exportable sources. Restricted sources are named and withheld.</p><button class="btn" id="ex">Run export</button><div id="exo"></div><h3 style="margin-top:14px">Identity resolver</h3><p class="sub">Unmatched or ambiguous records are held, never guessed. Held now: ${held.length}</p><div class="form"><label>Name<input id="in" value="Player A1"></label><label>DOB<input id="id"></label><button class="btn ghost" id="ir">Resolve</button></div><div id="iro"></div></div></div>`);
+  charts.donut($('#ch_rights'), [{ label: 'Export allowed', value: src.filter(x => x.export_allowed).length, color: '#34D3B5' }, { label: 'Export restricted', value: src.filter(x => !x.export_allowed).length, color: '#FF6B6B' }], { center: 'sources', label: 'Sources by export rights' });
+  charts.bar($('#ch_cov'), cov.rows.map(r => ({ label: r.name, value: r.players })), { unit: 'players', label: 'Players per competition' });
   document.querySelectorAll('.del').forEach(b => b.onclick = async () => { try { await api('/sources/' + b.dataset.s, null, 'DELETE'); render(); } catch (e) { msg($('#e1'), e); } });
   $('#sa').onclick = async () => { try { await api('/sources', { name: $('#sn').value, kind: $('#sk').value }); render(); } catch (e) { msg($('#e1'), e); } };
   $('#ex').onclick = async () => { try { const x = await api('/export/players'); $('#exo').innerHTML = `<p>${x.exported_rows} rows exported. Withheld sources: ${x.withheld_sources.map(esc).join(', ') || 'none'}.</p>`; } catch (e) { msg($('#exo'), e); } };
@@ -142,10 +343,16 @@ pages.sources = async () => {
 pages.ledger = async () => {
   const [l, a] = await Promise.all([api('/ledger'), api('/audit')]);
   shell('ledger', `${head('Validation Ledger', 'Frozen forecasts are scored against a baseline once outcomes mature.')}
-  <div class="grid3"><div class="card kpi"><b>${l.frozen}</b><span>Frozen forecasts</span></div><div class="card kpi"><b>${l.matured}</b><span>Matured outcomes (${l.destination_clubs} clubs)</span></div><div class="card kpi"><b>${l.releasable ? 'Yes' : 'No'}</b><span>Release gate met</span></div></div>
+  <div class="grid3"><div class="card kpi"><b>${l.frozen}</b><span>Frozen forecasts</span><div id="sp_fz"></div></div><div class="card kpi"><b>${l.matured}</b><span>Matured outcomes (${l.destination_clubs} clubs)</span></div><div class="card kpi"><b>${l.releasable ? 'Yes' : 'No'}</b><span>Release gate met</span></div></div>
   <div class="card"><h3>Scores</h3>${l.scores ? `<p>Brier model ${l.scores.brier_model} vs baseline ${l.scores.brier_baseline} · interval coverage ${l.scores.interval_coverage} (target 0.80–0.98 for nominal 0.90)</p>` : `<p class="sub">${esc(l.scores_note)}</p>`}<p class="sub">Gate: ≥${l.gate.min_matured} matured outcomes, ≥${l.gate.min_dest_clubs} destination clubs, coverage ${l.gate.coverage_lo}–${l.gate.coverage_hi}. This is our proposal, not an industry standard.</p></div>
+  <div class="grid2"><div class="card"><h3>Predicted vs outcome minutes</h3><div id="ch_pred"></div><p class="sub">Frozen forecasts in order of freezing. Outcome stays empty until recorded; unknown is never plotted as zero.</p></div><div class="card"><h3>Recent audit events by action</h3><div id="ch_aud"></div></div></div>
   <div class="card"><h3>Entries</h3><table><tr><th>Frozen</th><th>Player → Club</th><th>Predicted</th><th>Outcome</th><th></th></tr>${l.entries.map(e => `<tr><td>${dt(e.frozen_at)}<div class="hash">${e.hash.slice(0, 16)}…</div></td><td>${e.player_id} → ${e.dest_club_id}</td><td>${e.predicted} (${e.interval[0]}–${e.interval[1]})</td><td>${e.outcome_minutes ?? 'pending'}</td><td>${e.outcome_minutes == null ? `<input class="om" data-i="${e.id}" type="number" style="width:80px" placeholder="min"> <button class="btn ghost ob" data-i="${e.id}">Record</button>` : ''}</td></tr>`).join('')}</table></div>
   <div class="card"><h3>Audit chain: ${a.verify.ok ? '<span class="pill p-teal">intact</span>' : '<span class="pill p-red">BROKEN at ' + a.verify.brokenAt + '</span>'}</h3><table>${a.events.slice(0, 15).map(e => `<tr><td>${e.seq}</td><td>${dt(e.ts)}</td><td>${esc(e.actor)}</td><td>${esc(e.action)}</td><td class="hash">${e.hash.slice(0, 12)}</td></tr>`).join('')}</table></div>`);
+  const es = [...l.entries].sort((x, y) => String(x.frozen_at).localeCompare(String(y.frozen_at)));
+  charts.sparkline($('#sp_fz'), es.map(e => e.predicted), { labels: es.map((e, i) => 'Forecast #' + (i + 1)), label: 'Predicted minutes trend' });
+  charts.line($('#ch_pred'), [{ name: 'Predicted', values: es.map(e => e.predicted), color: '#34D3B5' }, { name: 'Outcome', values: es.map(e => e.outcome_minutes ?? null), color: '#F2B84B' }], { labels: es.map((e, i) => '#' + (i + 1)), label: 'Predicted versus outcome minutes' });
+  const byAct = {}; a.events.forEach(e => { byAct[e.action] = (byAct[e.action] || 0) + 1; });
+  charts.donut($('#ch_aud'), Object.entries(byAct).sort((x, y) => y[1] - x[1]).slice(0, 6).map(([k, v]) => ({ label: k, value: v })), { center: 'events', label: 'Audit events by action' });
   document.querySelectorAll('.ob').forEach(b => b.onclick = async () => { try { await api(`/ledger/${b.dataset.i}/outcome`, { minutes: $(`.om[data-i="${b.dataset.i}"]`).value }); render(); } catch (e) { alert(e.message); } });
 };
 
@@ -155,12 +362,15 @@ pages.chat = async () => {
   $('#cs').onclick = send; $('#cm').onkeydown = (e) => { if (e.key === 'Enter') send(); };
 };
 
+
 async function render() {
   const r = (location.hash.replace('#/', '') || 'home'); const p = pages[r] || pages.home;
+  tip.hide();
   try { await p(); } catch (e) { shell(r, `<div class="err">${esc(e.message)}</div>`); }
+  maybeWelcome();
 }
 // Plug-in contract: files in public/js/pages/*.js call PY.register(key, label, order, group, asyncPageFn).
-window.PY = { $, esc, dt, syn, head, shell, api, state, msg, USERS, me, render,
+window.PY = { $, esc, dt, syn, head, shell, api, state, msg, USERS, me, render, charts, tip, t, lang: () => lang, setLang,
   register(key, label, order, group, fn) { pages[key] = fn; if (!NAV.find(n => n[0] === key)) NAV.push([key, label, order, group]); } };
 (async () => {
   try { const list = await (await fetch('/js/pages.json')).json(); for (const f of list) await new Promise(r => { const sc = document.createElement('script'); sc.src = '/js/pages/' + f; sc.onload = sc.onerror = r; document.body.appendChild(sc); }); } catch {}

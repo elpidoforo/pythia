@@ -1,0 +1,32 @@
+// TOOLS A / Coach Evidence Sheet. No automated verdict; scores only with >= 2 independent sources.
+(function () {
+  if (!document.getElementById('toolsA-css')) { const l = document.createElement('link'); l.id = 'toolsA-css'; l.rel = 'stylesheet'; l.href = '/css/toolsA.css'; document.head.appendChild(l); }
+  const { $, esc, api, msg, syn } = PY;
+  const ui = { a: null, b: null, crit: null };
+  const bar = (c) => `<div class="ta-str ${c.independent_sources < 2 ? 'low' : ''}" title="${c.independent_sources} independent source(s)">${[0, 1, 2, 3].map(i => `<i class="${i < c.independent_sources ? 'f' : ''}"></i>`).join('')}</div>`;
+  const cell = (c, key) => `<td class="cell ${ui.crit === key ? 'on' : ''}" data-k="${key}">${typeof c.score === 'number' ? `<div class="ta-score">${c.score.toFixed(1)} <span class="mut small">/ 5</span></div>` : '<div class="ta-score na">insufficient</div>'}${bar(c)}
+    <div class="small mut">${c.independent_sources} independent source${c.independent_sources === 1 ? '' : 's'} · ${c.observations.length} obs</div>${c.insufficient_reason ? `<div class="small" style="color:var(--gold);margin-top:3px">${esc(c.insufficient_reason)}</div>` : ''}<div style="margin-top:5px">${c.labels.map(l => `<span class="pill p-violet" style="margin-right:3px;font-size:10px">${esc(l)}</span>`).join('')}</div></td>`;
+  const detail = (k, a, b, canW) => { const col = (s) => `<div class="card" style="flex:1"><h3>${esc(s.coach.name)}</h3>${s.criteria.find(c => c.key === k).observations.map(o => `<div class="ta-obs"><div class="tx">${esc(o.observation)}</div><div class="meta"><span class="pill p-violet">${esc(o.evidence_label)}</span><span class="mut small">source ${esc(o.source_ref)}</span>${o.rating != null ? `<span class="pill">rating ${o.rating}/5</span>` : '<span class="pill p-grey">no rating</span>'}${o.evidence_label === 'unknown' ? '<span class="pill p-gold">does not count</span>' : ''}${canW ? `<button class="btn ghost del" data-o="${o.id}">Delete</button>` : ''}</div></div>`).join('') || '<div class="sub">No observations for this criterion.</div>'}</div>`; return `<div class="row">${col(a)}${col(b)}</div>`; };
+  PY.register('coachevidence', 'Coach Evidence', 35, 'Prove', async () => {
+    const [list, meta] = await Promise.all([api('/coach-evidence'), api('/coach-evidence/meta')]);
+    const canW = !['u_s1', 'u_s2', 'u_hc', 'u_ad'].includes(PY.me());
+    if (list.length < 2) { PY.shell('coachevidence', PY.head('Coach Evidence Sheet', 'Add at least two coaches to compare') + `<div class="card"><div class="form"><label>Name<input id="cn"></label><button class="btn" id="cb">Add</button></div><div id="e0"></div></div>`); $('#cb').onclick = async () => { try { await api('/coach-evidence', { name: $('#cn').value }); PY.render(); } catch (e) { msg($('#e0'), e); } }; return; }
+    if (!list.find(c => c.id === ui.a)) ui.a = list[0].id; if (!list.find(c => c.id === ui.b) || ui.b === ui.a) ui.b = list.find(c => c.id !== ui.a).id;
+    const cmp = await api(`/coach-evidence/compare?a=${ui.a}&b=${ui.b}`), A = cmp.a, B = cmp.b;
+    const opts = (cur) => list.map(c => `<option value="${c.id}" ${c.id === cur ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
+    PY.shell('coachevidence', `<div class="top"><div><h1>Coach Evidence Sheet</h1><div class="sub">Structured observations on head coaches and candidates. A criterion is scored only with at least two independent sources.</div></div>${A.is_synthetic || B.is_synthetic ? syn : ''}</div>
+    <div class="ta-wrap"><div class="ta-nov"><b style="color:var(--text)">No automated verdict.</b> ${esc(meta.verdict_note.replace('No automated verdict. ', ''))} ${esc(A.rule)}</div>
+    <div class="ta-bar"><label class="sub">Left <select id="sa">${opts(ui.a)}</select></label><label class="sub">Right <select id="sb">${opts(ui.b)}</select></label><span class="grow"></span>${canW ? '<input id="cn" placeholder="New coach name" size="16"><button class="btn ghost" id="cb">Add coach</button>' : ''}</div>
+    <div class="card"><table class="ta-grid"><tr><th>Criterion</th><th>${esc(A.coach.name)}</th><th>${esc(B.coach.name)}</th></tr>${A.criteria.map((c, i) => `<tr><td>${esc(c.label)}</td>${cell(c, c.key)}${cell(B.criteria[i], c.key)}</tr>`).join('')}</table>
+      <div class="ta-legend" style="justify-content:flex-start"><span><i style="background:#34D3B5"></i>Evidence strength: independent sources (full bar = ${meta.strength_cap})</span><span><i style="background:#F2B84B"></i>Fewer than two: no score</span></div></div>
+    <div id="det">${ui.crit ? `<h3 style="margin:0 0 8px">${esc(A.criteria.find(c => c.key === ui.crit).label)}: observations</h3>` + detail(ui.crit, A, B, canW) : '<div class="sub">Select a criterion cell to read the observations behind it.</div>'}</div>
+    ${canW ? `<div class="card"><h3>Add observation</h3><div class="form"><label>Coach<select id="fc">${opts(ui.a)}</select></label><label>Criterion<select id="fk">${meta.criteria.map(c => `<option value="${c.key}">${esc(c.label)}</option>`).join('')}</select></label><label style="flex:1;min-width:220px">Observation<input id="fo"></label>
+      <label>Evidence label<select id="fe">${meta.labels.map(l => `<option>${esc(l)}</option>`).join('')}</select></label><label>Source ref<input id="fs" size="14"></label><label>Rating 1-5 (optional)<input id="fr" type="number" min="1" max="5" style="width:70px"></label><button class="btn" id="fa">Add</button></div><div id="e1"></div></div>` : ''}</div>`);
+    $('#sa').onchange = (e) => { ui.a = e.target.value; PY.render(); }; $('#sb').onchange = (e) => { ui.b = e.target.value; PY.render(); };
+    document.querySelectorAll('td.cell').forEach(td => td.onclick = () => { ui.crit = td.dataset.k; PY.render(); });
+    const go = (fn, el) => async () => { try { await fn(); PY.render(); } catch (e) { msg($(el), e); } };
+    if ($('#cb')) $('#cb').onclick = go(() => api('/coach-evidence', { name: $('#cn').value }), '#e1');
+    if ($('#fa')) $('#fa').onclick = go(() => api(`/coach-evidence/${$('#fc').value}/observations`, { criterion: $('#fk').value, observation: $('#fo').value, evidence_label: $('#fe').value, source_ref: $('#fs').value, rating: $('#fr').value || null }), '#e1');
+    document.querySelectorAll('.del').forEach(b => b.onclick = async () => { try { await api('/coach-evidence/observations/' + b.dataset.o, null, 'DELETE'); PY.render(); } catch (e) { alert(e.message); } });
+  });
+})();

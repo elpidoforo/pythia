@@ -4,9 +4,11 @@
   "private": true,
   "description": "Pythia: independent football recruitment-intelligence platform (concept build, synthetic demo data)",
   "type": "commonjs",
-  "engines": { "node": ">=22.5" },
+  "engines": {
+    "node": ">=22.5"
+  },
   "scripts": {
     "start": "node --no-warnings server.js",
-    "test": "node --no-warnings --test test/platform.test.js"
+    "test": "node --no-warnings --test test/platform.test.js test/toolsB.test.js test/feeds.test.js test/toolsA.test.js"
   }
 }

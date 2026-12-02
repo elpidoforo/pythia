@@ -1,0 +1,4 @@
+date,home,away,home_goals,away_goals,round
+2099-09-01,Cyprus Test A,Cyprus Test B,3,0,1
+2099-09-08,Cyprus Test B,Cyprus Test C,,,2
+,Missing,Date,1,1,3

@@ -2,11 +2,11 @@
 const { q } = require('./db');
 const { HttpError } = require('./util');
 const PERMS = {
-  sporting_director: ['brief.write', 'brief.lock', 'clublist.seal', 'pool.view', 'player.view', 'forecast.view', 'fees.view', 'video.view', 'decision.write', 'decision.view', 'ledger.view', 'rights.view', 'export', 'later.view'],
-  analyst: ['brief.write', 'clublist.seal', 'pool.view', 'pool.edit', 'player.view', 'forecast.view', 'fees.view', 'video.view', 'video.clip', 'decision.view', 'ledger.view', 'ledger.freeze', 'rights.view', 'export', 'later.view'],
-  scout: ['pool.view', 'player.view', 'video.view', 'video.score', 'video.clip', 'decision.view'],
-  head_coach: ['pool.view', 'player.view', 'video.view', 'decision.view', 'later.view'],
-  admin: ['rights.view', 'rights.manage', 'users.manage', 'ledger.view', 'export', 'decision.view'],
+  sporting_director: ['brief.write', 'brief.lock', 'clublist.seal', 'pool.view', 'player.view', 'forecast.view', 'fees.view', 'video.view', 'decision.write', 'decision.view', 'ledger.view', 'rights.view', 'export', 'later.view', 'roleprofile.view', 'roleprofile.write', 'roleprofile.lock', 'opposition.view', 'opposition.write', 'coach.view', 'coach.write', 'alerts.view', 'alerts.ack', 'alerts.manage', 'squad.view', 'squad.edit', 'availability.view', 'availability.edit', 'pitch.view', 'feeds.view'],
+  analyst: ['brief.write', 'clublist.seal', 'pool.view', 'pool.edit', 'player.view', 'forecast.view', 'fees.view', 'video.view', 'video.clip', 'decision.view', 'ledger.view', 'ledger.freeze', 'rights.view', 'export', 'later.view', 'roleprofile.view', 'roleprofile.write', 'opposition.view', 'opposition.write', 'coach.view', 'coach.write', 'alerts.view', 'alerts.ack', 'alerts.manage', 'squad.view', 'squad.edit', 'availability.view', 'pitch.view', 'feeds.view', 'feeds.run'],
+  scout: ['pool.view', 'player.view', 'video.view', 'video.score', 'video.clip', 'decision.view', 'roleprofile.view', 'alerts.view', 'pitch.view'],
+  head_coach: ['pool.view', 'player.view', 'video.view', 'decision.view', 'later.view', 'roleprofile.view', 'opposition.view', 'alerts.view', 'alerts.ack', 'squad.view', 'availability.view', 'availability.edit', 'pitch.view'],
+  admin: ['rights.view', 'rights.manage', 'users.manage', 'ledger.view', 'export', 'decision.view', 'alerts.view', 'feeds.view', 'feeds.run'],
 };
 function resolveUser(req) {
   const hdr = req.headers['x-pythia-user'] || (/(?:^|;\s*)pythia_user=([^;]+)/.exec(req.headers.cookie || '') || [])[1];

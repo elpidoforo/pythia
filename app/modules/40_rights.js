@@ -3,7 +3,14 @@
 const { q, migrate } = require('../lib/db'); const { uid, now, HttpError } = require('../lib/util'); const audit = require('../lib/audit');
 migrate('rights_001', `CREATE TABLE identity_queue (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, source_id TEXT NOT NULL, raw_name TEXT NOT NULL, raw_dob TEXT, candidate_player_id TEXT, status TEXT NOT NULL, ts TEXT NOT NULL);`);
 function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, ''); }
+const fs = require('node:fs'), path = require('node:path');
 function register(router) {
+  // Reference registry of REAL data sources researched on 2 Dec 2026 (not workspace data, not synthetic). Read-only.
+  router.get('/registry', 'rights.view', () => {
+    const f = path.join(__dirname, '..', 'seed', 'sources_registry.json');
+    const rows = JSON.parse(fs.readFileSync(f, 'utf8'));
+    return { checked_on: '2026-12-02', note: 'Terms were read only where the page could be opened; everything else is unknown. Cyprus coverage "confirmed" means fixtures/competition data seen, not events, video or tracking.', rows };
+  });
   router.get('/sources', 'rights.view', ({ tenant }) => q.all('SELECT * FROM sources WHERE tenant_id=?', tenant));
   router.post('/sources', 'rights.manage', ({ tenant, user, body }) => {
     if (!body.name || !body.kind) throw new HttpError(400, 'name and kind required');

@@ -1,0 +1,83 @@
+[
+ {
+  "match_id": 9001,
+  "match_date": "2099-06-01",
+  "kick_off": "20:00:00.000",
+  "competition": {
+   "competition_id": 900,
+   "competition_name": "Test Cup"
+  },
+  "season": {
+   "season_id": 9,
+   "season_name": "2099"
+  },
+  "home_team": {
+   "home_team_id": 1,
+   "home_team_name": "Alpha Test FC"
+  },
+  "away_team": {
+   "away_team_id": 2,
+   "away_team_name": "Beta Test FC"
+  },
+  "home_score": 2,
+  "away_score": 1,
+  "match_status": "available",
+  "competition_stage": {
+   "name": "Group Stage"
+  }
+ },
+ {
+  "match_id": 9002,
+  "match_date": "2099-06-02",
+  "kick_off": "20:00:00.000",
+  "competition": {
+   "competition_id": 900,
+   "competition_name": "Test Cup"
+  },
+  "season": {
+   "season_id": 9,
+   "season_name": "2099"
+  },
+  "home_team": {
+   "home_team_id": 1,
+   "home_team_name": "Gamma Test FC"
+  },
+  "away_team": {
+   "away_team_id": 2,
+   "away_team_name": "Delta Test FC"
+  },
+  "home_score": 0,
+  "away_score": 0,
+  "match_status": "available",
+  "competition_stage": {
+   "name": "Group Stage"
+  }
+ },
+ {
+  "match_id": 9003,
+  "match_date": "2099-06-03",
+  "kick_off": "20:00:00.000",
+  "competition": {
+   "competition_id": 900,
+   "competition_name": "Test Cup"
+  },
+  "season": {
+   "season_id": 9,
+   "season_name": "2099"
+  },
+  "home_team": {
+   "home_team_id": 1,
+   "home_team_name": "Alpha Test FC"
+  },
+  "away_team": {
+   "away_team_id": 2,
+   "away_team_name": "Gamma Test FC"
+  },
+  "home_score": 1,
+  "away_score": 1,
+  "match_status": "available",
+  "competition_stage": {
+   "name": "Group Stage"
+  }
+ }
+]

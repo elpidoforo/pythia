@@ -1,0 +1,242 @@
+[
+ {
+  "type": {
+   "name": "Shot"
+  },
+  "player": {
+   "id": 11,
+   "name": "Test Player One"
+  },
+  "team": {
+   "name": "x"
+  },
+  "period": 1,
+  "minute": 10,
+  "second": 0,
+  "shot": {
+   "outcome": {
+    "name": "Goal"
+   }
+  }
+ },
+ {
+  "type": {
+   "name": "Shot"
+  },
+  "player": {
+   "id": 11,
+   "name": "Test Player One"
+  },
+  "team": {
+   "name": "x"
+  },
+  "period": 1,
+  "minute": 20,
+  "second": 0,
+  "shot": {
+   "outcome": {
+    "name": "Saved"
+   }
+  }
+ },
+ {
+  "type": {
+   "name": "Pass"
+  },
+  "player": {
+   "id": 11,
+   "name": "Test Player One"
+  },
+  "team": {
+   "name": "x"
+  },
+  "period": 1,
+  "minute": 5,
+  "second": 0
+ },
+ {
+  "type": {
+   "name": "Pass"
+  },
+  "player": {
+   "id": 11,
+   "name": "Test Player One"
+  },
+  "team": {
+   "name": "x"
+  },
+  "period": 1,
+  "minute": 6,
+  "second": 0,
+  "pass": {
+   "outcome": {
+    "name": "Incomplete"
+   }
+  }
+ },
+ {
+  "type": {
+   "name": "Pass"
+  },
+  "player": {
+   "id": 12,
+   "name": "Test Player Two"
+  },
+  "team": {
+   "name": "x"
+  },
+  "period": 1,
+  "minute": 7,
+  "second": 0
+ },
+ {
+  "type": {
+   "name": "Duel"
+  },
+  "player": {
+   "id": 12,
+   "name": "Test Player Two"
+  },
+  "team": {
+   "name": "x"
+  },
+  "period": 1,
+  "minute": 8,
+  "second": 0,
+  "duel": {
+   "type": {
+    "name": "Tackle"
+   }
+  }
+ },
+ {
+  "type": {
+   "name": "Duel"
+  },
+  "player": {
+   "id": 12,
+   "name": "Test Player Two"
+  },
+  "team": {
+   "name": "x"
+  },
+  "period": 1,
+  "minute": 9,
+  "second": 0,
+  "duel": {
+   "type": {
+    "name": "Aerial Lost"
+   }
+  }
+ },
+ {
+  "type": {
+   "name": "Interception"
+  },
+  "player": {
+   "id": 13,
+   "name": "Test Player Three"
+  },
+  "team": {
+   "name": "x"
+  },
+  "period": 2,
+  "minute": 70,
+  "second": 0
+ },
+ {
+  "type": {
+   "name": "Pressure"
+  },
+  "player": {
+   "id": 13,
+   "name": "Test Player Three"
+  },
+  "team": {
+   "name": "x"
+  },
+  "period": 2,
+  "minute": 71,
+  "second": 0
+ },
+ {
+  "type": {
+   "name": "Shot"
+  },
+  "player": {
+   "id": 13,
+   "name": "Test Player Three"
+  },
+  "team": {
+   "name": "x"
+  },
+  "period": 2,
+  "minute": 80,
+  "second": 0,
+  "shot": {
+   "outcome": {
+    "name": "Goal"
+   }
+  }
+ },
+ {
+  "type": {
+   "name": "Shot"
+  },
+  "player": {
+   "id": 21,
+   "name": "Test Player Four"
+  },
+  "team": {
+   "name": "x"
+  },
+  "period": 2,
+  "minute": 85,
+  "second": 0,
+  "shot": {
+   "outcome": {
+    "name": "Goal"
+   }
+  }
+ },
+ {
+  "type": {
+   "name": "Shot"
+  },
+  "player": {
+   "id": 11,
+   "name": "Test Player One"
+  },
+  "team": {
+   "name": "x"
+  },
+  "period": 5,
+  "minute": 120,
+  "second": 0,
+  "shot": {
+   "outcome": {
+    "name": "Goal"
+   }
+  }
+ },
+ {
+  "type": {
+   "name": "Half End"
+  },
+  "period": 2,
+  "minute": 90,
+  "second": 0
+ },
+ {
+  "type": {
+   "name": "Ball Receipt*"
+  },
+  "player": {
+   "id": 11,
+   "name": "Test Player One"
+  },
+  "period": 2,
+  "minute": 90,
+  "second": 30
+ }
+]

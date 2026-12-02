@@ -1,0 +1,66 @@
+[
+ {
+  "team_id": 1,
+  "team_name": "Alpha Test FC",
+  "lineup": [
+   {
+    "player_id": 11,
+    "player_name": "Test Player One",
+    "positions": [
+     {
+      "position": "Centre Back",
+      "from": "00:00",
+      "to": null,
+      "from_period": 1,
+      "to_period": 2
+     }
+    ]
+   },
+   {
+    "player_id": 12,
+    "player_name": "Test Player Two",
+    "positions": [
+     {
+      "position": "Centre Back",
+      "from": "00:00",
+      "to": "60:00",
+      "from_period": 1,
+      "to_period": 2
+     }
+    ]
+   },
+   {
+    "player_id": 13,
+    "player_name": "Test Player Three",
+    "positions": [
+     {
+      "position": "Centre Back",
+      "from": "60:00",
+      "to": null,
+      "from_period": 1,
+      "to_period": 2
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "team_id": 2,
+  "team_name": "Beta Test FC",
+  "lineup": [
+   {
+    "player_id": 21,
+    "player_name": "Test Player Four",
+    "positions": [
+     {
+      "position": "Centre Back",
+      "from": "00:00",
+      "to": null,
+      "from_period": 1,
+      "to_period": 2
+     }
+    ]
+   }
+  ]
+ }
+]

@@ -1,0 +1,547 @@
+[
+  {
+    "id": "statsbomb-open",
+    "name": "StatsBomb Open Data (Hudl Statsbomb)",
+    "category": "open",
+    "data_types": [
+      "events",
+      "360 frames (some)",
+      "lineups"
+    ],
+    "cyprus_coverage_status": "unconfirmed",
+    "commercial_use": "unknown",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Not a Cyprus source; use only to prototype/validate models. Unread LICENSE.pdf means commercial/derived-model use is unresolved.",
+    "terms_url": "https://github.com/statsbomb/open-data",
+    "label": "vendor-described"
+  },
+  {
+    "id": "openfootball",
+    "name": "openfootball (football.json / football.db)",
+    "category": "open",
+    "data_types": [
+      "fixtures",
+      "results",
+      "lineups-none",
+      "standings (derivable)"
+    ],
+    "cyprus_coverage_status": "confirmed",
+    "commercial_use": "permitted",
+    "export_allowed_default": true,
+    "renewal_date": null,
+    "notes": "Community-maintained; Cyprus coverage may be stale or partial. Verify last commit date for cyprus folder before relying on it.",
+    "terms_url": "https://github.com/openfootball/football.json/blob/master/README.md",
+    "label": "vendor-described"
+  },
+  {
+    "id": "football-data-co-uk",
+    "name": "football-data.co.uk (historical results and odds CSV)",
+    "category": "open",
+    "data_types": [
+      "results",
+      "match stats (basic)",
+      "betting odds"
+    ],
+    "cyprus_coverage_status": "unconfirmed",
+    "commercial_use": "unknown",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Terms and Cyprus coverage both unverified; odds columns may add betting-data licensing issues.",
+    "terms_url": "https://www.football-data.co.uk/data.php",
+    "label": "unknown"
+  },
+  {
+    "id": "football-data-org",
+    "name": "football-data.org API",
+    "category": "open",
+    "data_types": [
+      "fixtures",
+      "results",
+      "standings",
+      "scorers (tier-dependent)"
+    ],
+    "cyprus_coverage_status": "unconfirmed",
+    "commercial_use": "unknown",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "No Cyprus on free tier; ending a subscription forces removal of data from your service.",
+    "terms_url": "https://api.football-data.org/register",
+    "label": "vendor-described"
+  },
+  {
+    "id": "wikidata",
+    "name": "Wikidata (structured data)",
+    "category": "open",
+    "data_types": [
+      "entity identity (players, clubs)",
+      "birth date/nationality",
+      "cross-provider ID properties"
+    ],
+    "cyprus_coverage_status": "unconfirmed",
+    "commercial_use": "permitted",
+    "export_allowed_default": true,
+    "renewal_date": null,
+    "notes": "Sparse for youth/lower-division Cypriot players; IDs may be wrong or missing.",
+    "terms_url": "https://www.wikidata.org/wiki/Wikidata:Licensing",
+    "label": "vendor-described"
+  },
+  {
+    "id": "reep",
+    "name": "Reep (football identity register, derived from Wikidata)",
+    "category": "open",
+    "data_types": [
+      "player/team/competition ID crosswalk (Transfermarkt, FBref, UEFA, Sofascore, etc.)"
+    ],
+    "cyprus_coverage_status": "unconfirmed",
+    "commercial_use": "permitted",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Opta-sourced rows may be contractually tainted (cf. Opta cutting FBref feed, Jan 2026). Filter to Wikidata-sourced rows until cleared.",
+    "terms_url": "https://github.com/withqwerty/reep",
+    "label": "vendor-described"
+  },
+  {
+    "id": "clubelo",
+    "name": "ClubElo",
+    "category": "unofficial",
+    "data_types": [
+      "team Elo ratings",
+      "upcoming fixtures with win probabilities"
+    ],
+    "cyprus_coverage_status": "unconfirmed",
+    "commercial_use": "unknown",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Unstated licence; single-maintainer site.",
+    "terms_url": "http://clubelo.com/API",
+    "label": "unknown"
+  },
+  {
+    "id": "fbref",
+    "name": "FBref (Sports Reference)",
+    "category": "unofficial",
+    "data_types": [
+      "team/player season stats (basic after Jan 2026)",
+      "previously Opta advanced stats"
+    ],
+    "cyprus_coverage_status": "unconfirmed",
+    "commercial_use": "restricted",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Do not build a product on FBref scraping. Upstream Opta terminated Sports Reference's feed in Jan 2026 (press report; reason unconfirmed).",
+    "terms_url": "https://www.sports-reference.com/data_use.html",
+    "label": "vendor-described"
+  },
+  {
+    "id": "transfermarkt",
+    "name": "Transfermarkt",
+    "category": "unofficial",
+    "data_types": [
+      "market values",
+      "transfers",
+      "contracts (public)",
+      "squad lists",
+      "injuries"
+    ],
+    "cyprus_coverage_status": "unconfirmed",
+    "commercial_use": "unknown",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Highest value for transfer history, highest legal uncertainty; do not scrape until terms are read or a licence is agreed.",
+    "terms_url": "https://www.transfermarkt.com (terms page not located)",
+    "label": "unknown"
+  },
+  {
+    "id": "understat",
+    "name": "Understat",
+    "category": "unofficial",
+    "data_types": [
+      "shot-level xG (top leagues)"
+    ],
+    "cyprus_coverage_status": "unconfirmed",
+    "commercial_use": "unknown",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Terms unknown; likely not a Cyprus source.",
+    "terms_url": "https://understat.com",
+    "label": "unknown"
+  },
+  {
+    "id": "thesportsdb",
+    "name": "TheSportsDB",
+    "category": "open",
+    "data_types": [
+      "fixtures",
+      "results",
+      "teams",
+      "league tables",
+      "artwork"
+    ],
+    "cyprus_coverage_status": "confirmed",
+    "commercial_use": "unknown",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Crowd-sourced; wrong team list on Cyprus page. Good only as a cross-check against CFA.",
+    "terms_url": "https://www.thesportsdb.com/docs_terms_of_use.php",
+    "label": "vendor-described"
+  },
+  {
+    "id": "api-football",
+    "name": "API-Football (api-sports.io)",
+    "category": "paid",
+    "data_types": [
+      "fixtures",
+      "results",
+      "lineups",
+      "events",
+      "player stats (depth varies)",
+      "odds"
+    ],
+    "cyprus_coverage_status": "unconfirmed",
+    "commercial_use": "unknown",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Terms unread; do not store/redistribute until read.",
+    "terms_url": "https://www.api-football.com/terms",
+    "label": "vendor-described"
+  },
+  {
+    "id": "sofascore",
+    "name": "Sofascore",
+    "category": "unofficial",
+    "data_types": [
+      "fixtures",
+      "results",
+      "lineups",
+      "player ratings",
+      "shotmaps (varies)"
+    ],
+    "cyprus_coverage_status": "confirmed",
+    "commercial_use": "prohibited",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "No licence. Third-party scraper actors exist; using them gives no rights.",
+    "terms_url": "https://sofascore.helpscoutdocs.com/article/129-sports-data-api-availability",
+    "label": "vendor-described"
+  },
+  {
+    "id": "fotmob",
+    "name": "FotMob",
+    "category": "unofficial",
+    "data_types": [
+      "fixtures",
+      "results",
+      "lineups",
+      "player stats (varies)"
+    ],
+    "cyprus_coverage_status": "confirmed",
+    "commercial_use": "prohibited",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Explicit prohibition; do not ingest.",
+    "terms_url": "https://www.fotmob.com/tos.txt",
+    "label": "vendor-described"
+  },
+  {
+    "id": "footystats",
+    "name": "FootyStats (Cyprus datasets pages)",
+    "category": "unofficial",
+    "data_types": [
+      "match CSV downloads",
+      "team stats",
+      "market values (page titles)"
+    ],
+    "cyprus_coverage_status": "confirmed",
+    "commercial_use": "unknown",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Licence unknown; candidate only for cross-checking results incl. lower divisions.",
+    "terms_url": "https://footystats.org",
+    "label": "unknown"
+  },
+  {
+    "id": "cfa",
+    "name": "Cyprus Football Association (cfa.com.cy)",
+    "category": "official",
+    "data_types": [
+      "fixtures",
+      "results",
+      "competition structure",
+      "registrations (not public, unverified)",
+      "disciplinary (unverified)"
+    ],
+    "cyprus_coverage_status": "confirmed",
+    "commercial_use": "unknown",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Relationship and rights risk. Is the best independent denominator, but unlicensed bulk copying may breach terms.",
+    "terms_url": "https://www.cfa.com.cy",
+    "label": "research-method"
+  },
+  {
+    "id": "uefa",
+    "name": "UEFA.com (association rankings, competition data)",
+    "category": "official",
+    "data_types": [
+      "club coefficients",
+      "European fixtures/results/line-ups",
+      "player registrations in UEFA competitions"
+    ],
+    "cyprus_coverage_status": "confirmed",
+    "commercial_use": "prohibited",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Explicit prohibition on scraping and database building.",
+    "terms_url": "https://uefa.com/termsconditions/",
+    "label": "vendor-described"
+  },
+  {
+    "id": "fifa-tms",
+    "name": "FIFA Transfer Matching System public reports",
+    "category": "official",
+    "data_types": [
+      "aggregate international transfer counts",
+      "aggregate fees by association (rounded)"
+    ],
+    "cyprus_coverage_status": "confirmed",
+    "commercial_use": "unknown",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Aggregate only: cannot support player-level recruitment.",
+    "terms_url": "https://football-technology.fifa.com/transfer-system/international-transfer-snapshot/disclaimer",
+    "label": "regulatory"
+  },
+  {
+    "id": "hudl-wyscout",
+    "name": "Hudl Wyscout",
+    "category": "paid",
+    "data_types": [
+      "video",
+      "events",
+      "player/team stats",
+      "scouting reports",
+      "youth (catalogue unverified)"
+    ],
+    "cyprus_coverage_status": "unconfirmed",
+    "commercial_use": "by-contract",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Rights to show clips/stats to multiple clubs and to store derived ratings are the key unknown; internal-use clauses suggest a platform resale model is not covered by default.",
+    "terms_url": "https://static.hudl.com/craft/legal/Organization-Terms-of-Service_2026-02-09.pdf",
+    "label": "vendor-described"
+  },
+  {
+    "id": "hudl-statsbomb",
+    "name": "Hudl Statsbomb (paid)",
+    "category": "paid",
+    "data_types": [
+      "events",
+      "360 freeze-frames",
+      "tracking (broadcast, separate product)",
+      "OBV model"
+    ],
+    "cyprus_coverage_status": "unconfirmed",
+    "commercial_use": "by-contract",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Likely no domestic Cyprus coverage.",
+    "terms_url": "https://www.hudl.com/products/statsbomb/faq",
+    "label": "vendor-described"
+  },
+  {
+    "id": "opta",
+    "name": "Stats Perform / Opta",
+    "category": "paid",
+    "data_types": [
+      "events",
+      "tracking (Opta Vision)",
+      "player/team stats",
+      "video (partnered)"
+    ],
+    "cyprus_coverage_status": "unconfirmed",
+    "commercial_use": "by-contract",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Strict enforcement history; derived-data and platform-resale rights unknown.",
+    "terms_url": "https://www.statsperform.com/terms-conditions-pro-service/",
+    "label": "vendor-described"
+  },
+  {
+    "id": "skillcorner",
+    "name": "SkillCorner",
+    "category": "paid",
+    "data_types": [
+      "broadcast tracking",
+      "physical data",
+      "dynamic events",
+      "off-ball runs"
+    ],
+    "cyprus_coverage_status": "unconfirmed",
+    "commercial_use": "by-contract",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Termination deletes derived data: bad fit for a persistent recommendation history unless negotiated.",
+    "terms_url": "https://skillcorner.com/hubfs/skillcorner%20-%20standard%20terms%20and%20conditions_09082023.pdf?hsLang=en",
+    "label": "vendor-described"
+  },
+  {
+    "id": "driblab",
+    "name": "Driblab",
+    "category": "paid",
+    "data_types": [
+      "events",
+      "physical/tracking (Driblab XY)",
+      "youth on-demand tagging",
+      "API/export"
+    ],
+    "cyprus_coverage_status": "unconfirmed",
+    "commercial_use": "unknown",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Coverage numbers are dated; bespoke on-demand tagging may be the only route for Cyprus.",
+    "terms_url": "https://www.driblab.com/clubs",
+    "label": "vendor-described"
+  },
+  {
+    "id": "instat",
+    "name": "InStat (Hudl Instat)",
+    "category": "paid",
+    "data_types": [
+      "video-linked events",
+      "stats"
+    ],
+    "cyprus_coverage_status": "unconfirmed",
+    "commercial_use": "unknown",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Football product facts not established.",
+    "terms_url": "https://www.hudl.com/products/instat/faqs",
+    "label": "unknown"
+  },
+  {
+    "id": "sportmonks",
+    "name": "Sportmonks",
+    "category": "paid",
+    "data_types": [
+      "fixtures",
+      "lineups",
+      "events",
+      "player/team stats",
+      "xG (add-on)",
+      "odds (add-on)",
+      "transfers (add-on)"
+    ],
+    "cyprus_coverage_status": "unconfirmed",
+    "commercial_use": "restricted",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Storage ban breaks any persistent store; clarify in writing.",
+    "terms_url": "https://www.sportmonks.com/terms-of-service/",
+    "label": "vendor-described"
+  },
+  {
+    "id": "sportradar",
+    "name": "Sportradar (non-betting soccer API)",
+    "category": "paid",
+    "data_types": [
+      "fixtures",
+      "results",
+      "lineups",
+      "timelines",
+      "player stats (tier-dependent)"
+    ],
+    "cyprus_coverage_status": "unconfirmed",
+    "commercial_use": "by-contract",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Display-only licence conflicts with analytics derived data.",
+    "terms_url": "https://developer.sportradar.com/sportradar-updates/page/master-terms-and-conditions-for-non-betting-services",
+    "label": "vendor-described"
+  },
+  {
+    "id": "genius-sports",
+    "name": "Genius Sports",
+    "category": "paid",
+    "data_types": [
+      "official betting data",
+      "live data",
+      "league technology (GeniusIQ)"
+    ],
+    "cyprus_coverage_status": "unconfirmed",
+    "commercial_use": "by-contract",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Wrong product category for recruitment; valuable only as evidence of who controls feeder-league rights.",
+    "terms_url": "https://europeanleagues.com/?p=13142",
+    "label": "vendor-described"
+  },
+  {
+    "id": "impect",
+    "name": "Impect",
+    "category": "paid",
+    "data_types": [
+      "event data (Packing)",
+      "xG/xT",
+      "scouting platform",
+      "API"
+    ],
+    "cyprus_coverage_status": "unconfirmed",
+    "commercial_use": "by-contract",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Data since 2021/22 only; coverage of Cyprus likely thin.",
+    "terms_url": "https://www.catapult.com/solutions/impect-scouting",
+    "label": "vendor-described"
+  },
+  {
+    "id": "scisports",
+    "name": "SciSports",
+    "category": "paid",
+    "data_types": [
+      "scouting data/platform",
+      "player analytics"
+    ],
+    "cyprus_coverage_status": "unconfirmed",
+    "commercial_use": "unknown",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Nothing verified.",
+    "terms_url": "https://www.scisports.com",
+    "label": "unknown"
+  },
+  {
+    "id": "statscore",
+    "name": "Statscore",
+    "category": "paid",
+    "data_types": [
+      "live scores",
+      "scouting feed (ScoutsFeed)",
+      "fixtures"
+    ],
+    "cyprus_coverage_status": "unconfirmed",
+    "commercial_use": "by-contract",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Stale naming; check current.",
+    "terms_url": "https://www.statscore.com/service-license-agreement/",
+    "label": "vendor-described"
+  },
+  {
+    "id": "science-of-sports",
+    "name": "Science of Sports (Scios), Cyprus",
+    "category": "paid",
+    "data_types": [
+      "youth match reports",
+      "video breakdowns",
+      "scouting reports (150+ parameters)"
+    ],
+    "cyprus_coverage_status": "unconfirmed",
+    "commercial_use": "unknown",
+    "export_allowed_default": false,
+    "renewal_date": null,
+    "notes": "Self-described; possible local partner for youth video, not a data source.",
+    "terms_url": "https://fastforward.com.cy/business/science-sports-expands-cyprus",
+    "label": "vendor-described"
+  }
+]
