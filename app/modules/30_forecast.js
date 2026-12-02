@@ -80,8 +80,10 @@ function register(router) {
   router.post('/ledger/:id/outcome', 'ledger.freeze', ({ tenant, user, params, body }) => {
     const r = q.get('SELECT * FROM frozen_forecasts WHERE id=? AND tenant_id=?', params.id, tenant); if (!r) throw new HttpError(404, 'not found');
     if (r.outcome_minutes != null) throw new HttpError(409, 'Outcome already recorded');
-    if (!(Number(body.minutes) >= 0)) throw new HttpError(400, 'minutes >= 0 required');
-    q.run('UPDATE frozen_forecasts SET outcome_minutes=?, outcome_at=? WHERE id=?', Number(body.minutes), now(), params.id);
+    if (typeof body.minutes !== 'number' || !(body.minutes >= 0)) throw new HttpError(400, 'minutes must be a number >= 0');
+    const T = TARGETS[r.target], matures = Date.parse(r.frozen_at) + (T ? T.days : 365) * 864e5;
+    if (Date.now() < matures && process.env.PYTHIA_ALLOW_EARLY_OUTCOMES !== '1') throw new HttpError(409, 'Outcome window has not elapsed yet', { matures_at: new Date(matures).toISOString() });
+    q.run('UPDATE frozen_forecasts SET outcome_minutes=?, outcome_at=? WHERE id=?', body.minutes, now(), params.id);
     audit.log(tenant, user.id, 'ledger.outcome', 'ledger', params.id, { minutes: Number(body.minutes) }); return { ok: true };
   });
   router.get('/ledger', 'ledger.view', ({ tenant }) => {

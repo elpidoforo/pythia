@@ -106,7 +106,7 @@ function build(tenant) {
   { const b = stages[0]; b.locked = count('brief_versions', "tenant_id=? AND status='locked'", tenant); }
   // core
   const sum = (arr) => arr.reduce((s, p) => s + (num(p.items_total) || 0), 0);
-  const realN = sum(ports.filter(p => !p.is_synthetic)), synN = sum(ports.filter(p => p.is_synthetic));
+  const realN = sum(ports.filter(p => !p.is_synthetic && !String(p.id).startsWith('agent:') && p.id !== 'sources')), synN = sum(ports.filter(p => p.is_synthetic));
   const v = safe(() => audit.verifyCached(tenant));
   const ev = count('audit', 'tenant_id=?', tenant);
   const act7 = ports.reduce((s, p) => s + (num(p.recent_7d) || 0), 0);

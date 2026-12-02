@@ -1,4 +1,5 @@
 'use strict';
+process.env.PYTHIA_ALLOW_EARLY_OUTCOMES = '1';
 const test = require('node:test'); const assert = require('node:assert');
 const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pythia-')); process.env.DATA_DIR = dir; process.env.PYTHIA_DB = path.join(dir, 't.db');
@@ -67,4 +68,14 @@ test('audit chain verifies and detects tampering', () => {
 test('stats: conformal half-width and ridge', () => {
   assert.strictEqual(S.conformalHalfWidth([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 0.1), 10);
   const w = S.ridge([[1, 0], [1, 1], [1, 2], [1, 3]], [1, 3, 5, 7], 0); assert.ok(Math.abs(w[1] - 2) < 1e-6);
+});
+
+test('ledger refuses an outcome before the window has elapsed, and scores reject unknown input', async () => {
+  process.env.PYTHIA_ALLOW_EARLY_OUTCOMES = '0';
+  const fz = await call('/ledger/freeze', { body: { target: 'A', player_id: 'p_002', club_id: 'c_gr_k1' } }, 'u_an');
+  if (fz.status === 200) assert.strictEqual((await call(`/ledger/${fz.body.id}/outcome`, { body: { minutes: 300 } }, 'u_an')).status, 409);
+  process.env.PYTHIA_ALLOW_EARLY_OUTCOMES = '1';
+  assert.strictEqual((await call('/briefs/nonexistent/scores', { body: { player_id: 'p_001', score: 10 } }, 'u_s1')).status, 404);
+  assert.strictEqual((await call(`/briefs/${brief.id}/scores`, { body: { player_id: 'p_003', score: null } }, 'u_s1')).status, 400);
+  assert.strictEqual((await call('/players/p_001', {}, 'u_s2')).body.player.wage_eur, undefined);
 });
