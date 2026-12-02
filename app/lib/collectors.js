@@ -33,6 +33,9 @@ const GEN = {
   signedreports_synth(tenant) { require('../modules/86_signedreports').ensure(tenant); },
   assignments_synth(tenant) { require('../modules/87_assignments').ensure(tenant); },
   nominated_synth(tenant) { require('../modules/88_nominated').ensure(tenant); },
+  claimrec_synth(tenant) { require('../modules/89_claimrec').ensure(tenant); },
+  evidenceprofile_synth(tenant) { require('../modules/90_evidenceprofile').ensure(tenant); },
+  leaguebridge_synth(tenant) { require('../modules/91_leaguebridge').ensure(tenant); },
   uncertainty_synth(tenant) { require('../modules/80_uncertainty').ensure(tenant); },
   clips(tenant) {
     if (has('clips', tenant)) return;

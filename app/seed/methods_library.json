@@ -407,6 +407,32 @@
       "pythia_status": "not built",
       "terms_note": "No licence: idea only.",
       "cyprus_coverage": "unknown"
+    },
+    {
+      "id": "evidence_profile_shrinkage",
+      "name": "Hierarchical / empirical-Bayes shrinkage of per-90 rates (Mahmudlu et al.; Andorra and Goebel)",
+      "url": "https://arxiv.org/abs/2511.23072",
+      "kind": "method",
+      "licence_seen": "not checked (arXiv abstract pages only; no code released)",
+      "terms_read": false,
+      "what": "Papers on shrinking noisy player statistics toward a group mean (arXiv 2511.23072 and arXiv 2412.05911, the second at https://arxiv.org/abs/2412.05911).",
+      "pythia_use": "Evidence Profile: normal-normal empirical-Bayes on per-90 rates, group prior fitted from the pool in code, interval and verdict in tested code. Reimplemented from the general method; equations not verified against the papers.",
+      "pythia_status": "built (Evidence Profile)",
+      "terms_note": "Idea only; no code copied, none released. Not validated on real data.",
+      "cyprus_coverage": "unknown"
+    },
+    {
+      "id": "transfer_portal_dinsdale",
+      "name": "Transfer Portal (Dinsdale and Gallagher), arXiv 2201.11533",
+      "url": "https://arxiv.org/abs/2201.11533",
+      "kind": "method",
+      "licence_seen": "not read (arXiv abstract page only); no code released",
+      "terms_read": false,
+      "what": "Predicts how a player's numbers change after a move between leagues with a neural network. Neural net, no code.",
+      "pythia_use": "Idea only. League Bridge is a transparent shrinkage-factor version of our own design (mean log ratio of per-90 after over before for movers, shrunk toward no league effect, with an interval). Not validated. League-strength link idea from Shelopugin and Sirotkin, arXiv 2310.11459 (GlickoSoccer, MIT); no code copied.",
+      "pythia_status": "built (League Bridge)",
+      "terms_note": "Idea only; nothing reproduced.",
+      "cyprus_coverage": "unknown"
     }
   ]
 }

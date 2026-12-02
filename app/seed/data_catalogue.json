@@ -353,6 +353,55 @@
         "source": "Created by the club's own use: a nomination is entered by an analyst when a club names a player against a brief, and the analyst response is recorded with who and when. Filter results are recomputed from the brief spec and the stored player record.",
         "blocked_by": "Nothing to collect from outside. Needs real clubs to nominate players against real briefs. Wage and age filters stay unknown where the player record lacks them."
       }
+    },
+    {
+      "key": "claimrec_synth",
+      "name": "Claims made about a player by an agent, CV or club, with per-claim check results",
+      "tables": [
+        "claimrec_sources",
+        "claimrec_claims",
+        "claimrec_checks",
+        "claimrec_results"
+      ],
+      "tools": [
+        "claimrec"
+      ],
+      "synthetic": "Seeded on first visit by modules/89_claimrec.js, deterministic: 3 invented sources (an agent pitch, a trialist CV and a club statement, all named 'Synthetic sample') about 3 invented players, with claims built from the stored rows so the outcome mixes supported, contradicted and not checkable, and one source has fewer than 3 checkable claims. All rows are in the demo tenant, is_synthetic=1.",
+      "real": {
+        "status": "club-owned",
+        "source": "Created by the club's own use: an analyst enters what a source claims about a player and the tool checks each claim against rows already in the workspace (player_seasons minutes and club, players position and date of birth). Every check and re-check is kept.",
+        "blocked_by": "Nothing to collect from outside. Starts, appearances, goals, assists and clean sheets cannot be checked until a per-season table for them exists in the workspace; those claims are stored as not checkable."
+      }
+    },
+    {
+      "key": "evidenceprofile_synth",
+      "name": "Evidence Profile sample pool (per-90 season metrics of the synthetic players)",
+      "tables": [],
+      "tools": [
+        "evidenceprofile"
+      ],
+      "synthetic": "No new rows. The tool is read-only and works on the synthetic players and player_seasons rows that players_stats already seeds (132 players, 264 player-seasons, deterministic). The collector for this key is a no-op that only makes sure that sample pool exists, so the catalogue rule (every dataset has a synthetic version and a collector agent) holds. Demo tenant only; label 'Synthetic sample'.",
+      "real": {
+        "status": "blocked",
+        "source": "Same per-90 season metrics and minutes as players_stats (Wyscout, Opta, StatsBomb or Instat export). Nothing extra is collected: the profile is computed on request from stored season rows.",
+        "blocked_by": "No stats provider is confirmed to cover Cyprus, and the shrinkage model has not been validated on real data. A real workspace (t_open) therefore shows an honest empty state, never a computed profile."
+      }
+    },
+    {
+      "key": "leaguebridge_synth",
+      "name": "League Bridge: players who moved between competitions (synthetic sample of movers)",
+      "tables": [
+        "bridge_movers"
+      ],
+      "tools": [
+        "leaguebridge"
+      ],
+      "synthetic": "Seeded on first visit by modules/91_leaguebridge.js (ensure), deterministic: 46 invented movers in the separate table bridge_movers across 5 competition pairs (14, 12, 10, 7 and 3 movers, so the demo shows a shown pair, low-link warnings and an abstaining pair), with planted effects, one unknown aerials value per pair and one mover under the minutes threshold in the larger pairs. Written only for a synthetic tenant, only when it has fewer than 30 real transitions in player_seasons, and never into players or player_seasons, so no other tool's counts change. Label 'Synthetic sample', is_synthetic=1.",
+      "real": {
+        "status": "runnable",
+        "source": "Computed from the workspace's own player_seasons rows: a mover is a player with a season row in competition X and a row in competition Y in the next season. No outside source is needed once season rows with per-90 metrics exist for the same players in more than one competition.",
+        "blocked_by": "Needs real season rows with the five per-90 metrics for players who changed competition; the open feeds currently ingested give fixtures and identities, not per-player per-90 season rows. A real tenant such as t_open shows an honest empty state."
+      }
     }
   ],
   "tools": {
@@ -554,6 +603,27 @@
         "nominated_synth"
       ],
       "reason": "Nominated Players. Re-runs the brief's role, style, age and wage filters on a club-nominated player (from the stored player record), records any failed filter as an exception beside the search result, and computes response cadence by club from the nomination and response timestamps in nominated_synth. The fee budget is not checked per player because no asking fee is stored."
+    },
+    "claimrec": {
+      "datasets": [
+        "players_stats",
+        "claimrec_synth"
+      ],
+      "reason": "Claim Reconciler. Compares claims from an agent, CV or club statement with stored rows: season minutes and club from player_seasons, position and date of birth from players. Each claim is labelled supported, contradicted or not checkable (no row, no field or unknown, never a finding that the claim is false). No trust score is computed; claim counts only, with a too-few-checkable message under 3. Claims about starts, goals and similar are not checkable because no such per-season field is stored."
+    },
+    "evidenceprofile": {
+      "datasets": [
+        "players_stats",
+        "evidenceprofile_synth"
+      ],
+      "reason": "Evidence Profile. Shows each stored per-90 metric of a player (players_stats season rows and minutes) as raw value, minutes, an empirical-Bayes shrunken estimate toward the position-and-league-group mean, an interval and a verdict (above, below, cannot be told apart, insufficient minutes). Computed on request, nothing is stored; evidenceprofile_synth only makes sure the synthetic sample pool exists."
+    },
+    "leaguebridge": {
+      "datasets": [
+        "players_stats",
+        "leaguebridge_synth"
+      ],
+      "reason": "League Bridge. For each ordered pair of competitions, finds movers (season rows in both, consecutive seasons) in player_seasons plus the labelled synthetic sample in bridge_movers, and computes a shrunk after/before factor with an interval for each of the five per-90 metrics; abstains under 5 movers, warns under 10, never chains through a third league, and projects one player's metric only where the pair has its own direct movers."
     }
   }
 }
