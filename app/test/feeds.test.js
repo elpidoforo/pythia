@@ -16,6 +16,7 @@ const MAP = {
   'statsbomb/open-data/master/data/events/9002.json': 'sb_events_9002.json',
   'openfootball/football.json/master/2099-00/en.1.json': 'openfootball_en1.json',
   'mmz4281/9900/E0.csv': 'football_data_E0.csv',
+  'openfootball/europe/master/cyprus/2024-25_cy1.txt': 'openfootball_cy1_sample.txt',
 };
 const fakeFetch = async (url) => {
   urls.push(url); const u = new URL(url);
@@ -109,8 +110,23 @@ test('official upload needs rights confirmation and label; skips bad rows; label
   const runs = (await call('/feeds/runs')).body.runs; assert.ok(!JSON.stringify(runs).includes('Cyprus Test A'));
 });
 test('GET /feeds lists adapters with licence, status and coverage', async () => {
-  const l = (await call('/feeds')).body; assert.strictEqual(l.feeds.length, 5); assert.strictEqual(l.is_synthetic, false);
+  const l = (await call('/feeds')).body; assert.strictEqual(l.feeds.length, 6); assert.strictEqual(l.is_synthetic, false);
   for (const f of l.feeds) { assert.ok(f.licence && f.attribution !== undefined && typeof f.enabled === 'boolean'); }
   const of = l.feeds.find(f => f.id === 'openfootball'); assert.strictEqual(of.coverage.fixtures, 3); assert.ok(['ok', 'error'].includes(of.last_run.status));
   assert.strictEqual(l.feeds.find(f => f.id === 'football_data').enabled, false);
+});
+
+test('Football.TXT parser: dates, year rollover, awarded notes, unplayed games stay unknown', () => {
+  const j = feeds.parseFootballTxt(fs.readFileSync(path.join(FX, 'openfootball_cy1_sample.txt'), 'utf8'), 2024);
+  assert.strictEqual(j.competition, 'Cyprus First Division 2024/25'); assert.strictEqual(j.matches.length, 5);
+  assert.strictEqual(j.matches[0].date, '2024-08-23'); assert.strictEqual(j.matches[0].home, 'Omonia Aradippou'); assert.strictEqual(j.matches[0].hg, 0);
+  assert.strictEqual(j.matches[1].kickoff ?? j.matches[1].time, '19:00'); assert.strictEqual(j.matches[1].ag, 4);
+  assert.strictEqual(j.matches[3].note, '[awarded]'); assert.strictEqual(j.matches[3].hg, 3);
+  assert.strictEqual(j.matches[4].date, '2025-01-11'); assert.strictEqual(j.matches[4].hg, null);
+});
+test('Cyprus openfootball_txt ingest labels rows, is idempotent, and rejects odd paths', async () => {
+  const r1 = (await call('/feeds/openfootball_txt/run', { body: { params: { path: 'cyprus/2024-25_cy1.txt' } } }, 'u_ad')).body;
+  assert.ok(JSON.stringify(r1).includes('5')); const r2 = (await call('/feeds/openfootball_txt/run', { body: { params: { path: 'cyprus/2024-25_cy1.txt' } } }, 'u_ad')).body;
+  assert.ok(!JSON.stringify(r2).includes('"rows_new":5'));
+  assert.notStrictEqual((await call('/feeds/openfootball_txt/run', { body: { params: { path: '../etc/passwd' } } }, 'u_ad')).status, 200);
 });

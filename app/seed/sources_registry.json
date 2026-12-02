@@ -26,12 +26,12 @@
       "lineups-none",
       "standings (derivable)"
     ],
-    "cyprus_coverage_status": "unconfirmed",
-    "commercial_use": "unknown",
-    "export_allowed_default": false,
+    "cyprus_coverage_status": "confirmed",
+    "commercial_use": "permitted",
+    "export_allowed_default": true,
     "renewal_date": null,
-    "notes": "Community-maintained; Cyprus coverage may be stale or partial. Verify last commit date for cyprus folder before relying on it.",
-    "terms_url": "https://github.com/openfootball/football.json/blob/master/README.md",
+    "notes": "Community-maintained; Cyprus coverage may be stale or partial. Verify last commit date for cyprus folder before relying on it. Checked 2 Dec 2026: openfootball/europe is CC0-1.0 and has a cyprus folder (2023-24_cy1.txt, 2024-25_cy1.txt, 2024-25_cycup.txt). Fixtures and results only; no players or events.",
+    "terms_url": "https://github.com/openfootball/europe",
     "label": "vendor-described"
   },
   {
@@ -43,11 +43,11 @@
       "match stats (basic)",
       "betting odds"
     ],
-    "cyprus_coverage_status": "unconfirmed",
-    "commercial_use": "unknown",
+    "cyprus_coverage_status": "none",
+    "commercial_use": "prohibited",
     "export_allowed_default": false,
     "renewal_date": null,
-    "notes": "Terms and Cyprus coverage both unverified; odds columns may add betting-data licensing issues.",
+    "notes": "Terms and Cyprus coverage both unverified; odds columns may add betting-data licensing issues. Page read 2 Dec 2026: private individuals only; not for commercial products, data training, bots, scrapers or AI. Cyprus not covered.",
     "terms_url": "https://www.football-data.co.uk/data.php",
     "label": "unknown"
   },

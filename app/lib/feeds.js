@@ -152,7 +152,7 @@ const pick = (c) => ({ rows: c.rows, rows_new: c.rows_new, rows_updated: c.rows_
 const OF_BASE = 'https://raw.githubusercontent.com/openfootball/football.json/master/';
 const openfootball = {
   id: 'openfootball', name: 'openfootball (football.json)',
-  licence: 'Public domain (CC0) as stated in the openfootball repository descriptions ("free open public domain football database"). The repository page itself could not be fetched from the build sandbox (network blocked); the statement was seen only in web-search result titles. Confirm at the terms URL.',
+  licence: 'Public domain (CC0) as stated in the openfootball repository descriptions ("free open public domain football database"). The openfootball/europe repository page (read 2 Dec 2026) shows CC0-1.0; coverage of Cyprus is in the separate openfootball_txt adapter. This football.json adapter covers the top leagues only and is not confirmed to include Cyprus.',
   termsUrl: 'https://github.com/openfootball/football.json', attribution: 'Fixtures/results: openfootball (github.com/openfootball), public domain.',
   commercialUse: 'yes (public domain, per repository description)', enabledByDefault: true, allowHosts: ['raw.githubusercontent.com'],
   note: 'Fetches one season file, e.g. 2023-24/en.1.json. Param path must look like YYYY-YY/xx.N.json.',
@@ -173,12 +173,58 @@ const openfootball = {
   },
 };
 
+
+// openfootball/europe: Football.TXT files. The repository README states the data are dedicated to the public domain (CC0-1.0);
+// its cyprus/ folder was seen listing 2023-24_cy1.txt, 2024-25_cy1.txt and 2024-25_cycup.txt (2 Dec 2026).
+const OFT_BASE = 'https://raw.githubusercontent.com/openfootball/europe/master/';
+const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+// Pure parser: text -> { competition, season, matches:[{date,time,round,home,away,hg,ag,ht_h,ht_a,note}] }. Unplayed games keep null goals (unknown, not 0-0).
+function parseFootballTxt(text, seasonStartYear) {
+  const out = { competition: null, matches: [] }; let round = null, date = null, lastMonth = null, year = seasonStartYear;
+  for (const raw of String(text).split(/\r?\n/)) {
+    const line = raw.replace(/\s+$/, ''); if (!line.trim() || line.trim().startsWith('#')) continue;
+    let m;
+    if ((m = /^=\s+(.+)$/.exec(line))) { out.competition = m[1].trim(); continue; }
+    if ((m = /^[▪•*]\s*(.+)$/.exec(line.trim()))) { round = m[1].trim(); continue; }
+    if ((m = /^\s+(?:[A-Za-z]{3}\s+)?([A-Za-z]{3})\s+(\d{1,2})(?:\s+(\d{4}))?\s*$/.exec(line)) && MONTHS[m[1].toLowerCase()]) {
+      const mo = MONTHS[m[1].toLowerCase()];
+      if (m[3]) year = +m[3]; else if (lastMonth != null && mo < lastMonth) year += 1;
+      lastMonth = mo; date = `${year}-${String(mo).padStart(2, '0')}-${String(+m[2]).padStart(2, '0')}`; continue;
+    }
+    if ((m = /^\s+(?:(\d{1,2}[:.]\d{2})\s+)?(.+?)\s+v\s+(.+?)(?:\s+(\d+)-(\d+)(?:\s*\((\d+)-(\d+)\))?(.*))?$/.exec(line)) && date) {
+      const home = m[2].trim(), away = m[3].trim(); if (!home || !away) continue;
+      out.matches.push({ date, time: m[1] ? m[1].replace('.', ':') : null, round, home, away, hg: m[4] != null ? +m[4] : null, ag: m[5] != null ? +m[5] : null, note: (m[8] || '').trim() || null });
+    }
+  }
+  return out;
+}
+const openfootballTxt = {
+  id: 'openfootball_txt', name: 'openfootball/europe (Football.TXT, includes Cyprus)',
+  licence: 'CC0-1.0 (public domain). The openfootball/europe repository page, read on 2 Dec 2026, shows the CC0-1.0 licence and states the schema, data and scripts are dedicated to the public domain.',
+  termsUrl: 'https://github.com/openfootball/europe', attribution: 'Fixtures/results: openfootball/europe (github.com/openfootball), public domain.',
+  commercialUse: 'yes (CC0-1.0, per repository page)', enabledByDefault: true, allowHosts: ['raw.githubusercontent.com'],
+  note: 'Fetches one season file, e.g. cyprus/2024-25_cy1.txt (Cyprus First Division). Param path must look like folder/YYYY-YY_name.txt. Results only; no player or event data.',
+  params: { path: 'e.g. cyprus/2024-25_cy1.txt (default); cyprus/2023-24_cy1.txt; cyprus/2024-25_cycup.txt' },
+  fetchText(url, o = {}) { return fetchText(url, { maxBytes: 2e6, ...o, allowHosts: this.allowHosts }); },
+  parse(text, startYear) { return parseFootballTxt(text, startYear); },
+  async ingest(tenant, { fetch: f, params = {} } = {}) {
+    const p = String(params.path || 'cyprus/2024-25_cy1.txt');
+    const pm = /^([a-z0-9_-]+)\/(\d{4})-(\d{2})_([a-z0-9_]+)\.txt$/i.exec(p); if (!pm) throw new Error('Invalid path');
+    const j = this.parse(await this.fetchText(OFT_BASE + p, { fetch: f }), +pm[2]); const c = counter(); const season = `${pm[2]}-${pm[3]}`;
+    if (!j.matches.length) throw new Error('openfootball_txt: no matches parsed; the file format may have changed');
+    q.tx(() => { for (const m of j.matches) {
+      c.add(upsertFixture(tenant, this, { source_id: `${p}|${m.date}|${m.home}|${m.away}`, dataset: p, competition: j.competition || p, season, round: m.round, match_date: m.date, kickoff: m.time, home: m.home, away: m.away, home_goals: m.hg, away_goals: m.ag, status: m.hg != null ? 'played' : 'scheduled', has_events: false }));
+    } });
+    return { ...pick(c), detail: `${j.competition || p}: ${c.rows} fixtures` };
+  },
+};
+
 const FD_BASE = 'https://www.football-data.co.uk/';
 const footballData = {
   id: 'football_data', name: 'football-data.co.uk results CSV',
-  licence: 'UNCLEAR. No explicit reuse licence was verified (the site could not be fetched from the build sandbox; network blocked). Data is offered free for personal analysis; redistribution/commercial reuse terms are not confirmed. Implemented but DISABLED by default.',
+  licence: 'NOT PERMITTED for a commercial product. The site data page (read 2 Dec 2026) says the data is free for private individuals only and is not for commercial products or for data training, including use by bots, scrapers or AI. Cyprus is not covered. Implemented but DISABLED; do not enable.',
   termsUrl: 'https://www.football-data.co.uk/data.php', attribution: 'Results: football-data.co.uk (terms unverified).',
-  commercialUse: 'unknown', enabledByDefault: false, allowHosts: ['www.football-data.co.uk'],
+  commercialUse: 'no (private use only, per the site data page)', enabledByDefault: false, allowHosts: ['www.football-data.co.uk'],
   note: 'Disabled until the terms are confirmed in writing. Enable with PYTHIA_FEEDS_ENABLE=football_data. Param path e.g. mmz4281/2324/E0.csv.',
   params: { path: 'e.g. mmz4281/2324/E0.csv (default)' },
   fetchText(url, o = {}) { return fetchText(url, { maxBytes: 3e6, ...o, allowHosts: this.allowHosts }); },
@@ -287,7 +333,7 @@ const wikidata = {
   },
 };
 
-const ADAPTERS = [statsbomb, openfootball, footballData, upload, wikidata];
+const ADAPTERS = [statsbomb, openfootball, openfootballTxt, footballData, upload, wikidata];
 const byId = (id) => ADAPTERS.find(a => a.id === id);
 function isEnabled(a) {
   const on = String(process.env.PYTHIA_FEEDS_ENABLE || '').split(',').map(s => s.trim()).filter(Boolean);
@@ -333,4 +379,4 @@ function describe(a, tenant = OPEN_TENANT) {
 const listFeeds = (tenant) => ADAPTERS.map(a => describe(a, tenant));
 const listRuns = (tenant = OPEN_TENANT, limit = 50) => q.all('SELECT id,feed_id,started,finished,status,rows,rows_new,rows_updated,error,actor FROM feed_runs WHERE tenant_id=? ORDER BY started DESC, rowid DESC LIMIT ?', tenant, Math.min(200, Math.max(1, limit)));
 
-module.exports = { OPEN_TENANT, ADAPTERS, byId, isEnabled, runFeed, listFeeds, listRuns, setFetch, fetchText, parseCSV, isoDate };
+module.exports = { parseFootballTxt, OPEN_TENANT, ADAPTERS, byId, isEnabled, runFeed, listFeeds, listRuns, setFetch, fetchText, parseCSV, isoDate };

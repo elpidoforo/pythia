@@ -1,6 +1,6 @@
 {
   "checked_on": "2026-12-02",
-  "note": "Found by searching GitHub and package pages on this date. Licence text is what the repository page or package index stated; no licence or terms page was opened in full unless 'terms_read' is true. 'Cyprus coverage' is unknown for all unless stated: none of these projects was confirmed to include Cyprus First Division data.",
+  "note": "Found by searching GitHub and package pages and reading the pages named here on 2 Dec 2026. 'terms_read' is true only where the licence or terms statement itself was read; a licence badge on a repository does not settle rights in the data it describes.",
   "rows": [
     {
       "id": "socceraction",
@@ -15,7 +15,9 @@
       "papers": [
         "Decroos et al., KDD 2019 (VAEP)",
         "Van Roy et al., AAAI-20 workshop (xT vs VAEP)"
-      ]
+      ],
+      "terms_note": "PyPI index page read; the repository LICENSE file was not opened.",
+      "cyprus_coverage": "unknown"
     },
     {
       "id": "xt_singh",
@@ -27,19 +29,21 @@
       "what": "A possession-based Markov model that gives every pitch zone a value, so a pass or carry is worth the change in zone value.",
       "pythia_use": "Worked example on the Methods page, computed by lib/xt.js from hand-made counts. Not run on real matches yet.",
       "pythia_status": "built (method only)",
-      "papers": []
+      "papers": [],
+      "cyprus_coverage": "unknown"
     },
     {
       "id": "kloppy",
       "name": "kloppy (PySport)",
       "url": "https://github.com/PySport/kloppy",
       "kind": "library",
-      "licence_seen": "not stated in the pages read",
-      "terms_read": false,
+      "licence_seen": "BSD-3-Clause (\"Kloppy is distributed under the terms of the BSD 3 license\", repository page read 2 Dec 2026)",
+      "terms_read": true,
       "what": "Loads event and tracking data from many providers (including StatsBomb, Wyscout, Opta, Metrica, SkillCorner, Sportec) into one standard data model.",
       "pythia_use": "Design reference for a provider-neutral event model. Python: not a dependency of Pythia.",
       "pythia_status": "reference only",
-      "papers": []
+      "papers": [],
+      "cyprus_coverage": "not applicable (library)"
     },
     {
       "id": "statsbomb_open",
@@ -76,85 +80,111 @@
       "name": "SkillCorner open data",
       "url": "https://github.com/SkillCorner/opendata",
       "kind": "dataset",
-      "licence_seen": "not read",
+      "licence_seen": "MIT link on the repository; no licence text shown. README asks users to credit SkillCorner.",
       "terms_read": false,
-      "what": "Broadcast-derived tracking data for 9 matches, released with Friends of Tracking. No event data.",
+      "what": "Broadcast-derived tracking data for 10 A-League 2024/25 matches, with body-pose data for two. No event data.",
       "pythia_use": "Shows what broadcast tracking looks like; relevant to a later Cyprus video pipeline. Reference only.",
       "pythia_status": "reference only",
-      "papers": []
+      "papers": [],
+      "terms_note": "10 matches of broadcast tracking from the Australian A-League 2024/25 (the page now says 10, not 9). Not Cyprus.",
+      "cyprus_coverage": "not included"
     },
     {
       "id": "metrica_sample",
       "name": "Metrica Sports sample data",
       "url": "https://github.com/metrica-sports/sample-data",
       "kind": "dataset",
-      "licence_seen": "not read; the repo asks users to use the data responsibly",
-      "terms_read": false,
+      "licence_seen": "No licence named. The page asks users to be responsible with the data and to acknowledge the source for anything public.",
+      "terms_read": true,
       "what": "Sample tracking and event data that exemplify the vendor's Elite package.",
       "pythia_use": "Reference only.",
       "pythia_status": "reference only",
-      "papers": []
+      "papers": [],
+      "terms_note": "Anonymised: no player, team or competition names, so the country cannot be told.",
+      "cyprus_coverage": "unknown (anonymised)"
     },
     {
       "id": "transfermarkt_datasets",
       "name": "transfermarkt-datasets (dcaribou)",
       "url": "https://github.com/dcaribou/transfermarkt-datasets",
       "kind": "dataset + pipeline",
-      "licence_seen": "CC0-1.0 on the repository; the data are scraped from Transfermarkt, whose own website terms were not read",
+      "licence_seen": "CC0-1.0 on the repository (page read 2 Dec 2026). The page says nothing about Transfermarkt's own terms.",
       "terms_read": false,
       "what": "Weekly-refreshed games, clubs, players and appearances. Describes 37,000+ players and 79,000+ games.",
       "pythia_use": "Could supply identity and baseline data. Do not ingest until Transfermarkt's terms are read: a CC0 label on a repository does not settle rights in scraped content.",
       "pythia_status": "candidate, blocked on terms",
-      "papers": []
+      "papers": [],
+      "terms_note": "Transfermarkt's terms page could not be fetched (site blocked), so rights in the scraped content are unknown. The page says updates are paused, with data current to 6 July 2026, and 65 competitions; it does not list domestic leagues, so Cyprus is unconfirmed.",
+      "cyprus_coverage": "unconfirmed"
     },
     {
       "id": "soccerdata",
       "name": "soccerdata (P. Robberechts)",
       "url": "https://github.com/probberechts/soccerdata",
       "kind": "scraper library",
-      "licence_seen": "not read",
-      "terms_read": false,
+      "licence_seen": "Apache-2.0 (repository page). Its notice asks users to scrape responsibly and in line with each site's terms of service.",
+      "terms_read": true,
       "what": "Scrapers for Club Elo, ESPN, FBref, FiveThirtyEight, Football-Data.co.uk, Sofascore, SoFIFA, Understat and WhoScored, returning standardised tables.",
       "pythia_use": "Shows which public sources exist. We do not scrape sites whose terms forbid it; each site's terms must be read first.",
       "pythia_status": "reference only",
-      "papers": []
+      "papers": [],
+      "terms_note": "The scraped sites' own terms were not read. Football-Data.co.uk, one of its sources, forbids commercial products, data training and bots (see below).",
+      "cyprus_coverage": "not applicable (library)"
     },
     {
       "id": "floodlight",
       "name": "floodlight",
       "url": "https://github.com/floodlight-sports/floodlight",
       "kind": "library",
-      "licence_seen": "not read",
-      "terms_read": false,
+      "licence_seen": "MIT (repository page read 2 Dec 2026)",
+      "terms_read": true,
       "what": "Python framework for physical and tactical analysis of team-sports tracking data (JOSS paper).",
       "pythia_use": "Reference for pitch-control style methods. Not built.",
       "pythia_status": "reference only",
       "papers": [
         "Raabe et al., JOSS 2022"
-      ]
+      ],
+      "cyprus_coverage": "not applicable (library)"
     },
     {
       "id": "penaltyblog",
       "name": "penaltyblog (M. Eastwood)",
       "url": "https://github.com/martineastwood/penaltyblog",
       "kind": "library",
-      "licence_seen": "not read",
-      "terms_read": false,
+      "licence_seen": "MIT (repository page read 2 Dec 2026)",
+      "terms_read": true,
       "what": "Football analytics toolkit: match models, team ranking, data pipelines.",
       "pythia_use": "Reference for match-outcome and team-strength models. Not built.",
       "pythia_status": "reference only",
-      "papers": []
+      "papers": [],
+      "cyprus_coverage": "not applicable (library)"
     },
     {
       "id": "openfootball",
-      "name": "openfootball",
-      "url": "https://github.com/openfootball",
+      "name": "openfootball (football.json and europe)",
+      "url": "https://github.com/openfootball/europe",
       "kind": "dataset",
-      "licence_seen": "public-domain statement seen only in search result titles",
-      "terms_read": false,
-      "what": "Open fixtures and results as plain text.",
-      "pythia_use": "Already wired as the first free fixture feed; Cyprus path unverified.",
+      "licence_seen": "CC0-1.0, shown on openfootball/europe; the README says the schema, data and scripts are dedicated to the public domain (page read 2 Dec 2026)",
+      "terms_read": true,
+      "what": "Open fixtures and results as plain text, including the Cyprus First Division.",
+      "pythia_use": "New adapter openfootball_txt parses these files into the real-data tenant. Tested on a fixture; not yet run live from the sandbox.",
       "pythia_status": "adapter built, not run live",
+      "papers": [],
+      "terms_note": "openfootball/europe has a cyprus folder with 3 files: 2023-24_cy1.txt, 2024-25_cy1.txt, 2024-25_cycup.txt (GitHub API listing, 2 Dec 2026). The first lines of 2024-25_cy1.txt show match dates, times and results for the Cyprus First Division. Results and fixtures only, no players or events. The older football.json adapter is not confirmed to have Cyprus.",
+      "cyprus_coverage": "YES: Cyprus First Division 2023-24 and 2024-25, plus 2024-25 cup"
+    },
+    {
+      "id": "football_data_uk",
+      "name": "Football-Data.co.uk",
+      "url": "https://www.football-data.co.uk/data.php",
+      "kind": "dataset",
+      "licence_seen": "Free for private individuals only. The page states it is not for commercial products or data training, including use by bots, scrapers or AI, and is provided only for league match prediction.",
+      "terms_read": true,
+      "terms_note": "Page read 2 Dec 2026. Leagues: England, Scotland, Germany, Italy, Spain, France, Netherlands, Belgium, Portugal, Turkey and Greece, plus extra leagues (Argentina, Austria, Brazil, China, Denmark, Finland, Ireland, Japan, Mexico, Norway, Poland, Romania, Russia, Sweden, Switzerland, USA). Cyprus is not mentioned.",
+      "cyprus_coverage": "not included",
+      "what": "Historical results and betting odds as CSV.",
+      "pythia_use": "Do not use. The terms rule out a commercial product and automated fetching. The adapter stays disabled.",
+      "pythia_status": "prohibited by its terms",
       "papers": []
     }
   ]
