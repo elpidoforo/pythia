@@ -65,7 +65,7 @@ function register(router) {
     const seasons = q.all('SELECT * FROM player_seasons WHERE player_id=? AND tenant_id=? ORDER BY season', params.id, tenant);
     const mine = q.get('SELECT 1 AS x FROM scouts_scores WHERE player_id=? AND scout_id=? AND tenant_id=?', params.id, user.id, tenant);
     if (!auth.can(user, 'fees.view')) { delete p.wage_eur; delete p.wage_status; }
-    return { player: p, seasons, flags: q.all('SELECT * FROM flags WHERE player_id=? AND tenant_id=?', params.id, tenant), is_synthetic: true,
+    return { player: p, seasons, flags: q.all('SELECT * FROM flags WHERE player_id=? AND tenant_id=?', params.id, tenant), scored_by_you: !!mine, is_synthetic: true,
       // Scouts do not see the model score until they have submitted their own.
       model: user.role === 'scout' && !mine ? { hidden: true, reason: 'Submit your own score first (independent-first scoring).' } : modelScore(params.id, tenant) };
   });

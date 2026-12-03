@@ -340,13 +340,13 @@ pages.scouting = async () => {
   const b = pickBrief(briefs);
   const pid = state.player || players[0]?.id; state.player = pid;
   const [det, arb, vs] = await Promise.all([api('/players/' + pid), b ? api(`/briefs/${b.id}/arbitration`) : [], api(`/players/${pid}/verdicts`).catch(() => [])]);
-  const m = det.model;
+  const m = det.model, L = (en, el) => (lang === 'el' ? el : en);
   shell('scouting', `${head('Independent-first scoring', 'Scouts score before they see the model. Large disagreements go to arbitration.')}
   ${b ? '' : '<div class="banner">Create a brief first (Brief Builder).</div>'}
   ${briefPicker(briefs, b)}
   <div class="grid2"><div class="card" style="max-height:60vh;overflow:auto"><h3>Centre-backs</h3><table><tr><th>Player</th><th>Club</th><th>Wage</th></tr>${players.map(p => `<tr class="click" data-p="${p.id}"><td>${p.id === pid ? '▶ ' : ''}${esc(p.name)}</td><td>${esc(p.club)}</td><td>${p.wage_eur ? '€' + p.wage_eur.toLocaleString() : 'unknown'}</td></tr>`).join('')}</table></div>
   <div class="col"><div class="card"><h3>${esc(det.player.name)}</h3><p class="sub">${esc(det.player.role)} · foot ${esc(det.player.foot)} · contract to ${esc(det.player.contract_end)} · wage ${det.player.wage_eur ? '€' + det.player.wage_eur.toLocaleString() + ' (' + det.player.wage_status + ')' : 'unknown (not zero)'}</p>
-   ${m?.hidden ? `<div class="banner">Model score hidden. ${esc(m.reason)}</div>` : m ? `<p>Baseline model score <b>${m.score}</b> / 100 <span class="sub">(${m.minutes} min, ${m.season})</span></p><p class="sub">${esc(m.method)}</p>` : '<p class="sub">No season data.</p>'}
+   ${m?.hidden ? `<div class="banner">${esc(L('Model score hidden until you save your own score for this player.', 'Η βαθμολογία του μοντέλου κρύβεται μέχρι να αποθηκεύσετε τη δική σας βαθμολογία για αυτόν τον παίκτη.'))}</div>` : m ? `${det.scored_by_you ? `<p class="sub">${esc(L('You have already saved a score for this player, so the model score is shown.', 'Έχετε ήδη αποθηκεύσει βαθμολογία για αυτόν τον παίκτη, γι\' αυτό εμφανίζεται η βαθμολογία του μοντέλου.'))}</p>` : ''}<p>Baseline model score <b>${m.score}</b> / 100 <span class="sub">(${m.minutes} min, ${m.season})</span></p><p class="sub">${esc(m.method)}</p>` : '<p class="sub">No season data.</p>'}
    <div class="form"><label>Your score 0–100<input id="sc" type="number" min="0" max="100"></label><label>Note<input id="sn"></label><button class="btn" id="ss" ${b ? '' : 'disabled'}>Submit score</button></div><div id="e1"></div></div>
    <div class="card"><h3>Flag / dossier</h3><div class="form"><label>Kind<input id="fk" value="injury-history"></label><label>Evidence label<select id="fl">${['club-confirmed', 'vendor-described', 'research-method', 'proposed for our product', 'unknown'].map(l => `<option>${l}</option>`).join('')}</select></label><label>Detail<input id="fd"></label><button class="btn ghost" id="fb">Raise flag</button></div><div id="e2"></div>
    ${det.flags.map(f => `<p><span class="pill p-gold">${esc(f.evidence_label)}</span> ${esc(f.kind)}: ${esc(f.detail)}</p>`).join('')}
