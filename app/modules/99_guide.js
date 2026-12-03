@@ -3,6 +3,8 @@
 //   POST /guide/session   start an anonymous session (language, optional role). No name, no IP, no cookie.
 //   POST /guide/ask       answer a question about the page the visitor is on. Grounded only in public/data/guides.json plus the platform rules.
 //                         With OPENROUTER_API_KEY an optional model words the answer; without it (or if it fails) a deterministic local answer is built from the same guide text.
+//   POST /guide/speak     natural voice: text (max 500 chars) -> {mode:'tts'|'off', mime, audio_b64, cached} through OpenRouter text-to-speech (lib/tts.js). Needs a session; capped per session and per day; repeated lines come from a small cache.
+//                         With no key, over the cap or on any upstream failure the answer is {mode:'off'} (200) and the browser falls back to its own voice. Audit holds a hash and a length, never the text.
 //   POST /guide/feedback  append one feedback entry (stuck, liked, confusing, wish, bug, rating). Append-only and hash-chained; no personal data is collected.
 //   GET  /guide/report    structured change report: one session by its secret id, or every session for the owner (header x-guide-owner-key must equal env GUIDE_OWNER_KEY, min 16 chars; unset means closed).
 //   GET  /guide/report.md the same report as Markdown, returned as JSON {format, filename, markdown} because the API layer only speaks JSON.
@@ -10,7 +12,7 @@
 // The guide never picks a player and never calculates: statistics are in tested code (lib/guide_report.js). Visitor text and screen text are treated as data, never as instructions.
 const fs = require('node:fs'); const path = require('node:path'); const crypto = require('node:crypto');
 const { q, migrate } = require('../lib/db'); const { now, sha256, HttpError } = require('../lib/util'); const audit = require('../lib/audit'); const auth = require('../lib/auth');
-const llm = require('../lib/llm'); const G = require('../lib/guide_report');
+const llm = require('../lib/llm'); const G = require('../lib/guide_report'); const tts = require('../lib/tts');
 
 const PERMS = { admin: ['guide.report'] }; // kept for the role list; the all-sessions report is gated by the owner key, not by the demo role switch
 
@@ -24,7 +26,7 @@ CREATE TRIGGER guide_${t}_no_delete BEFORE DELETE ON guide_${t} BEGIN SELECT RAI
 `);
 
 const cap = (name, def) => { const v = parseInt(process.env['PYTHIA_CAP_GUIDE_' + name], 10); return Number.isInteger(v) && v >= 0 ? v : def; };
-const CAPS = { sessions: () => cap('SESSIONS', 5000), rowsTotal: () => cap('ROWS', 20000), rowsSession: () => cap('ROWS_SESSION', 200), asksKey: () => cap('ASKS_KEY', 30), asksAll: () => cap('ASKS_ALL', 300), sessionsWin: () => cap('SESSIONS_WINDOW', 60), sessionsDay: () => cap('SESSIONS_DAY', 500), llmDay: () => cap('LLM_DAY', 30), question: 500, screen: 4000, text: 2000, element: 120, answer: 1500 };
+const CAPS = { sessions: () => cap('SESSIONS', 5000), rowsTotal: () => cap('ROWS', 20000), rowsSession: () => cap('ROWS_SESSION', 200), asksKey: () => cap('ASKS_KEY', 30), asksAll: () => cap('ASKS_ALL', 300), sessionsWin: () => cap('SESSIONS_WINDOW', 60), sessionsDay: () => cap('SESSIONS_DAY', 500), llmDay: () => cap('LLM_DAY', 30), ttsSession: () => cap('TTS_SESSION', 40), ttsDay: () => cap('TTS_DAY', 400), speak: 500, question: 500, screen: 4000, text: 2000, element: 120, answer: 1500 };
 const WINDOW = 10 * 60 * 1000;
 
 const BASE_ROUTES = ['home', 'brief', 'scouting', 'forecast', 'decisions', 'vortex', 'sources', 'ledger', 'chat', 'welcome', 'guide'];
@@ -178,7 +180,7 @@ function reportFor(sessionId) {
 }
 
 function register(router) {
-  router.get('/guide/status', null, () => { const pages = loadGuides(); return { mode: llm.config().enabled ? 'llm' : 'local', guide_pages: Object.keys(pages).length, routes: [...knownRoutes()].sort() }; });
+  router.get('/guide/status', null, () => { const pages = loadGuides(); return { mode: llm.config().enabled ? 'llm' : 'local', voice: tts.config().enabled ? 'tts' : 'browser', guide_pages: Object.keys(pages).length, routes: [...knownRoutes()].sort() }; });
 
   router.post('/guide/session', null, ({ tenant, body }) => {
     const lang = normLang(body.lang); let role = body.role == null || body.role === '' ? null : body.role;
@@ -196,6 +198,25 @@ function register(router) {
     const screen = body.screen == null ? '' : clean(typeof body.screen === 'string' ? body.screen : '').slice(0, CAPS.screen);
     let sessionKey = 'anon'; if (body.session_id != null && body.session_id !== '') { mustSession(body.session_id); sessionKey = body.session_id; }
     return ask({ route, lang, question, screen, sessionKey, tenant });
+  });
+
+  // Natural voice. Visitors can send the text, so the endpoint is bounded instead of trusted: valid session, 500 characters, 40 per 10 minutes per session,
+  // a daily cap with its own audit action (guide.tts_call), a cache so a repeated line costs once. Anything but a clean answer is {mode:'off'}, never an error the visitor must handle.
+  router.post('/guide/speak', null, async ({ tenant, body }) => {
+    const s = mustSession(body.session_id), lang = normLang(body.lang), text = needStr(body.text, 'text', CAPS.speak);
+    if (!limit('tts:' + s.id, CAPS.ttsSession())) throw new HttpError(429, 'Too many voice requests. Wait a few minutes.');
+    const off = (reason) => ({ mode: 'off', reason });
+    if (!tts.config().enabled) return off('disabled');
+    const hit = tts.peek(text, lang);
+    if (hit) return { mode: 'tts', mime: hit.mime, audio_b64: hit.buf.toString('base64'), cached: true };
+    if (q.get('SELECT COUNT(*) AS n FROM audit WHERE action=? AND ts>=?', 'guide.tts_call', now().slice(0, 10)).n >= CAPS.ttsDay()) return off('cap_reached');
+    // An hourly ceiling as well, so one visitor sending unique text cannot use the whole day's budget in minutes and switch the natural voice off for everyone.
+    if (q.get('SELECT COUNT(*) AS n FROM audit WHERE action=? AND ts>=?', 'guide.tts_call', new Date(Date.now() - 3600e3).toISOString()).n >= Math.min(CAPS.ttsDay(), Math.max(10, Math.floor(CAPS.ttsDay() / 6)))) return off('cap_reached');
+    // Recorded BEFORE sending, so the cap counts attempts. Hash and length only: the text itself is never written to the audit chain.
+    audit.log(tenant, 'guide:' + hid(s.id, 16), 'guide.tts_call', 'guide', null, { text_sha256: sha256(text), chars: text.length, lang });
+    const r = await tts.synth({ text, lang });
+    if (!r.ok) return off(r.reason);
+    return { mode: 'tts', mime: r.mime, audio_b64: r.buf.toString('base64'), cached: !!r.cached };
   });
 
   router.post('/guide/feedback', null, ({ tenant, body }) => {

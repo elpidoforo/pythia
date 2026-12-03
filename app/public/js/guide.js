@@ -33,6 +33,7 @@
     skipq: ['Skip', 'Παράλειψη'], saved: ['Saved', 'Αποθηκεύτηκε'], done: ['That was the main flow. May I ask three short questions about it?', 'Αυτή ήταν η κύρια ροή. Μπορώ να σας κάνω τρεις σύντομες ερωτήσεις;'],
     yes: ['Yes', 'Ναι'], handle: ['Guide', 'Οδηγός'],
     fberr: ['That could not be saved just now. The guide service is busy or offline. Try again later.', 'Δεν ήταν δυνατή η αποθήκευση αυτή τη στιγμή. Η υπηρεσία του οδηγού είναι απασχολημένη ή εκτός σύνδεσης. Δοκιμάστε ξανά αργότερα.'],
+    voiceN: ['Voice: natural', 'Φωνή: φυσική'], voiceB: ['Voice: browser', 'Φωνή: προγράμματος περιήγησης'], tapPlay: ['Tap anywhere to hear the voice.', 'Πατήστε οπουδήποτε για να ακούσετε τη φωνή.'],
     thanksPart: ['Thank you. Some of your answers could not be saved.', 'Ευχαριστούμε. Ορισμένες απαντήσεις δεν αποθηκεύτηκαν.']
   };
   const tx = (k) => { const v = S[k]; return v ? (lang() === 'el' ? v[1] : v[0]) : ''; };
@@ -46,7 +47,7 @@
   const ROLE_STAGES = { director: ['brief', 'scouting', 'forecast', 'decisionpack'], coach: ['scouting', 'decisionpack', 'brief'], scout: ['scouting', 'brief'], other: ['brief', 'scouting', 'forecast', 'decisionpack'] };
 
   const st = { role: ls.get('pyg_role') || '', mute: ls.get('pyg_mute') === '1', sid: null, open: false, tour: null, ti: 0, explainOpens: 0, fb: null, stuckSent: {}, guides: null, rec: null, listening: false };
-  let root, cap, body, dot, waitT, speakTok = 0;
+  let root, cap, body, dot, waitT, speakTok = 0, audio = null, curRes = null;
 
   /* ---------- API (defensive: worker C may be absent) ---------- */
   async function call(path, bodyObj) {
@@ -89,13 +90,73 @@
       return m.find(v => /male|daniel|george|david|nikos|stefanos|google uk english male/i.test(v.name) && !/female/i.test(v.name)) || m[0];
     } catch { return null; }
   }
-  function speak(text) {
-    const tok = ++speakTok; try { speechSynthesis.cancel(); } catch { /* none */ }
-    if (st.mute || !text || !('speechSynthesis' in window)) return Promise.resolve();
+  /* Natural voice: the server turns each sentence into audio (POST /api/guide/speak). If that is off, slow or fails, the browser voice speaks the rest.
+     One Audio element is reused; the next sentence is fetched while the current one plays; a token drops stale work when the guide is muted, closed or speaks something new. */
+  const clipCache = new Map(); // "lang|text" -> {src}; the greeting and tour lines repeat, so they are fetched once per page load
+  const splitSentences = (t) => {
+    const raw = String(t || '').replace(/\s+/g, ' ').trim().match(/[^.!?;·]+[.!?;·]*\s*/g) || [], out = [];
+    for (const r of raw) { let x = r.trim(); while (x.length > 240) { let i = x.lastIndexOf(' ', 240); if (i < 60) i = 240; out.push(x.slice(0, i).trim()); x = x.slice(i).trim(); } if (x) out.push(x); }
+    const merged = []; for (const x of out) { const l = merged[merged.length - 1]; if (l && l.length + x.length + 1 <= 240 && (l.length < 40 || x.length < 25)) merged[merged.length - 1] = l + ' ' + x; else merged.push(x); } return merged;
+  };
+  function audioEl() { if (!audio) { audio = new Audio(); audio.preload = 'auto'; } return audio; }
+  function stopAudio() { try { if (audio) { audio.onended = audio.onerror = null; audio.pause(); } } catch { /* */ } st.resume = null; const r = curRes; curRes = null; if (r) r('stop'); }
+  function stopVoice() { speakTok++; stopAudio(); try { speechSynthesis.cancel(); } catch { /* none */ } }
+  function setVoice(m) { st.voice = m; const v = $('#pyg-vi'); if (v) v.textContent = m ? tx(m === 'natural' ? 'voiceN' : 'voiceB') : ''; live(); }
+  /* Browsers block sound until the person has touched the page. The first gesture unlocks the shared Audio element and resumes a line that was waiting. */
+  let unlocked = false;
+  const SILENT_B64 = 'UklGRiQAAABXQVZFZm10IBAAAAABAAEAIlYAAESsAAACABAAZGF0YQAAAAA=';
+  /* The page's content policy allows media only from itself and blob: URLs, so audio bytes become a Blob URL (a data: URL would be refused). */
+  function blobUrl(b64, mime) { const bin = atob(b64), u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i); return URL.createObjectURL(new Blob([u8], { type: mime })); }
+  function unlock() {
+    if (unlocked) return; unlocked = true;
+    try { const a = audioEl(); const keep = a.src; if (!keep) { const su = blobUrl(SILENT_B64, 'audio/wav'); a.src = su; const p = a.play(); if (p && p.then) p.then(() => { try { URL.revokeObjectURL(su); } catch { /* */ } }, () => { unlocked = false; }); } } catch { /* */ }
+    const r = st.resume; st.resume = null; if (r) setTimeout(r, 0);
+  }
+  ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => addEventListener(ev, unlock, { passive: true, capture: true }));
+  async function fetchClip(text, tok) {
+    const k = lang() + '|' + text; if (clipCache.has(k)) return clipCache.get(k);
+    const sid = await ensureSession(); if (!sid || tok !== speakTok) return null;
+    const j = await call('/speak', { session_id: sid, text, lang: lang() });
+    if (!j || j.mode !== 'tts' || !j.audio_b64 || !/^audio\/[a-z0-9.+-]+$/.test(String(j.mime || ''))) { if (j && j.mode === 'off') st.ttsOff = true; else st.ttsFail = Date.now(); return null; }
+    let clip; try { clip = { src: blobUrl(j.audio_b64, j.mime) }; } catch { st.ttsFail = Date.now(); return null; }
+    if (clipCache.size >= 30) { const ok = clipCache.keys().next().value; try { URL.revokeObjectURL(clipCache.get(ok).src); } catch { /* */ } clipCache.delete(ok); } clipCache.set(k, clip); return clip;
+  }
+  /* Resolves 'ok' when the clip ended, 'stop' when something newer replaced it, 'error' when it cannot play. */
+  function playClip(clip, tok) {
+    return new Promise((res) => {
+      const a = audioEl(); let done = false; const fin = (v) => { if (done) return; done = true; if (curRes === fin2) curRes = null; res(v); }; const fin2 = (v) => fin(v); curRes = fin2;
+      a.onended = () => fin('ok'); a.onerror = () => fin('error'); a.src = clip.src;
+      const go = () => {
+        if (tok !== speakTok) return fin('stop');
+        const p = a.play();
+        if (p && p.catch) p.catch((e) => { if (e && e.name === 'NotAllowedError') { st.resume = go; if (cap && !st.mute) cap.setAttribute('title', tx('tapPlay')); } else fin('error'); });
+      };
+      go();
+    });
+  }
+  function speakBrowser(text, tok) {
+    if (!text || !('speechSynthesis' in window)) return Promise.resolve();
+    setVoice('browser');
     return new Promise((res) => {
       try { const u = new SpeechSynthesisUtterance(text); const v = pickVoice(); if (v) u.voice = v; u.lang = lang() === 'el' ? 'el-GR' : 'en-GB'; u.rate = 0.92; u.pitch = 0.85; u.onend = u.onerror = () => res(); speechSynthesis.speak(u); } catch { res(); }
       setTimeout(() => { if (tok === speakTok) res(); }, 45000);
     });
+  }
+  async function speak(text) {
+    stopVoice(); const tok = speakTok;
+    if (st.mute || !text) return;
+    const parts = splitSentences(text); if (!parts.length) return;
+    const naturalOk = !st.ttsOff && !(st.ttsFail && Date.now() - st.ttsFail < 60000) && typeof Audio !== 'undefined';
+    if (!naturalOk) return speakBrowser(text, tok);
+    let next = fetchClip(parts[0], tok);
+    for (let i = 0; i < parts.length; i++) {
+      const clip = await next; if (tok !== speakTok) return;
+      if (!clip) return speakBrowser(parts.slice(i).join(' '), tok); // natural voice unavailable from here on: the browser reads the rest, never both
+      if (i + 1 < parts.length) next = fetchClip(parts[i + 1], tok);
+      setVoice('natural');
+      const r = await playClip(clip, tok); if (r === 'stop' || tok !== speakTok) return;
+      if (r === 'error') return speakBrowser(parts.slice(i + 1).join(' '), tok);
+    }
   }
   function say(text, opt) { cap.textContent = text; if (!(opt && opt.silent)) return speak(text); return Promise.resolve(); }
 
@@ -107,7 +168,7 @@
     root.innerHTML = `<button type="button" class="pyg-fab" id="pyg-fab" aria-expanded="false" aria-controls="pyg-panel">${ROBOT}<span class="pyg-fab-t"></span></button>
     <section class="pyg-panel" id="pyg-panel" role="dialog" aria-label="${esc(S.name)}" hidden>
       <button type="button" class="pyg-handle" id="pyg-handle" aria-label=""><i></i></button>
-      <header class="pyg-h"><span class="pyg-av">${ROBOT}</span><div class="pyg-ht"><b>${esc(S.name)}</b><small id="pyg-sc"></small></div>
+      <header class="pyg-h"><span class="pyg-av">${ROBOT}</span><div class="pyg-ht"><b>${esc(S.name)}</b><small id="pyg-sc"></small><small id="pyg-vi" class="pyg-vi"></small></div>
         <button type="button" class="pyg-ib" id="pyg-mute" aria-pressed="false"></button><button type="button" class="pyg-ib" id="pyg-min" aria-label="">&minus;</button></header>
       <div class="pyg-cap" id="pyg-cap" role="status" aria-live="polite"></div>
       <div class="pyg-body" id="pyg-body"></div>
@@ -120,7 +181,7 @@
     $('#pyg-fab').onclick = () => (st.open ? close() : open());
     $('#pyg-min').onclick = () => close(); $('#pyg-handle').onclick = () => close();
     root.addEventListener('pointerdown', () => { st.touched = true; }, true); root.addEventListener('keydown', () => { st.touched = true; }, true);
-    $('#pyg-mute').onclick = () => { st.mute = !st.mute; ls.set('pyg_mute', st.mute ? '1' : '0'); if (st.mute) { speakTok++; try { speechSynthesis.cancel(); } catch { /* */ } } labels(); live(); };
+    $('#pyg-mute').onclick = () => { st.mute = !st.mute; ls.set('pyg_mute', st.mute ? '1' : '0'); if (st.mute) stopVoice(); labels(); live(); };
     $('#pyg-fb').onclick = startFeedback; $('#pyg-rep').onclick = () => { location.hash = '#/guidereport'; };
     $('#pyg-ask').onsubmit = (e) => { e.preventDefault(); const q = $('#pyg-q').value.trim(); if (!q) { $('#pyg-q').focus(); return; } $('#pyg-q').value = ''; if (st.fb) answerFb(q); else ask(q); };
     const talk = $('#pyg-talk');
@@ -134,7 +195,7 @@
   }
   function labels() {
     if (!root) return;
-    $('#pyg-fab').setAttribute('aria-label', tx('open')); $('.pyg-fab-t', root).textContent = tx('handle'); $('#pyg-sc').textContent = tx('scripted');
+    $('#pyg-fab').setAttribute('aria-label', tx('open')); $('.pyg-fab-t', root).textContent = tx('handle'); $('#pyg-sc').textContent = tx('scripted'); { const v = $('#pyg-vi'); if (v) v.textContent = st.voice ? tx(st.voice === 'natural' ? 'voiceN' : 'voiceB') : ''; }
     $('#pyg-min').setAttribute('aria-label', tx('min')); $('#pyg-handle').setAttribute('aria-label', tx('min'));
     const m = $('#pyg-mute'); m.textContent = st.mute ? tx('unmute') : tx('mute'); m.setAttribute('aria-pressed', String(st.mute)); m.classList.add('pyg-txt');
     $('#pyg-q').placeholder = tx('ph'); $('#pyg-q').setAttribute('aria-label', tx('ask')); $('#pyg-send').textContent = tx('send');
@@ -144,10 +205,10 @@
   function btns(list) { body.innerHTML = list.map((b, i) => `<button type="button" class="pyg-b ${b.cls || ''}" data-i="${i}">${esc(b.label)}</button>`).join(''); body.querySelectorAll('.pyg-b').forEach(el => el.onclick = () => list[+el.dataset.i].on()); }
   function pad() { if (!root) return; const h = st.open && matchMedia('(max-width:720px)').matches ? $('#pyg-panel').offsetHeight : 0; document.documentElement.style.setProperty('--pyg-pad', h + 'px'); document.body.classList.toggle('pyg-open', st.open); }
   const isPhone = () => { try { return matchMedia('(max-width:720px)').matches; } catch { return false; } };
-  function voiceOn() { return !st.mute && 'speechSynthesis' in window; }
+  function voiceOn() { return !st.mute && (st.voice === 'natural' || 'speechSynthesis' in window); }
   function live() { if (cap) cap.setAttribute('aria-live', voiceOn() ? 'off' : 'polite'); } // the voice reads the caption; do not announce it twice
   function open(focus = true) { build(); st.open = true; $('#pyg-panel').hidden = false; $('#pyg-fab').setAttribute('aria-expanded', 'true'); root.classList.add('is-open'); pad(); live(); if (focus) { const f = $('#pyg-panel').querySelector('.pyg-b, #pyg-q, #pyg-min'); if (f) try { f.focus({ preventScroll: true }); } catch { /* */ } } }
-  function close(focusFab = true) { if (!root) return; const had = root.contains(document.activeElement); st.open = false; speakTok++; try { speechSynthesis.cancel(); } catch { /* */ } $('#pyg-panel').hidden = true; $('#pyg-fab').setAttribute('aria-expanded', 'false'); root.classList.remove('is-open'); pad(); ls.set('pyg_seen', '1'); if (focusFab && had) try { $('#pyg-fab').focus({ preventScroll: true }); } catch { /* */ } }
+  function close(focusFab = true) { if (!root) return; const had = root.contains(document.activeElement); st.open = false; stopVoice(); $('#pyg-panel').hidden = true; $('#pyg-fab').setAttribute('aria-expanded', 'false'); root.classList.remove('is-open'); pad(); ls.set('pyg_seen', '1'); if (focusFab && had) try { $('#pyg-fab').focus({ preventScroll: true }); } catch { /* */ } }
 
   /* ---------- scripted opening ---------- */
   async function intro() {
@@ -223,7 +284,7 @@
   let SR = null; try { SR = window.SpeechRecognition || window.webkitSpeechRecognition; } catch { /* */ }
   function startListen() {
     if (!SR) { say(tx('nospeech'), { silent: true }); $('#pyg-q').focus(); return; }
-    try { speakTok++; speechSynthesis.cancel(); } catch { /* */ }
+    stopVoice();
     try { const r = new SR(); r.lang = lang() === 'el' ? 'el-GR' : 'en-GB'; r.interimResults = false; r.maxAlternatives = 1; st.rec = r; st.listening = true; labels();
       r.onresult = (e) => { const t = e.results[0] && e.results[0][0] && e.results[0][0].transcript; if (t) { if (st.fb) answerFb(t); else ask(t); } };
       r.onend = r.onerror = () => { st.listening = false; labels(); }; r.start(); } catch { st.listening = false; labels(); $('#pyg-q').focus(); }
