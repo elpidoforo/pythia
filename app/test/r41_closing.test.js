@@ -112,3 +112,7 @@ test('R4-8 ledger and forecast: a partial payload cannot throw on .value, and a 
   assert.match(app, /safeObj/, 'missing interval-quality parts become an abstaining object'); assert.match(app, /!d\.coverage \|\| !d\.interval_width \|\| !d\.baseline_comparison/);
   assert.ok((fc.match(/if \(!live\(\)\)/g) || []).length >= 2, 'forecast and fee handlers stop when the route changed'); assert.match(fc, /PY\.live\(\)/);
 });
+
+test('R3-08 print: A4 landscape page rule, welcome modal and top bar hidden in print, closing block text dark', () => {
+  const js = read('public/js/pages/decisionpack.js'); assert.match(js, /@page\{size:A4 landscape/); assert.match(js, /#welcome,\.floatbar/); assert.match(js, /\.dp-printonly \*\{color:#111/);
+});
