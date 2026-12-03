@@ -1,0 +1,60 @@
+/* Tile effects. Decorative only. Everything here is switched off by prefers-reduced-motion (static pictures remain). */
+.tfx{margin-left:auto;flex:0 0 56px;width:56px;height:28px;color:var(--gc,#5eead4);opacity:.85;transition:opacity .2s,transform .25s}
+.tfx svg{display:block;overflow:visible}
+.fb-l a{position:relative;overflow:hidden}
+.fb-l a::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .2s;background:radial-gradient(120px circle at var(--tx,50%) var(--ty,50%),color-mix(in srgb,var(--gc,#5eead4) 22%,transparent),transparent 70%)}
+.fb-l a:hover::after,.fb-l a:focus-visible::after{opacity:1}
+.fb-l a:hover,.fb-l a:focus-visible{transform:translateY(-1px) translateX(2px);box-shadow:0 6px 16px -10px var(--gc,#5eead4)}
+.fb-l a:hover .tfx,.fb-l a:focus-visible .tfx{opacity:1;transform:scale(1.08)}
+.tfx *{vector-effect:non-scaling-stroke}
+.tfx .ax,.tfx .tx,.tfx .ed,.tfx .ed2,.tfx .fn,.tfx .ob,.tfx .pg,.tfx .bx,.tfx .ln,.tfx .ck,.tfx .st,.tfx .ar{fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.tfx .ax,.tfx .tx,.tfx .pg,.tfx .bx,.tfx .ob{stroke-opacity:.45}
+.tfx .b,.tfx .bd,.tfx .pp,.tfx .co,.tfx .sa,.tfx .dp,.tfx .nd,.tfx .rm,.tfx .bl,.tfx .hd,.tfx .pt,.tfx .dg circle{fill:currentColor}
+/* looping motions */
+@keyframes tfxb{0%,100%{transform:scaleX(.35)}50%{transform:scaleX(1)}}
+.tfx .b{transform-box:fill-box;transform-origin:left center;animation:tfxb 3.2s ease-in-out infinite}.tfx .b2{animation-delay:-.8s}.tfx .b3{animation-delay:-1.6s}
+@keyframes tfxl{0%{stroke-dashoffset:1}60%,100%{stroke-dashoffset:0}}
+.tfx .ln{stroke-dasharray:1;animation:tfxl 3.6s ease-in-out infinite}
+@keyframes tfxh{0%,55%{opacity:0}65%,100%{opacity:1}}.tfx .hd{animation:tfxh 3.6s infinite}
+@keyframes tfxs{0%,30%{transform:scale(2);opacity:0}45%{transform:scale(.9);opacity:1}55%,100%{transform:scale(1);opacity:1}}
+.tfx .st{transform-box:fill-box;transform-origin:center;animation:tfxs 3.4s ease-out infinite}
+@keyframes tfxc{0%,45%{stroke-dashoffset:1}65%,100%{stroke-dashoffset:0}}
+.tfx .ck{stroke-dasharray:1;animation:tfxc 3.4s ease-out infinite}
+@keyframes tfxd{0%{transform:translateY(0);opacity:0}15%{opacity:1}70%{transform:translateY(20px) translateX(var(--dx,0));opacity:1}100%{transform:translateY(24px) translateX(var(--dx,0));opacity:0}}
+.tfx .dp{animation:tfxd 2.6s ease-in infinite}.tfx .d1{--dx:14px}.tfx .d2{--dx:0px;animation-delay:-.9s}.tfx .d3{--dx:-14px;animation-delay:-1.7s}
+@keyframes tfxw{0%,100%{transform:scaleX(.6)}50%{transform:scaleX(1.05)}}
+.tfx .bd{fill:currentColor;fill-opacity:.22;stroke:currentColor;stroke-opacity:.6;stroke-width:1;transform-box:fill-box;transform-origin:center;animation:tfxw 4s ease-in-out infinite}
+@keyframes tfxp{0%,100%{transform:translateX(-6px)}50%{transform:translateX(6px)}}.tfx .pt{animation:tfxp 4s ease-in-out infinite}
+@keyframes tfxq{0%,100%{opacity:.25}40%{opacity:1}}
+.tfx .pp{animation:tfxq 2.8s ease-in-out infinite}.tfx .p2{animation-delay:-.7s}.tfx .p3{animation-delay:-1.4s}.tfx .p4{animation-delay:-2.1s}
+@keyframes tfxo{to{transform:rotate(360deg)}}
+.tfx .sp{transform-box:view-box;transform-origin:28px 14px;animation:tfxo 4s linear infinite}.tfx .s2{animation-duration:6s;animation-direction:reverse}
+.tfx .co{animation:tfxq 2.4s ease-in-out infinite}
+@keyframes tfxr{0%,15%{opacity:.2;transform:translateX(-4px)}30%,85%{opacity:1;transform:none}100%{opacity:.2}}
+.tfx .r{animation:tfxr 4.2s ease-out infinite}.tfx .r2{animation-delay:.5s}.tfx .r3{animation-delay:1s}
+@keyframes tfxn{0%,100%{transform:scale(1)}50%{transform:scale(1.35)}}
+.tfx .nd{transform-box:fill-box;transform-origin:center;animation:tfxn 2.8s ease-in-out infinite}.tfx .n2{animation-delay:-.9s}.tfx .n3{animation-delay:-1.8s}
+.tfx .ed{stroke-dasharray:1;animation:tfxl 4s ease-in-out infinite}
+@keyframes tfxm{0%{transform:translateX(0)}100%{transform:translateX(44px)}}
+.tfx .sc{fill:currentColor;fill-opacity:.55;animation:tfxm 2.8s ease-in-out infinite alternate}
+@keyframes tfxk{0%{transform:translate(0,0)}35%{transform:translate(24px,-8px)}70%{transform:translate(38px,-2px)}100%{transform:translate(0,0)}}
+.tfx .bl{fill:currentColor;animation:tfxk 4s ease-in-out infinite}
+@keyframes tfxy{0%{transform:translateY(0);opacity:0}15%{opacity:.5}85%{opacity:.5}100%{transform:translateY(15px);opacity:0}}
+.tfx .hl{fill:currentColor;fill-opacity:.25;animation:tfxy 3.2s ease-in-out infinite}.tfx .lr .bx{fill:currentColor;fill-opacity:.12}
+@keyframes tfxg{0%,100%{transform:scale(1);opacity:.5}50%{transform:scale(1.5);opacity:1}}
+.tfx .rm{transform-box:fill-box;transform-origin:center;animation:tfxg 3s ease-in-out infinite}.tfx .q2{animation-delay:-.7s}.tfx .q3{animation-delay:-1.4s}.tfx .q4{animation-delay:-2.1s}
+@keyframes tfxv{0%,100%{transform:translateX(0)}50%{transform:translateX(22px)}}
+.tfx .wn{fill:currentColor;fill-opacity:.15;stroke:currentColor;stroke-width:1;animation:tfxv 4s ease-in-out infinite}
+.tfx .dg circle{fill-opacity:.55}
+@keyframes tfxe{0%,100%{transform:translateX(0)}50%{transform:translateX(5px)}}.tfx .ar{animation:tfxe 1.8s ease-in-out infinite}
+.tfx.tfx-off *{animation-play-state:paused}
+/* entrances: each section box, then each tool row, rises in its own order (set once per Home render) */
+@keyframes tfxin{from{opacity:0;transform:translateY(18px) scale(.97)}}
+@keyframes tfxrow{from{opacity:0;transform:translateX(-14px)}}
+.fboxes .fbox{animation:tfxin .6s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--bi,0)*110ms)}
+.fboxes .fbox:not(.pinned) .fb-l li{animation:tfxrow .5s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--bi,0)*110ms + 220ms + var(--ti,0)*60ms)}
+.kpis .kpi.tile{animation:tfxin .55s cubic-bezier(.2,.8,.2,1) both}
+.kpis .kpi.tile:nth-child(2){animation-delay:.07s}.kpis .kpi.tile:nth-child(3){animation-delay:.14s}.kpis .kpi.tile:nth-child(4){animation-delay:.21s}.kpis .kpi.tile:nth-child(5){animation-delay:.28s}.kpis .kpi.tile:nth-child(6){animation-delay:.35s}
+.kpis .kpi.tile:hover{transform:translateY(-3px);transition:transform .2s}
+@media (max-width:760px){.tfx{flex-basis:46px;width:46px}.tfx svg{width:46px}}
+@media (prefers-reduced-motion:reduce){.tfx *,.fboxes .fbox,.fboxes .fbox .fb-l li,.kpis .kpi.tile{animation:none!important}.tfx .ln,.tfx .ck,.tfx .ed{stroke-dasharray:none}.tfx .hd{opacity:1}.fb-l a:hover,.fb-l a:focus-visible{transform:none}}

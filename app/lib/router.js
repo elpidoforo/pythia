@@ -14,7 +14,7 @@ async function dispatch(req, url, body) {
     const m = r.re.exec(url.pathname); if (!m) continue;
     const user = auth.resolveUser(req); auth.require(user, r.perm);
     const params = {}; r.keys.forEach((k, i) => params[k] = safeDec(m[i + 1]));
-    return r.handler({ user, tenant: user.tenant_id, params, query: Object.fromEntries(url.searchParams), body });
+    return r.handler({ user, tenant: user.tenant_id, params, query: Object.fromEntries(url.searchParams), body, headers: req.headers });
   }
   return undefined;
 }

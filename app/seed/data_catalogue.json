@@ -780,6 +780,10 @@
         "decision_log"
       ],
       "reason": "Sealed Players. A separate, append-only, versioned snapshot of the buying club's pre-existing player candidates for one locked brief, kept apart from the Sealed club list (supplier clubs, for nominations). Compared with the final shortlist it reports existing (overlap), introduced, dropped and unresolved identities; prelist A, B and final B, C gives one overlapping name and one new name, C. Unmatched entries are recorded separately and never counted. Whether a new name prompted a viewing is recorded by a person with links to existing video verdicts or decision-log entries; with nothing recorded it reads 'not recorded'. Exportable as CSV or JSON."
+    },
+    "guidereport": {
+      "datasets": [],
+      "reason": "Owner report of the guide's visitor feedback; reads the guide feedback log, not a football dataset."
     }
   }
 }

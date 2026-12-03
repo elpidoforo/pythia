@@ -1,0 +1,2502 @@
+{
+  "version": 1,
+  "note": "Page guides for the Explain this bar and the guide robot. Facts come from the repository modules and the pages themselves. Status values match TOOL_BLURBS in public/js/app.js: built, data (needs real data), script (scripted), unknown (untested).",
+  "pages": {
+    "home": {
+      "status": "unknown",
+      "title": {
+        "en": "Home",
+        "el": "Αρχική"
+      },
+      "what": {
+        "en": "The start page: the live platform map, counts read from the workspace and the way into every tool.",
+        "el": "Η αρχική σελίδα: ο ζωντανός χάρτης της πλατφόρμας, αριθμοί από τον χώρο εργασίας και η είσοδος σε κάθε εργαλείο."
+      },
+      "source": {
+        "en": "Counts and titles are real rows read when the page loads. The player pool behind them is synthetic demo data.",
+        "el": "Οι αριθμοί και οι τίτλοι είναι πραγματικές γραμμές που διαβάζονται όταν φορτώνει η σελίδα. Το δείγμα παικτών πίσω τους είναι συνθετικά δεδομένα επίδειξης."
+      },
+      "caveat": {
+        "en": "Everything here is synthetic demo data. It shows how the workflow runs, not how well it predicts on real football.",
+        "el": "Όλα εδώ είναι συνθετικά δεδομένα επίδειξης. Δείχνουν πώς λειτουργεί η ροή εργασίας, όχι πόσο καλά προβλέπει στο πραγματικό ποδόσφαιρο."
+      },
+      "clicks": [
+        {
+          "sel": "#about",
+          "en": "Open About to read the mission and the three principles.",
+          "el": "Ανοίξτε το Σχετικά για να διαβάσετε την αποστολή και τις τρεις αρχές."
+        },
+        {
+          "sel": ".kpis",
+          "en": "Read the counts: briefs, frozen forecasts, sources and the audit chain.",
+          "el": "Διαβάστε τους αριθμούς: brief, παγωμένες προβλέψεις, πηγές και αλυσίδα ελέγχου."
+        },
+        {
+          "sel": "#pyboxes",
+          "en": "Open a section box on the platform map and pick a tool.",
+          "el": "Ανοίξτε ένα κουτί ενότητας στον χάρτη πλατφόρμας και διαλέξτε εργαλείο."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "What do the counts show?",
+            "el": "Τι δείχνουν οι αριθμοί;"
+          },
+          "a": {
+            "en": "The number of briefs, frozen forecasts, registered sources and recent audit events, plus whether the audit chain is intact. They appear only once they have been read.",
+            "el": "Τον αριθμό των brief, των παγωμένων προβλέψεων, των καταχωρημένων πηγών και των πρόσφατων συμβάντων ελέγχου, και αν η αλυσίδα ελέγχου είναι άθικτη. Εμφανίζονται μόνο αφού διαβαστούν."
+          }
+        },
+        {
+          "q": {
+            "en": "Is the data real?",
+            "el": "Είναι πραγματικά τα δεδομένα;"
+          },
+          "a": {
+            "en": "The counts are real rows, but the demo player pool is synthetic. Real open data lives in a separate workspace and is never mixed with it.",
+            "el": "Οι αριθμοί είναι πραγματικές γραμμές, αλλά το δείγμα παικτών επίδειξης είναι συνθετικό. Τα πραγματικά ανοιχτά δεδομένα βρίσκονται σε χωριστό χώρο και δεν αναμειγνύονται ποτέ με αυτό."
+          }
+        }
+      ]
+    },
+    "brief": {
+      "status": "built",
+      "title": {
+        "en": "Brief Builder",
+        "el": "Δημιουργία Brief"
+      },
+      "what": {
+        "en": "Lock a recruitment brief, keep its versions and seal the club list.",
+        "el": "Κλειδώστε ένα brief στρατολόγησης, κρατήστε εκδόσεις και σφραγίστε τη λίστα ομάδων."
+      },
+      "source": {
+        "en": "What you type here: a title, role, success target, budget ceiling, maximum age, wage ceiling and deal fields. Each locked version stores a lock hash.",
+        "el": "Ό,τι πληκτρολογείτε εδώ: τίτλος, ρόλος, στόχος επιτυχίας, όριο προϋπολογισμού, μέγιστη ηλικία, όριο μισθού και πεδία συμφωνίας. Κάθε κλειδωμένη έκδοση αποθηκεύει κατακερματισμό κλειδώματος."
+      },
+      "caveat": {
+        "en": "The budget only checks affordability and does not change the cost. A locked version is never edited; a change makes a new version.",
+        "el": "Ο προϋπολογισμός ελέγχει μόνο τη δυνατότητα κάλυψης και δεν αλλάζει το κόστος. Μια κλειδωμένη έκδοση δεν αλλάζει ποτέ· κάθε αλλαγή δημιουργεί νέα έκδοση."
+      },
+      "clicks": [
+        {
+          "sel": "#nb",
+          "en": "Create a brief with a title and role.",
+          "el": "Δημιουργήστε ένα brief με τίτλο και ρόλο."
+        },
+        {
+          "sel": "#st",
+          "en": "Choose the success target and fill budget, age and wage limits.",
+          "el": "Διαλέξτε στόχο επιτυχίας και συμπληρώστε όρια προϋπολογισμού, ηλικίας και μισθού."
+        },
+        {
+          "sel": "#lk",
+          "en": "Lock the brief. It needs a success target, budget and maximum age.",
+          "el": "Κλειδώστε το brief. Χρειάζεται στόχο επιτυχίας, προϋπολογισμό και μέγιστη ηλικία."
+        },
+        {
+          "sel": "#sl",
+          "en": "Pick clubs and seal the club list.",
+          "el": "Διαλέξτε ομάδες και σφραγίστε τη λίστα ομάδων."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Why can I not seal the club list?",
+            "el": "Γιατί δεν μπορώ να σφραγίσω τη λίστα ομάδων;"
+          },
+          "a": {
+            "en": "Sealing requires a locked brief.",
+            "el": "Η σφράγιση απαιτεί κλειδωμένο brief."
+          }
+        },
+        {
+          "q": {
+            "en": "What does a blank proposed fee mean?",
+            "el": "Τι σημαίνει κενό προτεινόμενο τίμημα;"
+          },
+          "a": {
+            "en": "Blank means unknown and zero means a free transfer. The two are never confused.",
+            "el": "Το κενό σημαίνει άγνωστο και το μηδέν σημαίνει ελεύθερη μεταγραφή. Τα δύο δεν συγχέονται ποτέ."
+          }
+        },
+        {
+          "q": {
+            "en": "Can I edit a locked brief?",
+            "el": "Μπορώ να αλλάξω ένα κλειδωμένο brief;"
+          },
+          "a": {
+            "en": "No. Saving creates a new draft version; the locked one stays as it was, with its hash.",
+            "el": "Όχι. Η αποθήκευση δημιουργεί νέα εκδοχή πρόχειρου· η κλειδωμένη μένει όπως ήταν, με τον κατακερματισμό της."
+          }
+        }
+      ]
+    },
+    "scouting": {
+      "status": "built",
+      "title": {
+        "en": "Scouting",
+        "el": "Σκάουτινγκ"
+      },
+      "what": {
+        "en": "Scouts score before seeing the model; big gaps go to arbitration.",
+        "el": "Οι σκάουτ βαθμολογούν πριν δουν το μοντέλο· τα μεγάλα χάσματα πάνε σε διαιτησία."
+      },
+      "source": {
+        "en": "Scouts' own scores and notes, the model score shown only after a scout has saved their own, and the arbitration log.",
+        "el": "Οι βαθμολογίες και οι σημειώσεις των σκάουτ, το σκορ του μοντέλου που εμφανίζεται μόνο αφού ο σκάουτ αποθηκεύσει τη δική του βαθμολογία, και το αρχείο διαιτησίας."
+      },
+      "caveat": {
+        "en": "The model score is hidden for a scout until they save their own, so the first impression stays independent. The demo seed already contains a score for one player.",
+        "el": "Το σκορ του μοντέλου κρύβεται από τον σκάουτ μέχρι να αποθηκεύσει τη δική του βαθμολογία, ώστε η πρώτη εντύπωση να μένει ανεξάρτητη. Τα δεδομένα επίδειξης έχουν ήδη μια βαθμολογία για έναν παίκτη."
+      },
+      "clicks": [
+        {
+          "sel": "#sc",
+          "en": "Enter your own score from 0 to 100.",
+          "el": "Εισάγετε τη δική σας βαθμολογία από 0 έως 100."
+        },
+        {
+          "sel": "#sn",
+          "en": "Add a short note, then save with the score button.",
+          "el": "Προσθέστε μια σύντομη σημείωση και αποθηκεύστε με το κουμπί βαθμολογίας."
+        },
+        {
+          "sel": "#scjump",
+          "en": "On a phone, use the jump button to reach the score form.",
+          "el": "Στο κινητό, χρησιμοποιήστε το κουμπί μετάβασης για να φτάσετε στη φόρμα βαθμολογίας."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Why is the model score hidden?",
+            "el": "Γιατί κρύβεται το σκορ του μοντέλου;"
+          },
+          "a": {
+            "en": "So you score first without being anchored. It appears once you have saved your own score for that player.",
+            "el": "Ώστε να βαθμολογήσετε πρώτοι χωρίς επιρροή. Εμφανίζεται αφού αποθηκεύσετε τη δική σας βαθμολογία για τον παίκτη."
+          }
+        },
+        {
+          "q": {
+            "en": "What happens when scouts disagree?",
+            "el": "Τι γίνεται όταν οι σκάουτ διαφωνούν;"
+          },
+          "a": {
+            "en": "Large gaps are sent to arbitration, and the resolution is logged.",
+            "el": "Τα μεγάλα χάσματα πάνε σε διαιτησία και η απόφαση καταγράφεται."
+          }
+        }
+      ]
+    },
+    "forecast": {
+      "status": "data",
+      "title": {
+        "en": "Forecast & Fees",
+        "el": "Πρόβλεψη & Τιμήματα"
+      },
+      "what": {
+        "en": "Minutes-played forecast that abstains when evidence is thin, plus fee ranges.",
+        "el": "Πρόβλεψη λεπτών συμμετοχής που απέχει όταν τα στοιχεία είναι λίγα, και εύρη τιμημάτων."
+      },
+      "source": {
+        "en": "The player, brief and destination club you pick, the brief's deal fields and the minutes history stored for the player. Every freeze stores a hash.",
+        "el": "Ο παίκτης, το brief και η ομάδα προορισμού που επιλέγετε, τα πεδία συμφωνίας του brief και το ιστορικό λεπτών που είναι αποθηκευμένο για τον παίκτη. Κάθε πάγωμα αποθηκεύει κατακερματισμό."
+      },
+      "caveat": {
+        "en": "The forecast abstains when evidence is thin, and says why. The fee ranges show cash timing and wage commitments, not a recommendation to buy.",
+        "el": "Η πρόβλεψη απέχει όταν τα στοιχεία είναι λίγα και λέει γιατί. Τα εύρη τιμημάτων δείχνουν χρονισμό μετρητών και δεσμεύσεις μισθών, όχι σύσταση αγοράς."
+      },
+      "clicks": [
+        {
+          "sel": "#fp",
+          "en": "Pick a player.",
+          "el": "Διαλέξτε παίκτη."
+        },
+        {
+          "sel": "#fc",
+          "en": "Pick the destination club.",
+          "el": "Διαλέξτε την ομάδα προορισμού."
+        },
+        {
+          "sel": "#fg",
+          "en": "Run the forecast. It needs the missing values filled first.",
+          "el": "Εκτελέστε την πρόβλεψη. Χρειάζεται πρώτα τα ελλείποντα στοιχεία."
+        },
+        {
+          "sel": "#fo",
+          "en": "Read the result, then freeze it so it can be scored later in the Validation Ledger.",
+          "el": "Διαβάστε το αποτέλεσμα και παγώστε το ώστε να βαθμολογηθεί αργότερα στο Μητρώο Επικύρωσης."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Why does the forecast say it abstains?",
+            "el": "Γιατί η πρόβλεψη λέει ότι απέχει;"
+          },
+          "a": {
+            "en": "Below its evidence gate it gives no number and shows the reason, since no number is better than a made-up one.",
+            "el": "Κάτω από το όριο στοιχείων δεν δίνει αριθμό και δείχνει τον λόγο, γιατί κανένας αριθμός είναι καλύτερος από έναν επινοημένο."
+          }
+        },
+        {
+          "q": {
+            "en": "What does a zero fee mean?",
+            "el": "Τι σημαίνει μηδενικό τίμημα;"
+          },
+          "a": {
+            "en": "Zero is a free transfer; a blank fee stays unknown.",
+            "el": "Το μηδέν είναι ελεύθερη μεταγραφή· το κενό τίμημα μένει άγνωστο."
+          }
+        }
+      ]
+    },
+    "decisions": {
+      "status": "built",
+      "title": {
+        "en": "Funnel & Decisions",
+        "el": "Χοάνη & Αποφάσεις"
+      },
+      "what": {
+        "en": "Move players through the funnel with an owner and log every decision.",
+        "el": "Μετακινήστε παίκτες στη χοάνη με υπεύθυνο και καταγράψτε κάθε απόφαση."
+      },
+      "source": {
+        "en": "The decision log entries you add: player, stage, owner and reason. Each entry is kept in an append-only log.",
+        "el": "Οι καταχωρίσεις στο αρχείο αποφάσεων που προσθέτετε: παίκτης, στάδιο, υπεύθυνος και λόγος. Κάθε καταχώριση μένει σε αρχείο μόνο προσθήκης."
+      },
+      "caveat": {
+        "en": "Funnel rows cover every position; the Vortex shows centre-backs only. A decision records what people chose, not what is best.",
+        "el": "Οι γραμμές της Χοάνης καλύπτουν κάθε θέση· η Δίνη δείχνει μόνο στόπερ. Μια απόφαση καταγράφει τι επέλεξαν οι άνθρωποι, όχι τι είναι καλύτερο."
+      },
+      "clicks": [
+        {
+          "sel": "#dp",
+          "en": "Pick a player.",
+          "el": "Διαλέξτε παίκτη."
+        },
+        {
+          "sel": "#dst",
+          "en": "Choose the funnel stage.",
+          "el": "Διαλέξτε το στάδιο της χοάνης."
+        },
+        {
+          "sel": "#dr",
+          "en": "Type the reason for the decision.",
+          "el": "Πληκτρολογήστε τον λόγο της απόφασης."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Can I change a past decision?",
+            "el": "Μπορώ να αλλάξω μια παλιά απόφαση;"
+          },
+          "a": {
+            "en": "The log is append-only. A later entry reopens or supersedes it, and the earlier entry stays visible.",
+            "el": "Το αρχείο είναι μόνο προσθήκης. Μια νεότερη καταχώριση την ξανανοίγει ή την αντικαθιστά και η προηγούμενη παραμένει ορατή."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Built. Works on the synthetic demo data.",
+            "el": "Κατάσταση: Έτοιμο. Δουλεύει στα συνθετικά δεδομένα επίδειξης."
+          }
+        }
+      ]
+    },
+    "vortex": {
+      "status": "built",
+      "title": {
+        "en": "Recruitment Vortex",
+        "el": "Δίνη Στρατολόγησης"
+      },
+      "what": {
+        "en": "Every centre-back record, placed by funnel stage.",
+        "el": "Κάθε εγγραφή στόπερ, τοποθετημένη ανά στάδιο της χοάνης."
+      },
+      "source": {
+        "en": "One dot per centre-back record in the pool, placed by funnel stage. Own-squad centre-backs are excluded.",
+        "el": "Μία κουκκίδα ανά εγγραφή στόπερ στο δείγμα, τοποθετημένη ανά στάδιο της χοάνης. Οι στόπερ της δικής μας ομάδας εξαιρούνται."
+      },
+      "caveat": {
+        "en": "Grey dots are not yet in any funnel stage. The Vortex shows centre-backs only, while the funnel covers every position.",
+        "el": "Οι γκρίζες κουκκίδες δεν ανήκουν ακόμη σε κανένα στάδιο της χοάνης. Η Δίνη δείχνει μόνο στόπερ, ενώ η χοάνη καλύπτει κάθε θέση."
+      },
+      "clicks": [
+        {
+          "sel": "#vortex",
+          "en": "Hover or focus a dot to read the record behind it.",
+          "el": "Περάστε πάνω από μια κουκκίδα ή εστιάστε σε αυτήν για να διαβάσετε την εγγραφή πίσω της."
+        },
+        {
+          "sel": "#vlb",
+          "en": "Open the list of records.",
+          "el": "Ανοίξτε τη λίστα εγγραφών."
+        },
+        {
+          "sel": "#vscope",
+          "en": "Read the scope line to see what the view covers.",
+          "el": "Διαβάστε τη γραμμή εύρους για να δείτε τι καλύπτει η προβολή."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "What is one dot?",
+            "el": "Τι είναι μία κουκκίδα;"
+          },
+          "a": {
+            "en": "One real stored record. The pool itself is synthetic demo data.",
+            "el": "Μία πραγματική αποθηκευμένη εγγραφή. Το ίδιο το δείγμα είναι συνθετικά δεδομένα επίδειξης."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Built. Works on the synthetic demo data.",
+            "el": "Κατάσταση: Έτοιμο. Δουλεύει στα συνθετικά δεδομένα επίδειξης."
+          }
+        }
+      ]
+    },
+    "sources": {
+      "status": "built",
+      "title": {
+        "en": "Sources & Rights",
+        "el": "Πηγές & Δικαιώματα"
+      },
+      "what": {
+        "en": "Source register, licence rights, coverage audit and export gating.",
+        "el": "Μητρώο πηγών, δικαιώματα αδειών, έλεγχος κάλυψης και περιορισμοί εξαγωγής."
+      },
+      "source": {
+        "en": "The source register: each source with its kind, commercial-use terms, export permission and renewal, plus coverage counts per competition.",
+        "el": "Το μητρώο πηγών: κάθε πηγή με το είδος, τους όρους εμπορικής χρήσης, την άδεια εξαγωγής και την ανανέωση, μαζί με μετρήσεις κάλυψης ανά διοργάνωση."
+      },
+      "caveat": {
+        "en": "Unknown licence terms are treated as not exportable. New sources are added with export off by default.",
+        "el": "Οι άγνωστοι όροι άδειας θεωρούνται μη εξαγώγιμοι. Οι νέες πηγές προστίθενται με απενεργοποιημένη εξαγωγή."
+      },
+      "clicks": [
+        {
+          "sel": "#sa",
+          "en": "Add a source. Export stays off by default.",
+          "el": "Προσθέστε μια πηγή. Η εξαγωγή μένει απενεργοποιημένη."
+        },
+        {
+          "sel": "#ex",
+          "en": "Run the club-owned export and see which sources are withheld.",
+          "el": "Εκτελέστε την εξαγωγή δεδομένων της ομάδας και δείτε ποιες πηγές αποκρύπτονται."
+        },
+        {
+          "sel": "#ir",
+          "en": "Try the identity resolver: unmatched records are held, never guessed.",
+          "el": "Δοκιμάστε τον επιλυτή ταυτότητας: οι μη ταιριαστές εγγραφές κρατούνται, δεν μαντεύονται."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Why was a source withheld from the export?",
+            "el": "Γιατί μια πηγή αποκρύφθηκε από την εξαγωγή;"
+          },
+          "a": {
+            "en": "Only rows from exportable sources are exported. Restricted sources are named and withheld.",
+            "el": "Εξάγονται μόνο γραμμές από εξαγώγιμες πηγές. Οι περιορισμένες πηγές κατονομάζονται και αποκρύπτονται."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Built. Works on the synthetic demo data.",
+            "el": "Κατάσταση: Έτοιμο. Δουλεύει στα συνθετικά δεδομένα επίδειξης."
+          }
+        }
+      ]
+    },
+    "ledger": {
+      "status": "data",
+      "title": {
+        "en": "Validation Ledger",
+        "el": "Μητρώο Επικύρωσης"
+      },
+      "what": {
+        "en": "Frozen forecasts scored against a baseline once outcomes mature; audit chain.",
+        "el": "Παγωμένες προβλέψεις που βαθμολογούνται έναντι βάσης όταν ωριμάσουν τα αποτελέσματα· αλυσίδα ελέγχου."
+      },
+      "source": {
+        "en": "Frozen forecasts and their matured outcomes, scored against a stated baseline, plus the audit chain. Each frozen row stores a hash.",
+        "el": "Παγωμένες προβλέψεις και τα ώριμα αποτελέσματά τους, βαθμολογημένα έναντι δηλωμένης βάσης, μαζί με την αλυσίδα ελέγχου. Κάθε παγωμένη γραμμή αποθηκεύει κατακερματισμό."
+      },
+      "caveat": {
+        "en": "Synthetic replay rows never count toward the real-world release gate. Figures abstain below the usable-row minimum. The gate is this product's proposal, not an industry standard.",
+        "el": "Οι συνθετικές επαναλήψεις δεν προσμετρώνται ποτέ στην πύλη πραγματικής έγκρισης. Οι δείκτες αποφεύγονται κάτω από το ελάχιστο χρήσιμων γραμμών. Η πύλη είναι πρόταση του προϊόντος, όχι πρότυπο της αγοράς."
+      },
+      "clicks": [
+        {
+          "sel": ".kpi",
+          "en": "Read the interval-usefulness figures first.",
+          "el": "Διαβάστε πρώτα τους δείκτες χρησιμότητας των διαστημάτων."
+        },
+        {
+          "sel": "#lx",
+          "en": "Export the ledger as JSON in three separate sections.",
+          "el": "Εξάγετε το μητρώο σε JSON σε τρία χωριστά τμήματα."
+        },
+        {
+          "sel": "table",
+          "en": "Open a frozen row to see its hash and outcome.",
+          "el": "Ανοίξτε μια παγωμένη γραμμή για να δείτε τον κατακερματισμό και το αποτέλεσμα."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Why does the ledger say not eligible?",
+            "el": "Γιατί το μητρώο λέει μη επιλέξιμο;"
+          },
+          "a": {
+            "en": "A real record counts only with a locked brief version, a proven cutoff check, a recorded author and an observed-outcome source.",
+            "el": "Μια πραγματική εγγραφή προσμετράται μόνο με κλειδωμένη έκδοση brief, αποδεδειγμένο έλεγχο ορίου, καταγεγραμμένο συντάκτη και πηγή παρατηρημένου αποτελέσματος."
+          }
+        },
+        {
+          "q": {
+            "en": "Is high coverage enough?",
+            "el": "Αρκεί η υψηλή κάλυψη;"
+          },
+          "a": {
+            "en": "No. A very wide range can cover the target and still not answer whether the player will reach it. The interval score penalises width and misses together.",
+            "el": "Όχι. Ένα πολύ ευρύ εύρος μπορεί να καλύπτει τον στόχο και να μη απαντά αν ο παίκτης θα τον πετύχει. Ο βαθμός διαστήματος τιμωρεί μαζί το πλάτος και τις αστοχίες."
+          }
+        }
+      ]
+    },
+    "chat": {
+      "status": "script",
+      "title": {
+        "en": "Pythia Chat",
+        "el": "Συνομιλία Pythia"
+      },
+      "what": {
+        "en": "Scripted keyword assistant over this workspace. Not a language model.",
+        "el": "Σεναριακός βοηθός λέξεων-κλειδιών πάνω στον χώρο εργασίας. Όχι γλωσσικό μοντέλο."
+      },
+      "source": {
+        "en": "Keyword matching over this workspace: briefs, forecasts, sources and the ledger.",
+        "el": "Αντιστοίχιση λέξεων-κλειδιών πάνω σε αυτόν τον χώρο εργασίας: brief, προβλέψεις, πηγές και μητρώο."
+      },
+      "caveat": {
+        "en": "It is a scripted assistant, not a language model. Answers are canned or read straight from rows.",
+        "el": "Είναι σεναριακός βοηθός, όχι γλωσσικό μοντέλο. Οι απαντήσεις είναι έτοιμες ή διαβάζονται απευθείας από γραμμές."
+      },
+      "clicks": [
+        {
+          "sel": "#cm",
+          "en": "Type a question about briefs, forecasts, sources or the ledger.",
+          "el": "Πληκτρολογήστε μια ερώτηση για brief, προβλέψεις, πηγές ή μητρώο."
+        },
+        {
+          "sel": "#cs",
+          "en": "Send it.",
+          "el": "Στείλτε την."
+        },
+        {
+          "sel": "#cl",
+          "en": "Read the answer in the log. It is canned or read from rows.",
+          "el": "Διαβάστε την απάντηση στο ιστορικό. Είναι έτοιμη ή διαβάζεται από γραμμές."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Is this a language model?",
+            "el": "Είναι γλωσσικό μοντέλο;"
+          },
+          "a": {
+            "en": "No. It is a scripted keyword assistant over the workspace.",
+            "el": "Όχι. Είναι σεναριακός βοηθός λέξεων-κλειδιών πάνω στον χώρο εργασίας."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Scripted. Canned answers, not a live model.",
+            "el": "Κατάσταση: Σεναριακό. Έτοιμες απαντήσεις, όχι ζωντανό μοντέλο."
+          }
+        }
+      ]
+    },
+    "roleprofiles": {
+      "status": "unknown",
+      "title": {
+        "en": "Role Profiles",
+        "el": "Role Profiles"
+      },
+      "what": {
+        "en": "Role Profile Studio: describe what a position needs before the search starts.",
+        "el": "Role Profile Studio: περιγράψτε τι χρειάζεται μια θέση πριν ξεκινήσει η αναζήτηση."
+      },
+      "source": {
+        "en": "Weighted metrics you choose for a role, saved as versions that can be locked like a brief. They rank the centre-back pool by weighted z-score.",
+        "el": "Σταθμισμένες μετρικές που επιλέγετε για έναν ρόλο, αποθηκευμένες ως εκδόσεις που κλειδώνουν όπως ένα brief. Κατατάσσουν το δείγμα στόπερ με σταθμισμένο z-score."
+      },
+      "caveat": {
+        "en": "Players below the minutes threshold or missing a weighted metric are listed as insufficient evidence, never scored as zero.",
+        "el": "Παίκτες κάτω από το όριο λεπτών ή χωρίς σταθμισμένη μετρική εμφανίζονται ως ανεπαρκή στοιχεία, ποτέ ως μηδέν."
+      },
+      "clicks": [
+        {
+          "sel": "#npb",
+          "en": "Start a new profile with a name.",
+          "el": "Ξεκινήστε νέο προφίλ με όνομα."
+        },
+        {
+          "sel": "#mm",
+          "en": "Set the minimum minutes with the slider.",
+          "el": "Ορίστε τα ελάχιστα λεπτά με το ρυθμιστικό."
+        },
+        {
+          "sel": "#rp-list",
+          "en": "Read the ranking by weighted z-score.",
+          "el": "Διαβάστε την κατάταξη με σταθμισμένο z-score."
+        },
+        {
+          "sel": "#rp-insuff",
+          "en": "Check who is listed as insufficient evidence.",
+          "el": "Δείτε ποιοι παρατίθενται ως ανεπαρκή στοιχεία."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Why is a player in the insufficient list?",
+            "el": "Γιατί ένας παίκτης είναι στη λίστα ανεπαρκών στοιχείων;"
+          },
+          "a": {
+            "en": "He is under the minutes threshold or lacks a weighted metric. He is not scored as zero.",
+            "el": "Είναι κάτω από το όριο λεπτών ή λείπει σταθμισμένη μετρική. Δεν βαθμολογείται ως μηδέν."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Untested. Status not declared yet.",
+            "el": "Κατάσταση: Αδοκίμαστο. Η κατάσταση δεν έχει δηλωθεί ακόμη."
+          }
+        }
+      ]
+    },
+    "opposition": {
+      "status": "unknown",
+      "title": {
+        "en": "Opposition Pack",
+        "el": "Opposition Pack"
+      },
+      "what": {
+        "en": "Opposition Pack: prepare a view of the opponents you will face.",
+        "el": "Opposition Pack: προετοιμάστε μια εικόνα των αντιπάλων που θα αντιμετωπίσετε."
+      },
+      "source": {
+        "en": "Observations an analyst enters, each with an evidence label, plus set-piece and shape fields. Nothing is inferred automatically.",
+        "el": "Παρατηρήσεις που καταχωρεί ένας αναλυτής, καθεμία με ετικέτα τεκμηρίου, μαζί με πεδία στατικών φάσεων και σχηματισμού. Τίποτα δεν συμπεραίνεται αυτόματα."
+      },
+      "caveat": {
+        "en": "Lineup likelihood is deliberately not estimated. The pack contains only what people entered.",
+        "el": "Η πιθανότητα ενδεκάδας δεν εκτιμάται σκόπιμα. Το πακέτο περιέχει μόνο ό,τι κατέγραψαν άνθρωποι."
+      },
+      "clicks": [
+        {
+          "sel": "#on",
+          "en": "Type an opponent name.",
+          "el": "Πληκτρολογήστε όνομα αντιπάλου."
+        },
+        {
+          "sel": "#ob",
+          "en": "Add the opponent.",
+          "el": "Προσθέστε τον αντίπαλο."
+        },
+        {
+          "sel": "#fa",
+          "en": "Add an observation. It starts unverified.",
+          "el": "Προσθέστε παρατήρηση. Ξεκινά ανεπιβεβαίωτη."
+        },
+        {
+          "sel": "#pr",
+          "en": "Print the pack; it says it is built from analyst observations.",
+          "el": "Εκτυπώστε το πακέτο· δηλώνει ότι βασίζεται σε παρατηρήσεις αναλυτή."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Does it predict the opposition lineup?",
+            "el": "Προβλέπει την ενδεκάδα του αντιπάλου;"
+          },
+          "a": {
+            "en": "No. Lineup likelihood is deliberately not estimated.",
+            "el": "Όχι. Η πιθανότητα ενδεκάδας δεν εκτιμάται σκόπιμα."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Untested. Status not declared yet.",
+            "el": "Κατάσταση: Αδοκίμαστο. Η κατάσταση δεν έχει δηλωθεί ακόμη."
+          }
+        }
+      ]
+    },
+    "coachevidence": {
+      "status": "unknown",
+      "title": {
+        "en": "Coach Evidence",
+        "el": "Coach Evidence"
+      },
+      "what": {
+        "en": "Coach Evidence Sheet: compare coaches side by side on recorded evidence.",
+        "el": "Coach Evidence Sheet: συγκρίνετε προπονητές δίπλα-δίπλα με βάση καταγεγραμμένα στοιχεία."
+      },
+      "source": {
+        "en": "Observations about a head coach or candidate, each with an evidence label and a source reference.",
+        "el": "Παρατηρήσεις για έναν προπονητή ή υποψήφιο, καθεμία με ετικέτα τεκμηρίου και αναφορά πηγής."
+      },
+      "caveat": {
+        "en": "A criterion reads as insufficient unless at least two independent sources exist. There is no automated verdict.",
+        "el": "Ένα κριτήριο θεωρείται ανεπαρκές αν δεν υπάρχουν τουλάχιστον δύο ανεξάρτητες πηγές. Δεν υπάρχει αυτόματη κρίση."
+      },
+      "clicks": [
+        {
+          "sel": "#cn",
+          "en": "Type a coach or candidate name.",
+          "el": "Πληκτρολογήστε όνομα προπονητή ή υποψηφίου."
+        },
+        {
+          "sel": "#fc",
+          "en": "Pick a coach in the observation form.",
+          "el": "Διαλέξτε προπονητή στη φόρμα παρατήρησης."
+        },
+        {
+          "sel": "#det",
+          "en": "Select a criterion cell to read the observations behind it.",
+          "el": "Επιλέξτε ένα κελί κριτηρίου για να διαβάσετε τις παρατηρήσεις πίσω του."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Why does a criterion say insufficient?",
+            "el": "Γιατί ένα κριτήριο λέει ανεπαρκές;"
+          },
+          "a": {
+            "en": "It has fewer than two independent sources with a known evidence label.",
+            "el": "Έχει λιγότερες από δύο ανεξάρτητες πηγές με γνωστή ετικέτα τεκμηρίου."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Untested. Status not declared yet.",
+            "el": "Κατάσταση: Αδοκίμαστο. Η κατάσταση δεν έχει δηλωθεί ακόμη."
+          }
+        }
+      ]
+    },
+    "alerts": {
+      "status": "unknown",
+      "title": {
+        "en": "Alerts",
+        "el": "Alerts"
+      },
+      "what": {
+        "en": "Rule-based checks that list the rows behind each alert.",
+        "el": "Έλεγχοι βάσει κανόνων που δείχνουν τις γραμμές πίσω από κάθε ειδοποίηση."
+      },
+      "source": {
+        "en": "Rules that compare rows already in the workspace. Each alert lists the rows behind it.",
+        "el": "Κανόνες που συγκρίνουν γραμμές που υπάρχουν ήδη στον χώρο εργασίας. Κάθε ειδοποίηση δείχνει τις γραμμές πίσω της."
+      },
+      "caveat": {
+        "en": "The rules are plain comparisons with no machine learning. One alert exists per rule, entity and trigger value; re-checking refreshes it and never duplicates it.",
+        "el": "Οι κανόνες είναι απλές συγκρίσεις χωρίς μηχανική μάθηση. Υπάρχει μία ειδοποίηση ανά κανόνα, οντότητα και τιμή ενεργοποίησης· ο επανέλεγχος την ανανεώνει και δεν τη διπλασιάζει."
+      },
+      "clicks": [
+        {
+          "sel": "#rl",
+          "en": "Show the rules.",
+          "el": "Εμφανίστε τους κανόνες."
+        },
+        {
+          "sel": "#ev",
+          "en": "Press Evaluate now to re-check them; an alert is refreshed, never duplicated.",
+          "el": "Πατήστε Αξιολόγηση τώρα για επανέλεγχο· μια ειδοποίηση ανανεώνεται, δεν διπλασιάζεται."
+        },
+        {
+          "sel": ".card",
+          "en": "Read the evidence rows listed under each alert.",
+          "el": "Διαβάστε τις γραμμές τεκμηρίου κάτω από κάθε ειδοποίηση."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Is the alert a prediction?",
+            "el": "Είναι η ειδοποίηση πρόβλεψη;"
+          },
+          "a": {
+            "en": "No. It is a rule over stored rows, with no model.",
+            "el": "Όχι. Είναι κανόνας πάνω σε αποθηκευμένες γραμμές, χωρίς μοντέλο."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Untested. Status not declared yet.",
+            "el": "Κατάσταση: Αδοκίμαστο. Η κατάσταση δεν έχει δηλωθεί ακόμη."
+          }
+        }
+      ]
+    },
+    "succession": {
+      "status": "unknown",
+      "title": {
+        "en": "Squad Succession",
+        "el": "Squad Succession"
+      },
+      "what": {
+        "en": "Squad succession: who can replace whom.",
+        "el": "Διαδοχή στο ρόστερ: ποιος μπορεί να αντικαταστήσει ποιον."
+      },
+      "source": {
+        "en": "Contract dates and wages from the players table, depth by position and your wage settings.",
+        "el": "Ημερομηνίες συμβολαίων και μισθοί από τον πίνακα παικτών, βάθος ανά θέση και οι ρυθμίσεις μισθών σας."
+      },
+      "caveat": {
+        "en": "Contract dates and wages are synthetic here. Age bands are this product's proposal, not a fitted ageing curve. An unknown wage stays unknown.",
+        "el": "Οι ημερομηνίες συμβολαίων και οι μισθοί είναι εδώ συνθετικά. Οι ηλικιακές ζώνες είναι πρόταση του προϊόντος, όχι προσαρμοσμένη καμπύλη γήρανσης. Ένας άγνωστος μισθός μένει άγνωστος."
+      },
+      "clicks": [
+        {
+          "sel": "#wb",
+          "en": "Set the wage budget; blank means unknown.",
+          "el": "Ορίστε τον προϋπολογισμό μισθών· κενό σημαίνει άγνωστο."
+        },
+        {
+          "sel": "#md",
+          "en": "Set the minimum players under contract next season, then apply the depth rule.",
+          "el": "Ορίστε τους ελάχιστους παίκτες με συμβόλαιο την επόμενη σεζόν και εφαρμόστε τον κανόνα βάθους."
+        },
+        {
+          "sel": "#ct",
+          "en": "Pick a target player for the what-if.",
+          "el": "Διαλέξτε παίκτη-στόχο για το τι-αν."
+        },
+        {
+          "sel": "#ca",
+          "en": "Add the target and read the effect on depth and wages.",
+          "el": "Προσθέστε τον στόχο και διαβάστε το αποτέλεσμα στο βάθος και στους μισθούς."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Is the age band a prediction?",
+            "el": "Είναι η ηλικιακή ζώνη πρόβλεψη;"
+          },
+          "a": {
+            "en": "No. It is a proposed band, not a fitted ageing curve.",
+            "el": "Όχι. Είναι προτεινόμενη ζώνη, όχι προσαρμοσμένη καμπύλη γήρανσης."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Untested. Status not declared yet.",
+            "el": "Κατάσταση: Αδοκίμαστο. Η κατάσταση δεν έχει δηλωθεί ακόμη."
+          }
+        }
+      ]
+    },
+    "availability": {
+      "status": "unknown",
+      "title": {
+        "en": "Availability",
+        "el": "Availability"
+      },
+      "what": {
+        "en": "Club-approved player status: who set it, when, from which source.",
+        "el": "Κατάσταση παικτών εγκεκριμένη από τη λέσχη: ποιος, πότε, από ποια πηγή."
+      },
+      "source": {
+        "en": "Status entries that club staff type in, each with a window, a source label and who entered it and when.",
+        "el": "Καταχωρίσεις κατάστασης που πληκτρολογεί το προσωπικό της ομάδας, καθεμία με παράθυρο, ετικέτα πηγής και ποιος την έβαλε και πότε."
+      },
+      "caveat": {
+        "en": "Only operational status is stored. There is no diagnosis, body part or injury prediction.",
+        "el": "Αποθηκεύεται μόνο η επιχειρησιακή κατάσταση. Δεν υπάρχει διάγνωση, μέρος σώματος ή πρόβλεψη τραυματισμού."
+      },
+      "clicks": [
+        {
+          "sel": ".top",
+          "en": "Read the board title and its subtitle.",
+          "el": "Διαβάστε τον τίτλο του πίνακα και τον υπότιτλό του."
+        },
+        {
+          "sel": ".card",
+          "en": "Read each player's status, window and who entered it.",
+          "el": "Διαβάστε την κατάσταση, το παράθυρο και ποιος την καταχώρισε για κάθε παίκτη."
+        },
+        {
+          "sel": "table",
+          "en": "Open a player history to see earlier entries.",
+          "el": "Ανοίξτε το ιστορικό ενός παίκτη για να δείτε παλαιότερες καταχωρίσεις."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Does it predict injuries?",
+            "el": "Προβλέπει τραυματισμούς;"
+          },
+          "a": {
+            "en": "No. It records club-confirmed operational status only.",
+            "el": "Όχι. Καταγράφει μόνο επιχειρησιακή κατάσταση εγκεκριμένη από την ομάδα."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Untested. Status not declared yet.",
+            "el": "Κατάσταση: Αδοκίμαστο. Η κατάσταση δεν έχει δηλωθεί ακόμη."
+          }
+        }
+      ]
+    },
+    "pitch": {
+      "status": "unknown",
+      "title": {
+        "en": "Pitch Stack",
+        "el": "Pitch Stack"
+      },
+      "what": {
+        "en": "Layers over the pitch, one mark per player row.",
+        "el": "Στρώματα πάνω στον αγωνιστικό χώρο, ένα σημάδι ανά παίκτη."
+      },
+      "source": {
+        "en": "One mark per player row, joined to club, league, latest season minutes, contract end and shortlist stage.",
+        "el": "Ένα σημάδι ανά γραμμή παίκτη, συνδεδεμένο με ομάδα, πρωτάθλημα, λεπτά τελευταίας σεζόν, λήξη συμβολαίου και στάδιο σύντομης λίστας."
+      },
+      "caveat": {
+        "en": "Nothing is invented in the data layer. Missing minutes fall in an unknown band, not zero.",
+        "el": "Δεν επινοείται τίποτα στο επίπεδο δεδομένων. Τα λεπτά που λείπουν πάνε σε άγνωστη ζώνη, όχι σε μηδέν."
+      },
+      "clicks": [
+        {
+          "sel": "#chips",
+          "en": "Pick a layer chip.",
+          "el": "Διαλέξτε ένα στρώμα."
+        },
+        {
+          "sel": "#pc",
+          "en": "Hover a mark on the pitch.",
+          "el": "Περάστε πάνω από ένα σημάδι στον αγωνιστικό χώρο."
+        },
+        {
+          "sel": "#insp",
+          "en": "Read the inspector for the row behind it.",
+          "el": "Διαβάστε τον επιθεωρητή για τη γραμμή πίσω του."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "What does one mark mean?",
+            "el": "Τι σημαίνει ένα σημάδι;"
+          },
+          "a": {
+            "en": "One player row from the workspace.",
+            "el": "Μία γραμμή παίκτη από τον χώρο εργασίας."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Untested. Status not declared yet.",
+            "el": "Κατάσταση: Αδοκίμαστο. Η κατάσταση δεν έχει δηλωθεί ακόμη."
+          }
+        }
+      ]
+    },
+    "atlas": {
+      "status": "unknown",
+      "title": {
+        "en": "Data Atlas",
+        "el": "Data Atlas"
+      },
+      "what": {
+        "en": "Researched real data sources, coverage and licences.",
+        "el": "Πραγματικές πηγές δεδομένων, κάλυψη και άδειες."
+      },
+      "source": {
+        "en": "The researched list of real data sources with their coverage and licences.",
+        "el": "Η καταγεγραμμένη λίστα πραγματικών πηγών δεδομένων με κάλυψη και άδειες."
+      },
+      "caveat": {
+        "en": "A listed source is not a licence to use it. Read the licence column before relying on it.",
+        "el": "Μια πηγή στη λίστα δεν είναι άδεια χρήσης. Διαβάστε τη στήλη αδειών πριν βασιστείτε σε αυτήν."
+      },
+      "clicks": [
+        {
+          "sel": "#q",
+          "en": "Type in the filter box.",
+          "el": "Πληκτρολογήστε στο πεδίο φίλτρου."
+        },
+        {
+          "sel": "#cu",
+          "en": "Filter by commercial-use terms.",
+          "el": "Φιλτράρετε με βάση τους όρους εμπορικής χρήσης."
+        },
+        {
+          "sel": "#tb",
+          "en": "Read coverage and licence for each source.",
+          "el": "Διαβάστε κάλυψη και άδεια για κάθε πηγή."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Is every listed source connected?",
+            "el": "Είναι συνδεδεμένη κάθε πηγή της λίστας;"
+          },
+          "a": {
+            "en": "No. The atlas lists researched sources; the Data Feeds page shows which are connected and their status.",
+            "el": "Όχι. Ο άτλαντας απαριθμεί πηγές που έχουν ερευνηθεί· η σελίδα Τροφοδοσίες Δεδομένων δείχνει ποιες είναι συνδεδεμένες και την κατάστασή τους."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Untested. Status not declared yet.",
+            "el": "Κατάσταση: Αδοκίμαστο. Η κατάσταση δεν έχει δηλωθεί ακόμη."
+          }
+        }
+      ]
+    },
+    "catalogue": {
+      "status": "unknown",
+      "title": {
+        "en": "Data Catalogue",
+        "el": "Κατάλογος Δεδομένων"
+      },
+      "what": {
+        "en": "Which datasets each tool needs, the synthetic version, the plan for a real source and the collector agent for each dataset.",
+        "el": "Ποια σύνολα δεδομένων χρειάζεται κάθε εργαλείο, η συνθετική εκδοχή, το σχέδιο για πραγματική πηγή και ο πράκτορας συλλογής κάθε συνόλου."
+      },
+      "source": {
+        "en": "The catalogue file in the repository and the collector agents' stored status.",
+        "el": "Το αρχείο καταλόγου στο αποθετήριο και η αποθηκευμένη κατάσταση των πρακτόρων συλλογής."
+      },
+      "caveat": {
+        "en": "A planned real source is a plan, not a connected feed.",
+        "el": "Μια προγραμματισμένη πραγματική πηγή είναι σχέδιο, όχι συνδεδεμένη τροφοδοσία."
+      },
+      "clicks": [
+        {
+          "sel": ".top",
+          "en": "Read the subtitle for what the catalogue covers.",
+          "el": "Διαβάστε τον υπότιτλο για το τι καλύπτει ο κατάλογος."
+        },
+        {
+          "sel": ".card",
+          "en": "Pick a dataset and read which tools need it.",
+          "el": "Διαλέξτε ένα σύνολο δεδομένων και διαβάστε ποια εργαλεία το χρειάζονται."
+        },
+        {
+          "sel": "table",
+          "en": "Compare the synthetic rows with the real-source plan.",
+          "el": "Συγκρίνετε τις συνθετικές γραμμές με το σχέδιο πραγματικής πηγής."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "What is a collector agent?",
+            "el": "Τι είναι ο πράκτορας συλλογής;"
+          },
+          "a": {
+            "en": "An agent that collects and proposes data for one dataset. A person approves.",
+            "el": "Ένας πράκτορας που συλλέγει και προτείνει δεδομένα για ένα σύνολο. Εγκρίνει άνθρωπος."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Untested. Status not declared yet.",
+            "el": "Κατάσταση: Αδοκίμαστο. Η κατάσταση δεν έχει δηλωθεί ακόμη."
+          }
+        }
+      ]
+    },
+    "feeds": {
+      "status": "unknown",
+      "title": {
+        "en": "Data Feeds",
+        "el": "Data Feeds"
+      },
+      "what": {
+        "en": "Data feeds and their status.",
+        "el": "Τροφοδοσίες δεδομένων και η κατάστασή τους."
+      },
+      "source": {
+        "en": "Open real football data from external sources, kept in a separate workspace from the synthetic demo. Each row names its source, licence and attribution.",
+        "el": "Ανοιχτά πραγματικά δεδομένα ποδοσφαίρου από εξωτερικές πηγές, σε χωριστό χώρο από τα συνθετικά. Κάθε γραμμή δηλώνει πηγή, άδεια και απόδοση."
+      },
+      "caveat": {
+        "en": "Real open data is never mixed with the synthetic workspace. Coverage depends on what each source provides.",
+        "el": "Τα πραγματικά ανοιχτά δεδομένα δεν αναμειγνύονται ποτέ με τον συνθετικό χώρο. Η κάλυψη εξαρτάται από ό,τι παρέχει κάθε πηγή."
+      },
+      "clicks": [
+        {
+          "sel": "#ocov",
+          "en": "Read the coverage of the real open data.",
+          "el": "Διαβάστε την κάλυψη των πραγματικών ανοιχτών δεδομένων."
+        },
+        {
+          "sel": "#odata",
+          "en": "Open the data rows.",
+          "el": "Ανοίξτε τις γραμμές δεδομένων."
+        },
+        {
+          "sel": "#orec",
+          "en": "Read the reconciliation record.",
+          "el": "Διαβάστε την εγγραφή συμφωνίας."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Why are there two data sets?",
+            "el": "Γιατί υπάρχουν δύο σύνολα δεδομένων;"
+          },
+          "a": {
+            "en": "The demo is synthetic and the open data is real. They are kept apart so one never passes for the other.",
+            "el": "Η επίδειξη είναι συνθετική και τα ανοιχτά δεδομένα είναι πραγματικά. Κρατιούνται χωριστά ώστε το ένα να μη περνά για το άλλο."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Untested. Status not declared yet.",
+            "el": "Κατάσταση: Αδοκίμαστο. Η κατάσταση δεν έχει δηλωθεί ακόμη."
+          }
+        }
+      ]
+    },
+    "methods": {
+      "status": "unknown",
+      "title": {
+        "en": "Methods Library",
+        "el": "Βιβλιοθήκη Μεθόδων"
+      },
+      "what": {
+        "en": "Open-source projects and methods researched on GitHub, plus a worked expected-threat example.",
+        "el": "Έργα ανοιχτού κώδικα και μέθοδοι που ερευνήθηκαν στο GitHub, μαζί με ένα λυμένο παράδειγμα αναμενόμενης απειλής."
+      },
+      "source": {
+        "en": "The methods library file in the repository. It is reference research, not workspace data.",
+        "el": "Το αρχείο βιβλιοθήκης μεθόδων στο αποθετήριο. Είναι ερευνητική αναφορά, όχι δεδομένα του χώρου εργασίας."
+      },
+      "caveat": {
+        "en": "The worked example uses a hand-made 4 by 3 grid with invented counts, shown only so the method can be seen working. It is not real match data.",
+        "el": "Το λυμένο παράδειγμα χρησιμοποιεί ένα χειροποίητο πλέγμα 4 επί 3 με επινοημένους αριθμούς, μόνο για να φανεί η μέθοδος. Δεν είναι πραγματικά δεδομένα αγώνα."
+      },
+      "clicks": [
+        {
+          "sel": ".top",
+          "en": "Read what the library is.",
+          "el": "Διαβάστε τι είναι η βιβλιοθήκη."
+        },
+        {
+          "sel": ".card",
+          "en": "Browse a researched method.",
+          "el": "Περιηγηθείτε σε μια μέθοδο που ερευνήθηκε."
+        },
+        {
+          "sel": "table",
+          "en": "Read the worked example.",
+          "el": "Διαβάστε το λυμένο παράδειγμα."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Are these methods used on real data?",
+            "el": "Χρησιμοποιούνται αυτές οι μέθοδοι σε πραγματικά δεδομένα;"
+          },
+          "a": {
+            "en": "The library is research. The example is invented, so it shows how a method works, not how well it performs.",
+            "el": "Η βιβλιοθήκη είναι έρευνα. Το παράδειγμα είναι επινοημένο, άρα δείχνει πώς λειτουργεί μια μέθοδος, όχι πόσο καλά αποδίδει."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Untested. Status not declared yet.",
+            "el": "Κατάσταση: Αδοκίμαστο. Η κατάσταση δεν έχει δηλωθεί ακόμη."
+          }
+        }
+      ]
+    },
+    "bigpicture": {
+      "status": "unknown",
+      "title": {
+        "en": "Big Picture",
+        "el": "Big Picture"
+      },
+      "what": {
+        "en": "Real counts and titles flowing through the recruitment loop.",
+        "el": "Πραγματικοί αριθμοί και τίτλοι μέσα στον κύκλο στρατολόγησης."
+      },
+      "source": {
+        "en": "Counts and titles assembled only from real rows in the workspace.",
+        "el": "Αριθμοί και τίτλοι που συντίθενται μόνο από πραγματικές γραμμές του χώρου εργασίας."
+      },
+      "caveat": {
+        "en": "A missing or empty table gives a blank with a reason, never an invented zero.",
+        "el": "Ένας πίνακας που λείπει ή είναι άδειος δίνει κενό με αιτιολογία, ποτέ επινοημένο μηδέν."
+      },
+      "clicks": [
+        {
+          "sel": "#bp-m",
+          "en": "Read the main figures.",
+          "el": "Διαβάστε τους βασικούς αριθμούς."
+        },
+        {
+          "sel": "#bp-lg",
+          "en": "Read the legend to see what each colour means.",
+          "el": "Διαβάστε το υπόμνημα για να δείτε τι σημαίνει κάθε χρώμα."
+        },
+        {
+          "sel": "#bp-t",
+          "en": "Read the collecting ports and their state.",
+          "el": "Διαβάστε τις θύρες συλλογής και την κατάστασή τους."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Why is a figure blank?",
+            "el": "Γιατί ένας αριθμός είναι κενός;"
+          },
+          "a": {
+            "en": "The table is missing or empty. It says so rather than showing zero.",
+            "el": "Ο πίνακας λείπει ή είναι άδειος. Το λέει αντί να δείξει μηδέν."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Untested. Status not declared yet.",
+            "el": "Κατάσταση: Αδοκίμαστο. Η κατάσταση δεν έχει δηλωθεί ακόμη."
+          }
+        }
+      ]
+    },
+    "agents": {
+      "status": "unknown",
+      "title": {
+        "en": "Agents",
+        "el": "Agents"
+      },
+      "what": {
+        "en": "Agent work waiting for a human approval.",
+        "el": "Εργασίες πρακτόρων που περιμένουν ανθρώπινη έγκριση."
+      },
+      "source": {
+        "en": "Agents collect and propose; their runs and live status are read from the workspace.",
+        "el": "Οι πράκτορες συλλέγουν και προτείνουν· οι εκτελέσεις και η ζωντανή κατάστασή τους διαβάζονται από τον χώρο εργασίας."
+      },
+      "caveat": {
+        "en": "Agents never decide. A person approves each proposal, and only a role with the approve permission can.",
+        "el": "Οι πράκτορες δεν αποφασίζουν ποτέ. Κάθε πρόταση την εγκρίνει άνθρωπος, και μόνο ρόλος με δικαίωμα έγκρισης μπορεί."
+      },
+      "clicks": [
+        {
+          "sel": "#ag_chart",
+          "en": "Read the activity of each agent.",
+          "el": "Διαβάστε τη δραστηριότητα κάθε πράκτορα."
+        },
+        {
+          "sel": "#qmsg",
+          "en": "Watch this area for the result of a run or an approval.",
+          "el": "Παρακολουθήστε αυτή την περιοχή για το αποτέλεσμα μιας εκτέλεσης ή μιας έγκρισης."
+        },
+        {
+          "sel": ".card",
+          "en": "Read the approvals queue; only a person approves.",
+          "el": "Διαβάστε την ουρά εγκρίσεων· εγκρίνει μόνο άνθρωπος."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Can an agent approve its own proposal?",
+            "el": "Μπορεί ένας πράκτορας να εγκρίνει τη δική του πρόταση;"
+          },
+          "a": {
+            "en": "No. Agents collect and propose; humans approve.",
+            "el": "Όχι. Οι πράκτορες συλλέγουν και προτείνουν· εγκρίνουν οι άνθρωποι."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Untested. Status not declared yet.",
+            "el": "Κατάσταση: Αδοκίμαστο. Η κατάσταση δεν έχει δηλωθεί ακόμη."
+          }
+        }
+      ]
+    },
+    "decisionroom": {
+      "status": "unknown",
+      "title": {
+        "en": "Decision Room",
+        "el": "Decision Room"
+      },
+      "what": {
+        "en": "Rule-based seats review one decision; a human approves the verdict.",
+        "el": "Θέσεις βάσει κανόνων εξετάζουν μια απόφαση· άνθρωπος εγκρίνει την κρίση."
+      },
+      "source": {
+        "en": "Seven rule-based seats read real workspace data, and a Chair combines them with documented rules.",
+        "el": "Επτά θέσεις βάσει κανόνων διαβάζουν πραγματικά δεδομένα του χώρου εργασίας και ένας Πρόεδρος τα συνδυάζει με τεκμηριωμένους κανόνες."
+      },
+      "caveat": {
+        "en": "No language model is involved. The verdict waits for a human to approve. A missing item is reported as not available, never as zero.",
+        "el": "Δεν εμπλέκεται γλωσσικό μοντέλο. Η κρίση περιμένει έγκριση από άνθρωπο. Ένα στοιχείο που λείπει αναφέρεται ως μη διαθέσιμο, ποτέ ως μηδέν."
+      },
+      "clicks": [
+        {
+          "sel": "#drp",
+          "en": "Pick the player for the decision.",
+          "el": "Διαλέξτε τον παίκτη για την απόφαση."
+        },
+        {
+          "sel": "#drc",
+          "en": "Pick the destination club.",
+          "el": "Διαλέξτε την ομάδα προορισμού."
+        },
+        {
+          "sel": "#drgo",
+          "en": "Run the decision room.",
+          "el": "Εκτελέστε το decision room."
+        },
+        {
+          "sel": "#drseat",
+          "en": "Read what each seat found, then approve or reject the Chair verdict as a person.",
+          "el": "Διαβάστε τι βρήκε κάθε θέση και μετά εγκρίνετε ή απορρίψτε την κρίση του Προέδρου ως άνθρωπος."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Who makes the decision?",
+            "el": "Ποιος παίρνει την απόφαση;"
+          },
+          "a": {
+            "en": "A person. The seats and the Chair only prepare a verdict that waits for approval.",
+            "el": "Ένας άνθρωπος. Οι θέσεις και ο Πρόεδρος μόνο ετοιμάζουν μια κρίση που περιμένει έγκριση."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Untested. Status not declared yet.",
+            "el": "Κατάσταση: Αδοκίμαστο. Η κατάσταση δεν έχει δηλωθεί ακόμη."
+          }
+        }
+      ]
+    },
+    "uncertainty": {
+      "status": "data",
+      "title": {
+        "en": "Small-Sample Lab",
+        "el": "Εργαστήριο Μικρών Δειγμάτων"
+      },
+      "what": {
+        "en": "Honest error bars for thin data. Shrinkage, conformal intervals, return curves, calibration and drift; each part abstains when its gate is not met.",
+        "el": "Τίμια όρια σφάλματος για λίγα δεδομένα. Συρρίκνωση, συμμορφικά διαστήματα, καμπύλες επιστροφής, βαθμονόμηση και μετατόπιση· κάθε μέρος δεν υπολογίζει όταν δεν πληροί το όριό του."
+      },
+      "source": {
+        "en": "Synthetic spells and rows in the demo workspace only. The maths is in tested code (lib/uncertainty.js).",
+        "el": "Συνθετικά επεισόδια και γραμμές μόνο στον χώρο επίδειξης. Τα μαθηματικά βρίσκονται σε δοκιμασμένο κώδικα (lib/uncertainty.js)."
+      },
+      "caveat": {
+        "en": "Every output is labelled synthetic, and each part abstains with a reason below its gate.",
+        "el": "Κάθε αποτέλεσμα φέρει ετικέτα συνθετικού και κάθε μέρος απέχει με αιτιολογία κάτω από το όριό του."
+      },
+      "clicks": [
+        {
+          "sel": ".top",
+          "en": "Read what the lab covers.",
+          "el": "Διαβάστε τι καλύπτει το εργαστήριο."
+        },
+        {
+          "sel": ".card",
+          "en": "Pick a part: shrinkage, intervals, return curve, calibration or drift.",
+          "el": "Διαλέξτε μέρος: συρρίκνωση, διαστήματα, καμπύλη επιστροφής, βαθμονόμηση ή μετατόπιση."
+        },
+        {
+          "sel": "table",
+          "en": "Read the abstention reason when a gate is not met.",
+          "el": "Διαβάστε την αιτιολογία αποχής όταν δεν πληρούται το όριο."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Can I trust these error bars on real data?",
+            "el": "Μπορώ να εμπιστευτώ αυτά τα όρια σφάλματος σε πραγματικά δεδομένα;"
+          },
+          "a": {
+            "en": "They run on synthetic data only, so they demonstrate the method. Real data is needed before they can be relied on.",
+            "el": "Εκτελούνται μόνο σε συνθετικά δεδομένα, άρα επιδεικνύουν τη μέθοδο. Χρειάζονται πραγματικά δεδομένα για να στηριχτούμε σε αυτά."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Needs real data. The logic exists; it has not run on real football data.",
+            "el": "Κατάσταση: Χρειάζεται πραγματικά δεδομένα. Η λογική υπάρχει· δεν έχει τρέξει σε πραγματικά δεδομένα ποδοσφαίρου."
+          }
+        }
+      ]
+    },
+    "linkage": {
+      "status": "data",
+      "title": {
+        "en": "Identity Linker",
+        "el": "Σύνδεση Ταυτότητας"
+      },
+      "what": {
+        "en": "Match one player across sources. Proposes same-player pairs with a human review queue; nothing is merged.",
+        "el": "Ο ίδιος παίκτης σε πηγές. Προτείνει ζεύγη ίδιου παίκτη με ουρά ανθρώπινου ελέγχου· τίποτα δεν συγχωνεύεται."
+      },
+      "source": {
+        "en": "A deterministic synthetic set of player records in three invented sources.",
+        "el": "Ένα ντετερμινιστικό συνθετικό σύνολο εγγραφών παικτών σε τρεις επινοημένες πηγές."
+      },
+      "caveat": {
+        "en": "Precision and recall are measured against synthetic truth and only demonstrate the method, not performance on real data. Nothing is merged automatically.",
+        "el": "Η ακρίβεια και η ανάκληση μετρώνται έναντι συνθετικής αλήθειας και μόνο επιδεικνύουν τη μέθοδο, όχι απόδοση σε πραγματικά δεδομένα. Τίποτα δεν συγχωνεύεται αυτόματα."
+      },
+      "clicks": [
+        {
+          "sel": "#lk-list",
+          "en": "Read the proposed same-player pairs and their scores.",
+          "el": "Διαβάστε τα προτεινόμενα ζεύγη ίδιου παίκτη και τις βαθμολογίες τους."
+        },
+        {
+          "sel": "#lk-next",
+          "en": "Page through the pairs waiting for review.",
+          "el": "Περάστε μέσα από τα ζεύγη που περιμένουν έλεγχο."
+        },
+        {
+          "sel": "#lk-go",
+          "en": "Try the transliteration of a Greek name.",
+          "el": "Δοκιμάστε τη μεταγραφή ενός ελληνικού ονόματος."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Does it merge players on its own?",
+            "el": "Συγχωνεύει παίκτες μόνο του;"
+          },
+          "a": {
+            "en": "Never. A human decides each proposed pair.",
+            "el": "Ποτέ. Κάθε προτεινόμενο ζεύγος το αποφασίζει άνθρωπος."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Needs real data. The logic exists; it has not run on real football data.",
+            "el": "Κατάσταση: Χρειάζεται πραγματικά δεδομένα. Η λογική υπάρχει· δεν έχει τρέξει σε πραγματικά δεδομένα ποδοσφαίρου."
+          }
+        }
+      ]
+    },
+    "scoutai": {
+      "status": "data",
+      "title": {
+        "en": "Scout AI",
+        "el": "Scout ΤΝ"
+      },
+      "what": {
+        "en": "Checked reports and note checks. Every sentence is tied to a row, and a scout note is compared with the numbers.",
+        "el": "Ελεγμένες αναφορές και σημειώσεις. Κάθε πρόταση δένεται με μια γραμμή και μια σημείωση σκάουτ συγκρίνεται με τους αριθμούς."
+      },
+      "source": {
+        "en": "Rows already in the platform. An optional language model explains them, and code checks every claim against those rows.",
+        "el": "Γραμμές που υπάρχουν ήδη στην πλατφόρμα. Ένα προαιρετικό γλωσσικό μοντέλο τις εξηγεί και κώδικας ελέγχει κάθε ισχυρισμό απέναντί τους."
+      },
+      "caveat": {
+        "en": "Without the model key the layer is off and the report is a deterministic template. Numbers are computed in code, not by a model. It is a reading aid, not a forecast.",
+        "el": "Χωρίς το κλειδί του μοντέλου το επίπεδο είναι ανενεργό και η αναφορά είναι ντετερμινιστικό πρότυπο. Οι αριθμοί υπολογίζονται σε κώδικα, όχι από μοντέλο. Είναι βοήθημα ανάγνωσης, όχι πρόβλεψη."
+      },
+      "clicks": [
+        {
+          "sel": "#sap",
+          "en": "Pick a player.",
+          "el": "Διαλέξτε παίκτη."
+        },
+        {
+          "sel": "#sago",
+          "en": "Generate the checked report.",
+          "el": "Δημιουργήστε την ελεγμένη αναφορά."
+        },
+        {
+          "sel": "#sanote",
+          "en": "Paste a scout note and check it against the numbers.",
+          "el": "Επικολλήστε μια σημείωση σκάουτ και ελέγξτε την με τους αριθμούς."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Does the model calculate the percentiles?",
+            "el": "Υπολογίζει το μοντέλο τα ποσοστιαία;"
+          },
+          "a": {
+            "en": "No. Code computes percentiles and counts and hands them to the model as evidence.",
+            "el": "Όχι. Ο κώδικας υπολογίζει ποσοστιαία και αθροίσματα και τα δίνει στο μοντέλο ως τεκμήριο."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Needs real data. The logic exists; it has not run on real football data.",
+            "el": "Κατάσταση: Χρειάζεται πραγματικά δεδομένα. Η λογική υπάρχει· δεν έχει τρέξει σε πραγματικά δεδομένα ποδοσφαίρου."
+          }
+        }
+      ]
+    },
+    "ratings": {
+      "status": "data",
+      "title": {
+        "en": "Schedule-Adjusted Form",
+        "el": "Φόρμα Προσαρμοσμένη στο Πρόγραμμα"
+      },
+      "what": {
+        "en": "Team strength adjusted for schedule. Attack and defence ratings with intervals, and how they would adjust a player's per-90 numbers.",
+        "el": "Δύναμη ομάδων με βάση το πρόγραμμα. Βαθμολογίες επίθεσης και άμυνας με διαστήματα και πώς θα προσάρμοζαν τους αριθμούς ανά 90 ενός παίκτη."
+      },
+      "source": {
+        "en": "Synthetic League A fixtures in the demo workspace and real open fixtures, fitted separately and never mixed.",
+        "el": "Συνθετικοί αγώνες του League A στον χώρο επίδειξης και πραγματικοί ανοιχτοί αγώνες, προσαρμοσμένοι χωριστά και ποτέ αναμεμειγμένοι."
+      },
+      "caveat": {
+        "en": "The team-rating model is a published method re-implemented. How it adjusts a player's numbers is this product's proposal.",
+        "el": "Το μοντέλο βαθμολόγησης ομάδων είναι δημοσιευμένη μέθοδος που υλοποιήθηκε ξανά. Ο τρόπος που προσαρμόζει τους αριθμούς ενός παίκτη είναι πρόταση του προϊόντος."
+      },
+      "clicks": [
+        {
+          "sel": ".top",
+          "en": "Read what the ratings cover.",
+          "el": "Διαβάστε τι καλύπτουν οι βαθμολογίες."
+        },
+        {
+          "sel": ".card",
+          "en": "Read the attack and defence ratings with their intervals.",
+          "el": "Διαβάστε τις βαθμολογίες επίθεσης και άμυνας με τα διαστήματά τους."
+        },
+        {
+          "sel": "table",
+          "en": "See how they would adjust a player's per-90 numbers.",
+          "el": "Δείτε πώς θα προσάρμοζαν τους αριθμούς ανά 90 ενός παίκτη."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Are synthetic and real fixtures combined?",
+            "el": "Συνδυάζονται οι συνθετικοί και οι πραγματικοί αγώνες;"
+          },
+          "a": {
+            "en": "No. They are fitted separately.",
+            "el": "Όχι. Προσαρμόζονται χωριστά."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Needs real data. The logic exists; it has not run on real football data.",
+            "el": "Κατάσταση: Χρειάζεται πραγματικά δεδομένα. Η λογική υπάρχει· δεν έχει τρέξει σε πραγματικά δεδομένα ποδοσφαίρου."
+          }
+        }
+      ]
+    },
+    "similar": {
+      "status": "data",
+      "title": {
+        "en": "Similar Players",
+        "el": "Παρόμοιοι Παίκτες"
+      },
+      "what": {
+        "en": "Players with a similar per-90 profile. Standardised within position and league group, with distance and a low-contrast warning.",
+        "el": "Παίκτες με παρόμοιο προφίλ ανά 90. Τυποποιημένοι εντός θέσης και ομάδας πρωταθλημάτων, με απόσταση και προειδοποίηση χαμηλής αντίθεσης."
+      },
+      "source": {
+        "en": "Per-90 metrics of the synthetic demo players, standardised within position and league group.",
+        "el": "Μετρικές ανά 90 των συνθετικών παικτών επίδειξης, τυποποιημένες εντός θέσης και ομάδας πρωταθλημάτων."
+      },
+      "caveat": {
+        "en": "Players without enough minutes or with a missing metric are listed apart, never scored as zero. A low-contrast warning means the neighbours are not clearly closer than the rest.",
+        "el": "Παίκτες χωρίς αρκετά λεπτά ή με μετρική που λείπει παρατίθενται χωριστά, ποτέ ως μηδέν. Η προειδοποίηση χαμηλής αντίθεσης σημαίνει ότι οι γείτονες δεν είναι σαφώς πιο κοντινοί από τους υπόλοιπους."
+      },
+      "clicks": [
+        {
+          "sel": "#sm-p",
+          "en": "Pick a player.",
+          "el": "Διαλέξτε παίκτη."
+        },
+        {
+          "sel": "#sm-k",
+          "en": "Set how many neighbours to show.",
+          "el": "Ορίστε πόσους γείτονες θα δείτε."
+        },
+        {
+          "sel": "#sm-res",
+          "en": "Read the distances and warnings.",
+          "el": "Διαβάστε τις αποστάσεις και τις προειδοποιήσεις."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Does a close match mean the same quality?",
+            "el": "Σημαίνει ένας κοντινός γείτονας ίδια ποιότητα;"
+          },
+          "a": {
+            "en": "No. It means a similar per-90 profile only. There is no overall rating.",
+            "el": "Όχι. Σημαίνει μόνο παρόμοιο προφίλ ανά 90. Δεν υπάρχει συνολική βαθμολογία."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Needs real data. The logic exists; it has not run on real football data.",
+            "el": "Κατάσταση: Χρειάζεται πραγματικά δεδομένα. Η λογική υπάρχει· δεν έχει τρέξει σε πραγματικά δεδομένα ποδοσφαίρου."
+          }
+        }
+      ]
+    },
+    "cliptag": {
+      "status": "data",
+      "title": {
+        "en": "Clip Tagger",
+        "el": "Επισήμανση Κλιπ"
+      },
+      "what": {
+        "en": "Tag clips and calibrate the pitch. Manual tags with a pitch point from clicked landmarks and a stated pitch size.",
+        "el": "Επισήμανση κλιπ και βαθμονόμηση γηπέδου. Χειροκίνητες ετικέτες με σημείο στο γήπεδο από σημεία αναφοράς και δηλωμένο μέγεθος γηπέδου."
+      },
+      "source": {
+        "en": "Tags and landmark clicks that people enter by hand. A clip is a metadata record with a reference string you supply.",
+        "el": "Ετικέτες και κλικ σε σημεία αναφοράς που εισάγουν άνθρωποι με το χέρι. Ένα κλιπ είναι εγγραφή μεταδεδομένων με συμβολοσειρά αναφοράς που δίνετε εσείς."
+      },
+      "caveat": {
+        "en": "Nothing is detected or tracked automatically. No video is stored or fetched by the server.",
+        "el": "Τίποτα δεν ανιχνεύεται ή παρακολουθείται αυτόματα. Κανένα βίντεο δεν αποθηκεύεται ή ανακτάται από τον διακομιστή."
+      },
+      "clicks": [
+        {
+          "sel": "#cr",
+          "en": "Type the clip reference.",
+          "el": "Πληκτρολογήστε την αναφορά του κλιπ."
+        },
+        {
+          "sel": "#cm",
+          "en": "Enter the minute.",
+          "el": "Εισάγετε το λεπτό."
+        },
+        {
+          "sel": "#ctb",
+          "en": "Save the tag.",
+          "el": "Αποθηκεύστε την ετικέτα."
+        },
+        {
+          "sel": "#psvg",
+          "en": "Click pitch landmarks to calibrate, then check the calibration.",
+          "el": "Κάντε κλικ σε σημεία αναφοράς του γηπέδου για βαθμονόμηση και ελέγξτε την."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Does it track players in video?",
+            "el": "Παρακολουθεί παίκτες σε βίντεο;"
+          },
+          "a": {
+            "en": "No. Tagging is manual only.",
+            "el": "Όχι. Η επισήμανση είναι μόνο χειροκίνητη."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Needs real data. The logic exists; it has not run on real football data.",
+            "el": "Κατάσταση: Χρειάζεται πραγματικά δεδομένα. Η λογική υπάρχει· δεν έχει τρέξει σε πραγματικά δεδομένα ποδοσφαίρου."
+          }
+        }
+      ]
+    },
+    "signedreports": {
+      "status": "built",
+      "title": {
+        "en": "Frozen Reports",
+        "el": "Παγωμένες Αναφορές"
+      },
+      "what": {
+        "en": "Dated, versioned player reports. A hash-chained record, unsigned unless a report key is set; rights rechecked at retrieval.",
+        "el": "Αναφορές παικτών με εκδόσεις. Αλυσίδα κατακερματισμού, χωρίς υπογραφή αν δεν οριστεί κλειδί· επανέλεγχος δικαιωμάτων κατά την ανάκτηση."
+      },
+      "source": {
+        "en": "Rows already in the platform, frozen into a dated, versioned report on one player.",
+        "el": "Γραμμές που υπάρχουν ήδη στην πλατφόρμα, παγωμένες σε χρονολογημένη αναφορά με εκδόσεις για έναν παίκτη."
+      },
+      "caveat": {
+        "en": "This is a hash-chained database record, not a cryptographic signature. The chain shows accidental or partial edits, not a determined insider. A correction is a new report that supersedes the old one.",
+        "el": "Είναι εγγραφή βάσης με αλυσίδα κατακερματισμού, όχι κρυπτογραφική υπογραφή. Η αλυσίδα δείχνει τυχαίες ή μερικές αλλαγές, όχι αποφασισμένο εσωτερικό χρήστη. Μια διόρθωση είναι νέα αναφορά που αντικαθιστά την παλιά."
+      },
+      "clicks": [
+        {
+          "sel": "#sr-p",
+          "en": "Pick a player.",
+          "el": "Διαλέξτε παίκτη."
+        },
+        {
+          "sel": "#sr-new",
+          "en": "Freeze a new report.",
+          "el": "Παγώστε μια νέα αναφορά."
+        },
+        {
+          "sel": "#sr-get",
+          "en": "Retrieve a report; export rights are rechecked.",
+          "el": "Ανακτήστε μια αναφορά· τα δικαιώματα εξαγωγής ελέγχονται ξανά."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Is the report signed?",
+            "el": "Είναι υπογεγραμμένη η αναφορά;"
+          },
+          "a": {
+            "en": "Not unless a report key is set, and even then it is not a cryptographic signature of the club.",
+            "el": "Όχι, εκτός αν οριστεί κλειδί αναφοράς, και ούτε τότε είναι κρυπτογραφική υπογραφή της ομάδας."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Built. Works on the synthetic demo data.",
+            "el": "Κατάσταση: Έτοιμο. Δουλεύει στα συνθετικά δεδομένα επίδειξης."
+          }
+        }
+      ]
+    },
+    "assignments": {
+      "status": "built",
+      "title": {
+        "en": "Assignments",
+        "el": "Αναθέσεις Αναλυτών"
+      },
+      "what": {
+        "en": "Hand out missing-film tasks. An owner, due date and evidence for each analyst task.",
+        "el": "Αναθέσεις για βίντεο που λείπει. Υπεύθυνος, προθεσμία και τεκμήρια για κάθε εργασία αναλυτή."
+      },
+      "source": {
+        "en": "Tasks you create with an owner, due date and evidence. Handover history is append-only.",
+        "el": "Εργασίες που δημιουργείτε με υπεύθυνο, προθεσμία και τεκμήρια. Το ιστορικό παράδοσης είναι μόνο προσθήκης."
+      },
+      "caveat": {
+        "en": "No file is stored or opened: an upload is a reference string. Overdue is computed from the due date, never from the wall clock, and an unknown due date is shown as unknown.",
+        "el": "Κανένα αρχείο δεν αποθηκεύεται ή ανοίγει: μια μεταφόρτωση είναι συμβολοσειρά αναφοράς. Η καθυστέρηση υπολογίζεται από την προθεσμία, ποτέ από το ρολόι, και μια άγνωστη προθεσμία εμφανίζεται ως άγνωστη."
+      },
+      "clicks": [
+        {
+          "sel": "#as-np",
+          "en": "Pick the player.",
+          "el": "Διαλέξτε τον παίκτη."
+        },
+        {
+          "sel": "#as-nb",
+          "en": "Create the task with an owner.",
+          "el": "Δημιουργήστε την εργασία με υπεύθυνο."
+        },
+        {
+          "sel": "#as-tasks",
+          "en": "Open a task to see its owner and evidence.",
+          "el": "Ανοίξτε μια εργασία για να δείτε υπεύθυνο και τεκμήρια."
+        },
+        {
+          "sel": "#as-ur",
+          "en": "Register a reference to a file; it is text and is never opened.",
+          "el": "Καταχωρίστε αναφορά σε αρχείο· είναι κείμενο και δεν ανοίγεται ποτέ."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Does Done mean footage arrived?",
+            "el": "Σημαίνει το Ολοκληρώθηκε ότι έφτασε το βίντεο;"
+          },
+          "a": {
+            "en": "Only for Film supplied. That needs a clip of this player that can be played and shared, or an upload of this player that the club may share. A reference to the player alone is not enough.",
+            "el": "Μόνο για το Παρασχέθηκε βίντεο. Αυτό απαιτεί κλιπ του παίκτη που μπορεί να παιχτεί και να μοιραστεί, ή μεταφόρτωση του παίκτη που η ομάδα μπορεί να μοιραστεί. Μια αναφορά μόνο στον παίκτη δεν αρκεί."
+          }
+        },
+        {
+          "q": {
+            "en": "Who can hand a task over?",
+            "el": "Ποιος μπορεί να παραδώσει μια εργασία;"
+          },
+          "a": {
+            "en": "Only the current owner or a sporting director. The handover needs a new owner, a due date and shareable evidence.",
+            "el": "Μόνο ο τρέχων υπεύθυνος ή ένας αθλητικός διευθυντής. Η παράδοση χρειάζεται νέο υπεύθυνο, προθεσμία και τεκμήρια που επιτρέπεται να μοιραστούν."
+          }
+        }
+      ]
+    },
+    "nominated": {
+      "status": "built",
+      "title": {
+        "en": "Nominated Players",
+        "el": "Προτεινόμενοι Παίκτες"
+      },
+      "what": {
+        "en": "Clubs nominate players for a brief. Brief filters are re-run and any exception is recorded.",
+        "el": "Οι ομάδες προτείνουν παίκτες για brief. Τα φίλτρα εκτελούνται ξανά και κάθε εξαίρεση καταγράφεται."
+      },
+      "source": {
+        "en": "A named player, nominated by a club against a brief. The brief's own filters are re-run on that player.",
+        "el": "Ένας ονομαστικός παίκτης, που προτείνει μια ομάδα για ένα brief. Τα φίλτρα του brief εκτελούνται ξανά στον παίκτη."
+      },
+      "caveat": {
+        "en": "Every pass, fail and unknown is shown. A failed filter becomes an explicit exception recorded beside the result and never changes the score. Response cadence abstains below 3 responses.",
+        "el": "Κάθε επιτυχία, αποτυχία και άγνωστο εμφανίζεται. Ένα φίλτρο που αποτυγχάνει γίνεται ρητή εξαίρεση καταγεγραμμένη δίπλα στο αποτέλεσμα, χωρίς να αλλάζει το σκορ. Η συχνότητα απαντήσεων απέχει κάτω από 3 απαντήσεις."
+      },
+      "clicks": [
+        {
+          "sel": "#nm-f",
+          "en": "Filter by brief.",
+          "el": "Φιλτράρετε ανά brief."
+        },
+        {
+          "sel": "#nm-n",
+          "en": "Record a nomination for a named player.",
+          "el": "Καταχωρίστε μια πρόταση για έναν ονομαστικό παίκτη."
+        },
+        {
+          "sel": ".card",
+          "en": "Read each filter result: pass, fail or unknown.",
+          "el": "Διαβάστε το αποτέλεσμα κάθε φίλτρου: επιτυχία, αποτυχία ή άγνωστο."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Does an exception change the score?",
+            "el": "Αλλάζει μια εξαίρεση το σκορ;"
+          },
+          "a": {
+            "en": "No. It is recorded beside the search result and score and never changes either.",
+            "el": "Όχι. Καταγράφεται δίπλα στο αποτέλεσμα αναζήτησης και στο σκορ και δεν αλλάζει κανένα από τα δύο."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Built. Works on the synthetic demo data.",
+            "el": "Κατάσταση: Έτοιμο. Δουλεύει στα συνθετικά δεδομένα επίδειξης."
+          }
+        }
+      ]
+    },
+    "observation": {
+      "status": "built",
+      "title": {
+        "en": "Observation Coverage",
+        "el": "Κάλυψη Παρατήρησης"
+      },
+      "what": {
+        "en": "Which minutes of a match we actually have footage of, per player. Overlapping clips count once (0-20 and 15-30 is 30 minutes). The rest is unknown, not zero, and nothing is extrapolated. No score.",
+        "el": "Ποια λεπτά ενός αγώνα έχουμε πράγματι σε βίντεο, ανά παίκτη. Τα κλιπ που επικαλύπτονται μετρούν μία φορά (0-20 και 15-30 είναι 30 λεπτά). Τα υπόλοιπα είναι άγνωστα, όχι μηδέν, και τίποτα δεν εικάζεται. Χωρίς βαθμό."
+      },
+      "source": {
+        "en": "Clips and intervals a person enters from the footage they hold, in match-clock minutes.",
+        "el": "Κλιπ και διαστήματα που εισάγει ένας άνθρωπος από το βίντεο που διαθέτει, σε λεπτά ρολογιού αγώνα."
+      },
+      "caveat": {
+        "en": "Unwatched minutes are unknown, not zero, and nothing is extrapolated. There is no score. No video is opened or stored.",
+        "el": "Τα λεπτά που δεν παρακολουθήθηκαν είναι άγνωστα, όχι μηδέν, και τίποτα δεν εικάζεται. Δεν υπάρχει βαθμός. Κανένα βίντεο δεν ανοίγει ή αποθηκεύεται."
+      },
+      "clicks": [
+        {
+          "sel": "#ob-p",
+          "en": "Pick the player.",
+          "el": "Διαλέξτε τον παίκτη."
+        },
+        {
+          "sel": "#ob-c",
+          "en": "Type the clip reference.",
+          "el": "Πληκτρολογήστε την αναφορά του κλιπ."
+        },
+        {
+          "sel": "#ob-i",
+          "en": "Enter the watched intervals in match-clock minutes.",
+          "el": "Εισάγετε τα διαστήματα που παρακολουθήσατε σε λεπτά ρολογιού αγώνα."
+        },
+        {
+          "sel": "#ob-s",
+          "en": "Save the clip and read the minutes covered.",
+          "el": "Αποθηκεύστε το κλιπ και διαβάστε τα λεπτά που καλύπτονται."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "How are overlapping clips counted?",
+            "el": "Πώς μετρώνται τα κλιπ που επικαλύπτονται;"
+          },
+          "a": {
+            "en": "Once. Clips of 0-20 and 15-30 give 30 minutes.",
+            "el": "Μία φορά. Κλιπ 0-20 και 15-30 δίνουν 30 λεπτά."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Built. Works on the synthetic demo data.",
+            "el": "Κατάσταση: Έτοιμο. Δουλεύει στα συνθετικά δεδομένα επίδειξης."
+          }
+        }
+      ]
+    },
+    "playback": {
+      "status": "built",
+      "title": {
+        "en": "Tagged Playback",
+        "el": "Επισημασμένη Αναπαραγωγή"
+      },
+      "what": {
+        "en": "Open a timed action from a tagged clip only where a grant you typed in covers it. Expired, missing or unknown-expiry grants deny playback with a reason; the tag, match time and note stay visible. Pythia never plays or checks video.",
+        "el": "Ανοίξτε μια χρονισμένη ενέργεια από επισημασμένο κλιπ μόνο όπου την καλύπτει άδεια που καταχωρίσατε. Λήξασες, ελλιπείς ή άδειες με άγνωστη λήξη απορρίπτουν την αναπαραγωγή με λόγο· η ετικέτα, ο χρόνος αγώνα και η σημείωση μένουν ορατά. Η Pythia δεν παίζει ούτε ελέγχει βίντεο."
+      },
+      "source": {
+        "en": "Playlists of tagged clips and the grants a person typed in for each source.",
+        "el": "Λίστες αναπαραγωγής επισημασμένων κλιπ και οι άδειες που πληκτρολόγησε ένας άνθρωπος για κάθε πηγή."
+      },
+      "caveat": {
+        "en": "Pythia never plays, fetches or checks video. A licence label in the Rights Register is context, not a grant. Unknown start or expiry is denied.",
+        "el": "Η Pythia δεν παίζει, δεν ανακτά και δεν ελέγχει βίντεο. Μια ετικέτα άδειας στο Μητρώο Δικαιωμάτων είναι πλαίσιο, όχι άδεια. Άγνωστη έναρξη ή λήξη απορρίπτεται."
+      },
+      "clicks": [
+        {
+          "sel": "#pb-gsave",
+          "en": "Save a grant you were given for a source.",
+          "el": "Αποθηκεύστε μια άδεια που σας δόθηκε για μια πηγή."
+        },
+        {
+          "sel": "#pb-psave",
+          "en": "Make a playlist for a player.",
+          "el": "Δημιουργήστε λίστα αναπαραγωγής για έναν παίκτη."
+        },
+        {
+          "sel": "#pb-isave",
+          "en": "Add a clip; the decision shows allow or deny with the reason.",
+          "el": "Προσθέστε ένα κλιπ· η απόφαση δείχνει επιτρέπεται ή απορρίπτεται με τον λόγο."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Why was playback denied?",
+            "el": "Γιατί απορρίφθηκε η αναπαραγωγή;"
+          },
+          "a": {
+            "en": "The grant is missing, expired or has an unknown expiry. The tag, match time and note stay visible.",
+            "el": "Η άδεια λείπει, έληξε ή έχει άγνωστη λήξη. Η ετικέτα, ο χρόνος αγώνα και η σημείωση μένουν ορατά."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Built. Works on the synthetic demo data.",
+            "el": "Κατάσταση: Έτοιμο. Δουλεύει στα συνθετικά δεδομένα επίδειξης."
+          }
+        }
+      ]
+    },
+    "cohortcoverage": {
+      "status": "built",
+      "title": {
+        "en": "Cohort Coverage",
+        "el": "Κάλυψη Cohort"
+      },
+      "what": {
+        "en": "How many peers sit behind each women's cohort. The sample size is always shown; a percentile appears only from a stated minimum (default 10) and is otherwise withheld, with a task for observation. No score. Invented sample only.",
+        "el": "Πόσες ομότιμες υπάρχουν πίσω από κάθε γυναικείο cohort. Το μέγεθος δείγματος εμφανίζεται πάντα· ποσοστιαία θέση εμφανίζεται μόνο από δηλωμένο ελάχιστο (προεπιλογή 10), αλλιώς αποκρύπτεται, με εργασία παρατήρησης. Χωρίς βαθμό. Μόνο επινοημένο δείγμα."
+      },
+      "source": {
+        "en": "An invented women's sample in the demo workspace, labelled synthetic. A real workspace shows an honest empty state, because no licensed Cyprus women's sample is held.",
+        "el": "Ένα επινοημένο δείγμα γυναικών στον χώρο επίδειξης, με ετικέτα συνθετικού. Ένας πραγματικός χώρος δείχνει τίμια κενή κατάσταση, επειδή δεν υπάρχει αδειοδοτημένο δείγμα γυναικών της Κύπρου."
+      },
+      "caveat": {
+        "en": "A percentile appears only from a stated minimum sample (default 10). Cohorts are never compared with each other and there is no overall score.",
+        "el": "Ποσοστιαία θέση εμφανίζεται μόνο από δηλωμένο ελάχιστο δείγμα (προεπιλογή 10). Τα cohort δεν συγκρίνονται ποτέ μεταξύ τους και δεν υπάρχει συνολικός βαθμός."
+      },
+      "clicks": [
+        {
+          "sel": "#cc-min",
+          "en": "Change the minimum sample size.",
+          "el": "Αλλάξτε το ελάχιστο μέγεθος δείγματος."
+        },
+        {
+          "sel": ".card",
+          "en": "Read the sample size beside each metric.",
+          "el": "Διαβάστε το μέγεθος δείγματος δίπλα σε κάθε μετρική."
+        },
+        {
+          "sel": ".top",
+          "en": "Read the subtitle: the sample is invented, labelled synthetic.",
+          "el": "Διαβάστε τον υπότιτλο: το δείγμα είναι επινοημένο, με ετικέτα συνθετικού."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Why is the percentile withheld?",
+            "el": "Γιατί αποκρύπτεται η ποσοστιαία θέση;"
+          },
+          "a": {
+            "en": "The cohort is too small. The reason shows and an observation task is proposed.",
+            "el": "Το cohort είναι πολύ μικρό. Φαίνεται ο λόγος και προτείνεται εργασία παρατήρησης."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Built. Works on the synthetic demo data.",
+            "el": "Κατάσταση: Έτοιμο. Δουλεύει στα συνθετικά δεδομένα επίδειξης."
+          }
+        }
+      ]
+    },
+    "youthformat": {
+      "status": "built",
+      "title": {
+        "en": "Youth Formats",
+        "el": "Μορφές Νέων"
+      },
+      "what": {
+        "en": "How long a youth match lasts depends on the season, the age category and the competition. Check those, then see what share of a match a player played. No length is built in: each is cited or a labelled assumption, and with no rule the answer is unknown.",
+        "el": "Η διάρκεια ενός αγώνα νέων εξαρτάται από τη σεζόν, την ηλικιακή κατηγορία και τη διοργάνωση. Ελέγξτε τα και δείτε ποιο ποσοστό του αγώνα έπαιξε ο παίκτης. Καμία διάρκεια δεν είναι ενσωματωμένη: καθεμία παρατίθεται ή είναι επισημασμένη υπόθεση, και χωρίς κανόνα η απάντηση είναι άγνωστο."
+      },
+      "source": {
+        "en": "A table of match lengths by season, age category and competition. Seed rows come from the handoff files; others are typed by a user and labelled.",
+        "el": "Πίνακας διάρκειας αγώνων ανά σεζόν, ηλικιακή κατηγορία και διοργάνωση. Οι αρχικές γραμμές προέρχονται από τα αρχεία παράδοσης· οι άλλες πληκτρολογούνται από χρήστη και φέρουν ετικέτα."
+      },
+      "caveat": {
+        "en": "No match length is invented: each is cited, or labelled assumption. With no stored rule the answer is unknown. Rows are append-only and a newer row supersedes an older one.",
+        "el": "Καμία διάρκεια αγώνα δεν επινοείται: καθεμία παρατίθεται ή φέρει ετικέτα παραδοχής. Χωρίς αποθηκευμένο κανόνα η απάντηση είναι άγνωστη. Οι γραμμές είναι μόνο προσθήκης και μια νεότερη αντικαθιστά την παλιότερη."
+      },
+      "clicks": [
+        {
+          "sel": "#yf-s",
+          "en": "Pick the season.",
+          "el": "Διαλέξτε σεζόν."
+        },
+        {
+          "sel": "#yf-c",
+          "en": "Pick the age category and competition.",
+          "el": "Διαλέξτε ηλικιακή κατηγορία και διοργάνωση."
+        },
+        {
+          "sel": "#yf-go",
+          "en": "Calculate the share of the match played.",
+          "el": "Υπολογίστε το ποσοστό του αγώνα που έπαιξε."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "What if there is no rule?",
+            "el": "Τι γίνεται αν δεν υπάρχει κανόνας;"
+          },
+          "a": {
+            "en": "The calculator says unknown with no rule for that season and category.",
+            "el": "Ο υπολογιστής λέει άγνωστο, χωρίς κανόνα για αυτή τη σεζόν και κατηγορία."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Built. Works on the synthetic demo data.",
+            "el": "Κατάσταση: Έτοιμο. Δουλεύει στα συνθετικά δεδομένα επίδειξης."
+          }
+        }
+      ]
+    },
+    "decisionpack": {
+      "status": "built",
+      "title": {
+        "en": "Decision Pack",
+        "el": "Πακέτο Απόφασης"
+      },
+      "what": {
+        "en": "One page for the meeting: up to three finalists for one locked brief, side by side: brief fit, deal cost, a strength, a concern, playable film, scout agreement and next action. No score, no ranking.",
+        "el": "Μία σελίδα για τη συνάντηση: έως τρεις φιναλίστ για ένα κλειδωμένο brief, δίπλα-δίπλα: ταίριασμα με το brief, κόστος συμφωνίας, μία δύναμη, μία ανησυχία, βίντεο, συμφωνία σκάουτ και επόμενη ενέργεια. Χωρίς βαθμό, χωρίς κατάταξη."
+      },
+      "source": {
+        "en": "Records that already exist: the nominated-player filters, the deal scenario, film status and scout views for up to three finalists of one locked brief.",
+        "el": "Εγγραφές που υπάρχουν ήδη: τα φίλτρα του προτεινόμενου παίκτη, το σενάριο συμφωνίας, η κατάσταση βίντεο και οι απόψεις σκάουτ για έως τρεις φιναλίστ ενός κλειδωμένου brief."
+      },
+      "caveat": {
+        "en": "There is no score, no ranking and no best player. Unknown stays unknown. A closing entry is a dated addendum and never changes the pack hash.",
+        "el": "Δεν υπάρχει βαθμός, κατάταξη ή καλύτερος παίκτης. Το άγνωστο μένει άγνωστο. Μια εγγραφή κλεισίματος είναι χρονολογημένο προσάρτημα και δεν αλλάζει ποτέ τον κατακερματισμό του πακέτου."
+      },
+      "clicks": [
+        {
+          "sel": "#dp-b",
+          "en": "Pick the locked brief.",
+          "el": "Διαλέξτε το κλειδωμένο brief."
+        },
+        {
+          "sel": "#dp-make",
+          "en": "Make the pack from up to three finalists.",
+          "el": "Δημιουργήστε το πακέτο από έως τρεις φιναλίστ."
+        },
+        {
+          "sel": "#dp-sheet",
+          "en": "Read the finalists side by side.",
+          "el": "Διαβάστε τους φιναλίστ δίπλα-δίπλα."
+        },
+        {
+          "sel": "#dp-print",
+          "en": "Print the pack for the meeting.",
+          "el": "Εκτυπώστε το πακέτο για τη συνάντηση."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "What is the current decision line?",
+            "el": "Τι είναι η γραμμή τρέχουσας απόφασης;"
+          },
+          "a": {
+            "en": "It repeats only the saved closing entry. With none it says no decision is recorded and that Pythia does not pick a player.",
+            "el": "Επαναλαμβάνει μόνο την αποθηκευμένη εγγραφή κλεισίματος. Αν δεν υπάρχει λέει ότι δεν έχει καταγραφεί απόφαση και ότι η Pythia δεν επιλέγει παίκτη."
+          }
+        },
+        {
+          "q": {
+            "en": "Does saving change the pack?",
+            "el": "Αλλάζει το πακέτο η αποθήκευση;"
+          },
+          "a": {
+            "en": "No. Closing entries are dated addenda; the frozen pack and its hash stay as they were.",
+            "el": "Όχι. Οι εγγραφές κλεισίματος είναι χρονολογημένα προσαρτήματα· το παγωμένο πακέτο και ο κατακερματισμός του μένουν όπως ήταν."
+          }
+        }
+      ]
+    },
+    "claimrec": {
+      "status": "built",
+      "title": {
+        "en": "Claim Reconciler",
+        "el": "Έλεγχος Ισχυρισμών"
+      },
+      "what": {
+        "en": "Claims from an agent, CV or club are checked against stored rows: supported, contradicted or not checkable. No score.",
+        "el": "Οι ισχυρισμοί ατζέντη, βιογραφικού ή ομάδας ελέγχονται με τις αποθηκευμένες γραμμές: επιβεβαιώνεται, αντικρούεται ή δεν ελέγχεται. Χωρίς βαθμό."
+      },
+      "source": {
+        "en": "A source you enter (agent pitch, trial CV or club statement) and structured claims about one player, checked against stored rows.",
+        "el": "Μια πηγή που καταχωρίζετε (πρόταση ατζέντη, βιογραφικό δοκιμής ή δήλωση ομάδας) και δομημένοι ισχυρισμοί για έναν παίκτη, που ελέγχονται με αποθηκευμένες γραμμές."
+      },
+      "caveat": {
+        "en": "Not checkable is not a finding that a claim is false, and unknown is never zero. The comparison uses exact numbers with no tolerance.",
+        "el": "Το δεν ελέγχεται δεν σημαίνει ότι ο ισχυρισμός είναι ψευδής, και το άγνωστο δεν είναι ποτέ μηδέν. Η σύγκριση χρησιμοποιεί ακριβείς αριθμούς χωρίς ανοχή."
+      },
+      "clicks": [
+        {
+          "sel": "#cr-p",
+          "en": "Pick the player.",
+          "el": "Διαλέξτε τον παίκτη."
+        },
+        {
+          "sel": "#cr-add",
+          "en": "Add a claim.",
+          "el": "Προσθέστε έναν ισχυρισμό."
+        },
+        {
+          "sel": "#cr-save",
+          "en": "Save and read supported, contradicted or not checkable.",
+          "el": "Αποθηκεύστε και διαβάστε επιβεβαιώνεται, αντικρούεται ή δεν ελέγχεται."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "What does contradicted mean?",
+            "el": "Τι σημαίνει αντικρούεται;"
+          },
+          "a": {
+            "en": "A stored value exists and differs from the claim. Both values are shown.",
+            "el": "Υπάρχει αποθηκευμένη τιμή που διαφέρει από τον ισχυρισμό. Εμφανίζονται και οι δύο τιμές."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Built. Works on the synthetic demo data.",
+            "el": "Κατάσταση: Έτοιμο. Δουλεύει στα συνθετικά δεδομένα επίδειξης."
+          }
+        }
+      ]
+    },
+    "evidenceprofile": {
+      "status": "built",
+      "title": {
+        "en": "Evidence Profile",
+        "el": "Προφίλ Τεκμηρίων"
+      },
+      "what": {
+        "en": "Each per-90 metric of a player with the minutes behind it, a cautious estimate, an interval and a plain verdict. No overall rating.",
+        "el": "Κάθε μετρική ανά 90 ενός παίκτη με τα λεπτά πίσω της, μια προσεκτική εκτίμηση, ένα διάστημα και μια απλή κρίση. Χωρίς συνολική βαθμολογία."
+      },
+      "source": {
+        "en": "Stored per-90 metrics of one player with the minutes behind each, from the synthetic demo workspace. A real workspace gets an honest empty state.",
+        "el": "Αποθηκευμένες μετρικές ανά 90 ενός παίκτη με τα λεπτά πίσω από καθεμία, από τον συνθετικό χώρο επίδειξης. Ένας πραγματικός χώρος παίρνει τίμια κενή κατάσταση."
+      },
+      "caveat": {
+        "en": "There is no overall rating. The estimate is shrunk toward the mean of the position and league group, so thin minutes give a wide interval.",
+        "el": "Δεν υπάρχει συνολική βαθμολογία. Η εκτίμηση συρρικνώνεται προς τον μέσο όρο της θέσης και της ομάδας πρωταθλημάτων, άρα λίγα λεπτά δίνουν ευρύ διάστημα."
+      },
+      "clicks": [
+        {
+          "sel": "#ep-p",
+          "en": "Pick a player.",
+          "el": "Διαλέξτε παίκτη."
+        },
+        {
+          "sel": "#ep-m",
+          "en": "Set the minimum minutes.",
+          "el": "Ορίστε τα ελάχιστα λεπτά."
+        },
+        {
+          "sel": "#ep-res",
+          "en": "Read each metric, its interval and verdict.",
+          "el": "Διαβάστε κάθε μετρική, το διάστημα και την κρίση της."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Why is the interval wide?",
+            "el": "Γιατί το διάστημα είναι ευρύ;"
+          },
+          "a": {
+            "en": "Few minutes stand behind the number, so the estimate is cautious.",
+            "el": "Λίγα λεπτά στηρίζουν τον αριθμό, άρα η εκτίμηση είναι προσεκτική."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Built. Works on the synthetic demo data.",
+            "el": "Κατάσταση: Έτοιμο. Δουλεύει στα συνθετικά δεδομένα επίδειξης."
+          }
+        }
+      ]
+    },
+    "leaguebridge": {
+      "status": "built",
+      "title": {
+        "en": "League Bridge",
+        "el": "Γέφυρα Πρωταθλημάτων"
+      },
+      "what": {
+        "en": "How per-90 numbers change for players who moved between two competitions. Shrunk factor with interval and n movers; abstains under 5 movers; no chaining.",
+        "el": "Πώς αλλάζουν τα νούμερα ανά 90 για παίκτες που μετακινήθηκαν μεταξύ δύο πρωταθλημάτων. Συρρικνωμένος συντελεστής με διάστημα και αριθμό μετακινούμενων· δεν απαντά κάτω από 5 μετακινούμενους· χωρίς αλυσίδωση."
+      },
+      "source": {
+        "en": "Players with a season row in competition X and a row in Y the next season, for the five per-90 metrics.",
+        "el": "Παίκτες με γραμμή σεζόν στη διοργάνωση Χ και γραμμή στη Y την επόμενη σεζόν, για τις πέντε μετρικές ανά 90."
+      },
+      "caveat": {
+        "en": "A pair with fewer than 5 comparable movers abstains and invents nothing. Fewer than 10 carries a low-link warning. Results are not chained across competitions.",
+        "el": "Ένα ζεύγος με λιγότερους από 5 συγκρίσιμους μετακινούμενους απέχει και δεν επινοεί τίποτα. Με λιγότερους από 10 φέρει προειδοποίηση χαμηλής σύνδεσης. Τα αποτελέσματα δεν αλυσιδώνονται μεταξύ διοργανώσεων."
+      },
+      "clicks": [
+        {
+          "sel": "#lb-p",
+          "en": "Pick a pair of competitions.",
+          "el": "Διαλέξτε ζεύγος διοργανώσεων."
+        },
+        {
+          "sel": "#lb-pairs",
+          "en": "Read the factor, its interval and the number of movers.",
+          "el": "Διαβάστε τον συντελεστή, το διάστημα και τον αριθμό μετακινούμενων."
+        },
+        {
+          "sel": "#lb-proj",
+          "en": "Project one player's number; it says no projection if the pair abstains.",
+          "el": "Προβάλετε τον αριθμό ενός παίκτη· λέει καμία προβολή αν το ζεύγος απέχει."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Why does it say too few comparable movers?",
+            "el": "Γιατί λέει πολύ λίγοι συγκρίσιμοι μετακινούμενοι;"
+          },
+          "a": {
+            "en": "Fewer than 5 players moved between those competitions, so it gives no number.",
+            "el": "Λιγότεροι από 5 παίκτες μετακινήθηκαν μεταξύ αυτών των διοργανώσεων, άρα δεν δίνει αριθμό."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Built. Works on the synthetic demo data.",
+            "el": "Κατάσταση: Έτοιμο. Δουλεύει στα συνθετικά δεδομένα επίδειξης."
+          }
+        }
+      ]
+    },
+    "sealedplayers": {
+      "status": "unknown",
+      "title": {
+        "en": "Sealed Players",
+        "el": "Σφραγισμένοι Παίκτες"
+      },
+      "what": {
+        "en": "A separate, versioned snapshot of the buying club's existing player candidates for one locked brief, compared with the final shortlist.",
+        "el": "Ξεχωριστό στιγμιότυπο με εκδόσεις των υπαρχόντων υποψήφιων παικτών της ομάδας που αγοράζει για ένα κλειδωμένο brief, σε σύγκριση με την τελική σύντομη λίστα."
+      },
+      "source": {
+        "en": "Names you type, resolved to exactly one player by id or exact normalised name. Each seal is a new version with a hash chained to the previous one.",
+        "el": "Ονόματα που πληκτρολογείτε, που αντιστοιχούν σε έναν ακριβώς παίκτη με id ή ακριβές κανονικοποιημένο όνομα. Κάθε σφράγιση είναι νέα έκδοση με κατακερματισμό αλυσιδωμένο στον προηγούμενο."
+      },
+      "caveat": {
+        "en": "Whether a new name prompted a viewing is never inferred. With nothing recorded the answer is not recorded, which is unknown, not no.",
+        "el": "Το αν ένα νέο όνομα οδήγησε σε παρακολούθηση δεν συμπεραίνεται ποτέ. Χωρίς καταγραφή η απάντηση είναι δεν έχει καταγραφεί, δηλαδή άγνωστο, όχι όχι."
+      },
+      "clicks": [
+        {
+          "sel": "#spb",
+          "en": "Pick the locked brief.",
+          "el": "Διαλέξτε το κλειδωμένο brief."
+        },
+        {
+          "sel": "#spn",
+          "en": "Type the candidate names.",
+          "el": "Πληκτρολογήστε τα ονόματα υποψηφίων."
+        },
+        {
+          "sel": "#spseal",
+          "en": "Seal a new version.",
+          "el": "Σφραγίστε νέα έκδοση."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "What does unresolved mean?",
+            "el": "Τι σημαίνει μη επιλυμένο;"
+          },
+          "a": {
+            "en": "A typed entry could not be tied to exactly one player. It is stored and reported separately.",
+            "el": "Μια καταχώριση δεν μπόρεσε να αντιστοιχιστεί σε έναν ακριβώς παίκτη. Αποθηκεύεται και αναφέρεται χωριστά."
+          }
+        },
+        {
+          "q": {
+            "en": "How far can I rely on this page?",
+            "el": "Πόσο μπορώ να βασιστώ σε αυτή τη σελίδα;"
+          },
+          "a": {
+            "en": "Status: Untested. Status not declared yet.",
+            "el": "Κατάσταση: Αδοκίμαστο. Η κατάσταση δεν έχει δηλωθεί ακόμη."
+          }
+        }
+      ]
+    },
+    "guidereport": {
+      "status": "unknown",
+      "title": {
+        "en": "Guide report",
+        "el": "Αναφορά οδηγού"
+      },
+      "what": {
+        "en": "A structured change report built from the feedback the guide robot collected: stuck points, what was liked, what was confusing, wishes, bugs and ratings.",
+        "el": "Μια δομημένη αναφορά αλλαγών από τα σχόλια που συνέλεξε το ρομπότ-οδηγός: σημεία που κόλλησαν, τι άρεσε, τι μπέρδεψε, επιθυμίες, σφάλματα και βαθμολογίες."
+      },
+      "source": {
+        "en": "Feedback entries that visitors gave the guide. Each is appended to a hash-chained record. Free text is stored exactly as typed, so visitors are asked not to type personal details. One session is read by its secret id; every session is shown only with the owner key.",
+        "el": "Καταχωρίσεις σχολίων που έδωσαν οι επισκέπτες στον οδηγό. Κάθε μία προστίθεται σε αλυσιδωτή εγγραφή. Το ελεύθερο κείμενο αποθηκεύεται όπως γράφτηκε, γι αυτό οι επισκέπτες καλούνται να μην πληκτρολογούν προσωπικά στοιχεία. Μια συνεδρία διαβάζεται με το μυστικό της αναγνωριστικό· όλες οι συνεδρίες εμφανίζονται μόνο με το κλειδί ιδιοκτήτη."
+      },
+      "caveat": {
+        "en": "It shows only what people chose to tell the guide. Read each count together with the number of sessions behind it.",
+        "el": "Δείχνει μόνο όσα επέλεξαν να πουν οι άνθρωποι στον οδηγό. Διαβάστε κάθε αριθμό μαζί με τον αριθμό των συνεδριών πίσω του."
+      },
+      "clicks": [
+        {
+          "sel": ".top",
+          "en": "Read the title and subtitle.",
+          "el": "Διαβάστε τον τίτλο και τον υπότιτλο."
+        },
+        {
+          "sel": ".card",
+          "en": "Read each block: stuck points, confusing parts, missing items and suggested changes.",
+          "el": "Διαβάστε κάθε ενότητα: σημεία που κόλλησαν, μπερδεμένα μέρη, ό,τι λείπει και προτεινόμενες αλλαγές."
+        },
+        {
+          "sel": "table",
+          "en": "Open a table to see the entries behind a summary.",
+          "el": "Ανοίξτε έναν πίνακα για να δείτε τις καταχωρίσεις πίσω από μια περίληψη."
+        }
+      ],
+      "faq": [
+        {
+          "q": {
+            "en": "Who can see every session?",
+            "el": "Ποιος βλέπει όλες τις συνεδρίες;"
+          },
+          "a": {
+            "en": "Only the owner, with the owner key set on the server. A visitor sees one session through its secret id.",
+            "el": "Μόνο ο ιδιοκτήτης, με το κλειδί ιδιοκτήτη που ορίζεται στον διακομιστή. Ένας επισκέπτης βλέπει μία συνεδρία με το μυστικό της αναγνωριστικό."
+          }
+        },
+        {
+          "q": {
+            "en": "Are the figures calculated by a model?",
+            "el": "Υπολογίζονται οι αριθμοί από μοντέλο;"
+          },
+          "a": {
+            "en": "No. Counts and statistics are computed in tested code, not by a language model.",
+            "el": "Όχι. Οι μετρήσεις και τα στατιστικά υπολογίζονται σε δοκιμασμένο κώδικα, όχι από γλωσσικό μοντέλο."
+          }
+        }
+      ]
+    }
+  }
+}

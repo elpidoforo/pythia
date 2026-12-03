@@ -23,12 +23,12 @@ function config(env = process.env) {
   };
 }
 // Calls are counted from the audit chain (all tenants, UTC day), so the cap survives restarts. Failed calls count too (the request was sent).
-function usedToday() {
-  try { const { q } = require('./db'); const day = now().slice(0, 10); return q.get("SELECT COUNT(*) AS n FROM audit WHERE action='scoutai.llm_call' AND ts>=?", day).n; } catch { return 0; }
+function usedToday(action = 'scoutai.llm_call') {
+  try { const { q } = require('./db'); const day = now().slice(0, 10); return q.get('SELECT COUNT(*) AS n FROM audit WHERE action=? AND ts>=?', action, day).n; } catch { return 0; }
 }
 // Per-tenant daily count and per-actor cooldown, so one user cannot spend the whole shared cap.
-function usedTodayBy(tenant) { try { const { q } = require('./db'); return q.get("SELECT COUNT(*) AS n FROM audit WHERE action='scoutai.llm_call' AND tenant_id=? AND ts>=?", tenant, now().slice(0, 10)).n; } catch { return Infinity; } }
-function msSinceLastBy(actor) { try { const { q } = require('./db'); const r = q.get("SELECT ts FROM audit WHERE action='scoutai.llm_call' AND actor=? ORDER BY seq DESC LIMIT 1", actor); return r ? Date.now() - Date.parse(r.ts) : Infinity; } catch { return 0; } }
+function usedTodayBy(tenant, action = 'scoutai.llm_call') { try { const { q } = require('./db'); return q.get('SELECT COUNT(*) AS n FROM audit WHERE action=? AND tenant_id=? AND ts>=?', action, tenant, now().slice(0, 10)).n; } catch { return Infinity; } }
+function msSinceLastBy(actor, action = 'scoutai.llm_call') { try { const { q } = require('./db'); const r = q.get('SELECT ts FROM audit WHERE action=? AND actor=? ORDER BY seq DESC LIMIT 1', action, actor); return r ? Date.now() - Date.parse(r.ts) : Infinity; } catch { return 0; } }
 function status(env = process.env) { const c = config(env); const used = usedToday(); return { enabled: c.enabled, key_present: c.enabled, model: c.model, daily_cap: c.daily_cap, used_today: used, remaining_today: Math.max(0, c.daily_cap - used), max_tokens: c.max_tokens, timeout_ms: c.timeout_ms, endpoint: 'openrouter.ai', label: LABEL }; }
 
 // Datamarking: every whitespace run in untrusted text becomes a marker character, and the marker is removed from the text first so it cannot be forged.
@@ -51,14 +51,17 @@ async function chat(opts = {}) {
   if (!c.enabled) return { ok: false, reason: 'disabled' };
   const msgs = opts.messages;
   if (!Array.isArray(msgs) || !msgs.length || !msgs.every(m => m && ['system', 'user', 'assistant'].includes(m.role) && typeof m.content === 'string')) return { ok: false, reason: 'bad_messages' };
-  if (usedToday() >= c.daily_cap) return { ok: false, reason: 'cap_reached' };
-  if (usedTodayBy(opts.tenant || 'system') >= c.tenant_cap) return { ok: false, reason: 'tenant_cap_reached' };
-  if (c.cooldown_ms > 0 && msSinceLastBy(opts.actor || 'system') < c.cooldown_ms) return { ok: false, reason: 'rate_limited' };
+  // Optional own budget: a caller (the guide) passes its own audit action name and caps so it never spends Scout AI's. Default behaviour is unchanged.
+  const action = typeof opts.action === 'string' && /^[a-z_.]{3,40}$/.test(opts.action) ? opts.action : 'scoutai.llm_call';
+  const dailyCap = Number.isInteger(opts.daily_cap) && opts.daily_cap >= 0 ? opts.daily_cap : c.daily_cap, tenantCap = Number.isInteger(opts.tenant_cap) && opts.tenant_cap >= 0 ? opts.tenant_cap : c.tenant_cap;
+  if (usedToday(action) >= dailyCap) return { ok: false, reason: 'cap_reached' };
+  if (usedTodayBy(opts.tenant || 'system', action) >= tenantCap) return { ok: false, reason: 'tenant_cap_reached' };
+  if (c.cooldown_ms > 0 && msSinceLastBy(opts.actor || 'system', action) < c.cooldown_ms) return { ok: false, reason: 'rate_limited' };
   const maxTokens = Math.min(c.max_tokens, intEnv(opts.max_tokens, c.max_tokens, 1, 4000));
   const body = JSON.stringify({ model: c.model, messages: msgs, max_tokens: maxTokens, temperature: 0 });
   const promptHash = sha256(JSON.stringify(msgs));
   // Record BEFORE sending: the cap counts attempts, and the chain holds the prompt hash only (never the prompt, never any secret).
-  require('./audit').log(opts.tenant || 'system', opts.actor || 'system', 'scoutai.llm_call', 'llm', null, { prompt_sha256: promptHash, model: c.model, max_tokens: maxTokens, purpose: opts.purpose || 'unspecified' });
+  require('./audit').log(opts.tenant || 'system', opts.actor || 'system', action, 'llm', null, { prompt_sha256: promptHash, model: c.model, max_tokens: maxTokens, purpose: opts.purpose || 'unspecified' });
   const doFetch = opts.fetch || injected.fetch || globalThis.fetch, ac = new AbortController(), timer = setTimeout(() => ac.abort(), c.timeout_ms);
   let res;
   try {

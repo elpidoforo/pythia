@@ -1,0 +1,47 @@
+/* Explain this bar: a collapsible guide at the top of every page. Dark glass like the rest of Pythia. Never printed. */
+.pyx{margin:0 0 14px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.025));backdrop-filter:blur(14px);animation:pyxIn .45s cubic-bezier(.2,.8,.2,1) both;position:relative}
+.pyx::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:3px;background:linear-gradient(180deg,var(--teal),var(--blue));opacity:.8}
+@keyframes pyxIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.pyx-h{margin:0;font-size:inherit;font-family:inherit}
+.pyx-b{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px 10px 16px;cursor:pointer;color:var(--text);font:600 13px/1.3 Inter,sans-serif;border-radius:14px}
+.pyx-b:hover{background:rgba(255,255,255,.04)}
+.pyx-b:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.pyx-i{flex:0 0 22px;height:22px;border-radius:50%;display:grid;place-items:center;background:rgba(52,211,181,.16);color:var(--teal);font-size:12px;font-weight:700}
+.pyx-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pyx-t small{display:block;font-weight:400;font-size:11px;color:var(--mut);overflow:hidden;text-overflow:ellipsis}
+.pyx-st{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:500;color:var(--mut)}
+.pyx-st i{width:9px;height:9px;border-radius:50%;background:var(--oc,#8392A8);display:inline-block}
+.pyx-st.s-built{--oc:var(--green)}.pyx-st.s-data{--oc:var(--gold)}.pyx-st.s-script{--oc:var(--violet)}.pyx-st.s-unknown i{background:transparent;border:2px dashed #8392A8}
+.pyx-ch{flex:0 0 16px;width:16px;height:16px;transition:transform .28s ease;color:var(--mut)}
+.pyx.open .pyx-ch{transform:rotate(180deg)}
+.pyx-p{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s ease;visibility:hidden}
+.pyx.open .pyx-p{grid-template-rows:1fr;visibility:visible}
+.pyx-in{overflow:hidden;min-height:0;padding:0 16px;opacity:0;transition:opacity .25s ease .05s}
+.pyx.open .pyx-in{opacity:1;padding-bottom:14px}
+.pyx-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:2px 0 12px}
+.pyx-c{border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:rgba(255,255,255,.03);font-size:12.5px;line-height:1.5}
+.pyx-c h3{font:700 10.5px/1.2 Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--teal);margin:0 0 5px}
+.pyx-c.warn{border-color:rgba(242,184,75,.45)}.pyx-c.warn h3{color:var(--gold)}
+.pyx-sec{font:700 10.5px/1.2 Inter,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);margin:12px 0 6px}
+.pyx-ol{margin:0;padding:0;list-style:none;counter-reset:pyx;display:grid;gap:6px}
+.pyx-ol li{counter-increment:pyx;display:flex;gap:9px;align-items:flex-start;font-size:12.5px;line-height:1.45}
+.pyx-ol li::before{content:counter(pyx);flex:0 0 20px;height:20px;border-radius:50%;display:grid;place-items:center;background:rgba(110,168,255,.18);color:var(--blue);font-size:11px;font-weight:700}
+.pyx-show{all:unset;box-sizing:border-box;cursor:pointer;margin-left:auto;flex:0 0 auto;font-size:11px;color:var(--teal);border:1px solid rgba(52,211,181,.4);border-radius:999px;padding:2px 9px}
+.pyx-show:hover{background:rgba(52,211,181,.14)}.pyx-show:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.pyx-faq details{border-top:1px solid var(--line);font-size:12.5px}
+.pyx-faq summary{cursor:pointer;padding:7px 2px;font-weight:600;list-style:none;display:flex;gap:8px}
+.pyx-faq summary::before{content:"+";color:var(--teal);font-weight:700;width:12px}
+.pyx-faq details[open] summary::before{content:"\2212"}
+.pyx-faq summary:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.pyx-faq p{margin:0 0 8px 20px;color:var(--mut);line-height:1.5}
+.pyx-ask{display:flex;gap:8px;margin-top:10px}
+.pyx-ask input{flex:1;min-width:0}
+.pyx-ask button{all:unset;box-sizing:border-box;cursor:pointer;padding:8px 14px;border-radius:10px;background:var(--teal);color:#04120F;font-weight:700;font-size:12px}
+.pyx-ask button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.pyx-ans{margin-top:8px;font-size:12.5px;line-height:1.5;border-left:3px solid var(--blue);padding:4px 10px;background:rgba(110,168,255,.08);border-radius:0 8px 8px 0}
+.pyx-ans small{display:block;color:var(--mut);margin-top:3px}
+.pyx-flash{outline:2px solid #FF4D4D!important;outline-offset:3px;border-radius:8px;animation:pyxFlash 1.1s ease-in-out 3}
+@keyframes pyxFlash{50%{outline-color:rgba(255,77,77,.25);box-shadow:0 0 0 6px rgba(255,77,77,.18)}}
+@media (max-width:760px){.pyx-g{grid-template-columns:minmax(0,1fr)}.pyx-b{padding:10px 12px 10px 14px}.pyx-st{font-size:10px}.pyx-ask{flex-direction:column}.pyx-ask button{text-align:center;padding:10px}}
+@media (prefers-reduced-motion:reduce){.pyx,.pyx-p,.pyx-in,.pyx-ch{animation:none!important;transition:none!important}.pyx-flash{animation:none!important}}
+@media print{.pyx{display:none!important}}
