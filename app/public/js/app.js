@@ -342,6 +342,7 @@ pages.scouting = async () => {
   const [det, arb, vs] = await Promise.all([api('/players/' + pid), b ? api(`/briefs/${b.id}/arbitration`) : [], api(`/players/${pid}/verdicts`).catch(() => [])]);
   const m = det.model, L = (en, el) => (lang === 'el' ? el : en);
   shell('scouting', `${head('Independent-first scoring', 'Scouts score before they see the model. Large disagreements go to arbitration.')}
+  <button class="btn ghost scjump" id="scjump" type="button">${esc(L('Go to the score form', 'Μετάβαση στη φόρμα βαθμολογίας'))}</button>
   ${b ? '' : '<div class="banner">Create a brief first (Brief Builder).</div>'}
   ${briefPicker(briefs, b)}
   <div class="grid2"><div class="card" style="max-height:60vh;overflow:auto"><h3>Centre-backs</h3><table><tr><th>Player</th><th>Club</th><th>Wage</th></tr>${players.map(p => `<tr class="click" data-p="${p.id}"><td>${p.id === pid ? '▶ ' : ''}${esc(p.name)}</td><td>${esc(p.club)}</td><td>${p.wage_eur ? '€' + p.wage_eur.toLocaleString() : 'unknown'}</td></tr>`).join('')}</table></div>
@@ -355,6 +356,7 @@ pages.scouting = async () => {
   wireBriefPicker();
   document.querySelectorAll('tr.click').forEach(tr => tr.onclick = () => { state.player = tr.dataset.p; ls.set('pythia_player', tr.dataset.p); render(); }); // the pick is remembered for Forecast & Fees
   // The server contract is a JSON number from 0 to 100 (modules/20_scoring.js). The field value is text, so it is parsed here; blank or non-numeric input is refused before sending, never sent as a string.
+  if ($('#scjump')) $('#scjump').onclick = () => { const el = $('#sc'); if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); } };
   $('#ss').onclick = async () => { try { const raw = String($('#sc').value).trim(), n = /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : NaN; if (!Number.isFinite(n) || n < 0 || n > 100) throw new Error(PY.lang() === 'el' ? 'Εισάγετε βαθμό από 0 έως 100.' : 'Enter a score from 0 to 100.'); await api(`/briefs/${b.id}/scores`, { player_id: pid, score: n, note: $('#sn').value }); render(); } catch (e) { msg($('#e1'), e); } };
   $('#fb').onclick = async () => { try { await api(`/players/${pid}/flags`, { kind: $('#fk').value, evidence_label: $('#fl').value, detail: $('#fd').value }); render(); } catch (e) { msg($('#e2'), e); } };
   if (PY.mountVerdict) PY.mountVerdict($('#vpanel'), pid); // video verdict panel lives in pages/scouting.js

@@ -116,3 +116,11 @@ test('R4-8 ledger and forecast: a partial payload cannot throw on .value, and a 
 test('R3-08 print: A4 landscape page rule, welcome modal and top bar hidden in print, closing block text dark', () => {
   const js = read('public/js/pages/decisionpack.js'); assert.match(js, /@page\{size:A4 landscape/); assert.match(js, /#welcome,\.floatbar/); assert.match(js, /\.dp-printonly \*\{color:#111/);
 });
+
+test('Round 4.2 pack page: current-decision line comes from the saved closing entry, phone cards keep the detail, print hides the cards', () => {
+  const js = read('public/js/pages/decisionpack.js');
+  assert.match(js, /data-current-decision/); assert.match(js, /No decision recorded yet\./); assert.match(js, /Pythia does not pick a player/, 'with no entry it says so and does not recommend');
+  assert.match(js, /data-phone-cards/); assert.match(js, /Details and evidence/); assert.match(js, /@media \(max-width:720px\)/); assert.match(js, /\.dp-phone\{display:none!important\}/, 'cards are not printed');
+  assert.match(js, /ΤΡΕΧΟΥΣΑ|Τρέχουσα απόφαση/); assert.doesNotMatch(js, /[«»]/);
+  const app = read('public/js/app.js'); assert.match(app, /scjump/); assert.match(read('public/css/app.css'), /\.scjump/);
+});
