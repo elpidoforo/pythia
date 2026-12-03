@@ -140,7 +140,40 @@
     nav.querySelectorAll('.nav').forEach((a, i) => a.style.setProperty('--i', i % 25));
     nav.querySelectorAll('.gh').forEach((a, i) => a.style.setProperty('--i', i * 3));
     if (!M.opened) { M.opened = true; if (!reduced()) { nav.classList.add('mm-open'); setTimeout(() => nav.classList.remove('mm-open'), 1500); } }
-    marker(); wireMenu();
+    marker(); wireMenu(); wireDrawer();
+  }
+  /* the Menu: a glass overlay of section boxes; opens from the top bar, closes on Esc, outside click or after a choice */
+  function isOpen() { const m = $('#pymenu'); return !!m && !m.hidden; }
+  function openMenu() {
+    const m = $('#pymenu'), b = $('#menubtn'); if (!m || !m.hidden) return;
+    m.hidden = false; b && b.setAttribute('aria-expanded', 'true'); document.documentElement.classList.add('py-menu');
+    const nav = $('#navs'); if (nav && !reduced()) { nav.classList.remove('mm-open'); void nav.offsetWidth; nav.classList.add('mm-open'); setTimeout(() => nav.classList.remove('mm-open'), 1500); }
+    const on = m.querySelector('.nav.on'); on && on.scrollIntoView({ block: 'nearest' });
+    const f = on || m.querySelector('a[href]'); if (f) { try { f.focus({ preventScroll: true }); } catch { /* */ } }
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab' || !isOpen()) return;
+    const m = $('#pymenu'); const L = [...m.querySelectorAll('a[href],button,input')].filter((x) => !x.disabled && x.getClientRects().length);
+    if (!L.length) return; const a = L[0], z = L[L.length - 1];
+    if (!m.contains(document.activeElement)) { e.preventDefault(); a.focus(); }
+    else if (e.shiftKey && document.activeElement === a) { e.preventDefault(); z.focus(); }
+    else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); }
+  });
+  function closeMenu() {
+    const m = $('#pymenu'), b = $('#menubtn'); document.documentElement.classList.remove('py-menu'); if (!m || m.hidden) { b && b.setAttribute('aria-expanded', 'false'); return; }
+    m.hidden = true; b && b.setAttribute('aria-expanded', 'false'); document.documentElement.classList.remove('py-menu');
+  }
+  let drawerWired = false;
+  function wireDrawer() {
+    if (drawerWired) return; drawerWired = true;
+    document.addEventListener('click', (e) => {
+      const t = e.target; if (!t.closest) return;
+      if (t.closest('#menubtn')) { isOpen() ? closeMenu() : openMenu(); return; }
+      if (t.closest('#pymenubg')) { closeMenu(); return; }
+      if (t.closest('#pymenu a.nav')) closeMenu();
+    });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && isOpen()) { closeMenu(); const b = $('#menubtn'); b && b.focus(); } });
+    addEventListener('hashchange', closeMenu);
   }
 
   /* live badge on the agents entry */
@@ -189,7 +222,7 @@
     return `<section class="fbox gc-${esc(c.gcol[g] || 'blue')}${pinned ? ' pinned' : ''}${folded ? ' c' : ''}" data-g="${esc(g)}" style="--i:${i}"><header class="fb-h" tabindex="0" role="group" aria-label="${esc(gl + ': ' + q)}" title="${esc(s('fb_drag'))}"><span class="fb-dot"></span><div class="fb-t"><b>${esc(gl)}</b><small>${esc(q)}</small></div><button class="fb-b fb-fold" type="button" aria-expanded="${!folded}" aria-label="${esc(s(folded ? 'fb_unfold' : 'fb_fold'))}" title="${esc(s(folded ? 'fb_unfold' : 'fb_fold'))}">${chev}</button><button class="fb-b fb-pin" type="button" aria-pressed="${pinned}" aria-label="${esc(s(pinned ? 'fb_unpin' : 'fb_pin'))}" title="${esc(s(pinned ? 'fb_unpin' : 'fb_pin'))}">${pinSvg}</button></header><ul class="fb-l">${list}</ul></section>`;
   }
   const slot = () => {
-    const x0 = innerWidth > 1100 ? 256 : 84, w = 198, cols = Math.max(1, Math.floor((innerWidth - x0 - 8) / w));
+    const x0 = 16, w = 198, cols = Math.max(1, Math.floor((innerWidth - x0 - 8) / w));
     const used = Object.values(st.pins);
     for (let r = 0; r < 6; r++) for (let c = 0; c < cols; c++) { const x = x0 + c * w, y = innerHeight - 50 - r * 46; if (!used.some(p => Math.abs(p.x - x) < 24 && Math.abs(p.y - y) < 20)) return { x, y }; }
     return { x: x0, y: innerHeight - 50 };
@@ -273,5 +306,5 @@
     if (!window.PYM._boxes) { window.PYM._boxes = true; wireBoxes(); }
   }
 
-  window.PYM = { icon, hint, question, orbOf, after, resetFloat, settle() { M.settle && requestAnimationFrame(M.settle); }, ctx: null, s };
+  window.PYM = { openMenu, closeMenu, isOpen, icon, hint, question, orbOf, after, resetFloat, settle() { M.settle && requestAnimationFrame(M.settle); }, ctx: null, s };
 })();

@@ -136,12 +136,7 @@
 .hero-cv>*:not(canvas){max-width:100%}
 
 /* rail (narrow) mode: icons only */
-@media(max-width:1100px){
-  .side .nav .nt,.side .nav .live{display:none}
-  .nav .ic{opacity:.9}
-  .nav{justify-content:center}
-  .gh .gt small{display:none}
-}
+
 @media(max-width:760px){.legendbtn span{display:none}.fboxes{grid-template-columns:1fr}}
 
 @media(prefers-reduced-motion:reduce){

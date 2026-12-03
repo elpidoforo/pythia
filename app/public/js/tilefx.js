@@ -27,7 +27,7 @@
   if ('IntersectionObserver' in window) io = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('tfx-off', !e.isIntersecting)), { rootMargin: '40px' });
 
   function decorate(root) {
-    (root || document).querySelectorAll('.fb-l a[href^="#/"]').forEach((a) => {
+    (root || document).querySelectorAll('.fb-l a[href^="#/"], .hm-tile[href^="#/"]').forEach((a) => {
       if (a.querySelector('.tfx')) return;
       const k = a.getAttribute('href').slice(2).split(/[/?]/)[0], m = motif(k);
       const s = document.createElement('span'); s.className = 'tfx tfx-' + m; s.dataset.fx = k; s.setAttribute('aria-hidden', 'true'); s.innerHTML = M[m];
@@ -41,8 +41,56 @@
     decorate();
     new MutationObserver(queue).observe(document.getElementById('app') || document.body, { childList: true, subtree: true });
     // cursor light on tool rows: sets --tx/--ty so the glow follows the pointer
-    document.addEventListener('pointermove', (e) => { const a = e.target.closest && e.target.closest('.fb-l a'); if (!a) return; const r = a.getBoundingClientRect(); a.style.setProperty('--tx', (e.clientX - r.left) + 'px'); a.style.setProperty('--ty', (e.clientY - r.top) + 'px'); }, { passive: true });
+    document.addEventListener('pointermove', (e) => { const a = e.target.closest && e.target.closest('.fb-l a, .hm-tile'); if (!a) return; const r = a.getBoundingClientRect(); a.style.setProperty('--tx', (e.clientX - r.left) + 'px'); a.style.setProperty('--ty', (e.clientY - r.top) + 'px'); }, { passive: true });
   }
-  window.PYTFX = { decorate, motif, MAP };
+
+  /* Home hero: source cards on the left, an animated core in the middle, output cards on the right, flow lines and particles between them.
+     Cards are real DOM (they carry the real counts); this canvas draws only the decoration behind and between them. Nothing drawn here is data. */
+  function hero(stage, o) {
+    const cv = stage.querySelector('canvas.hm-cv'); if (!cv) return null;
+    const ctx = cv.getContext('2d'), reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const n = Math.max(40, Math.min(240, (o && o.dots) || 120)), word = (o && o.word) || 'PYTHIA';
+    const dots = Array.from({ length: n }, (_, i) => ({ a: (i * 2.399963) % 6.283, r: 0.15 + 0.85 * (((i * 7919) % 1000) / 1000), v: 0.25 + ((i * 31) % 10) / 20, c: i % 5 }));
+    const COL = ['#5df0d2', '#6ea8ff', '#a78bfa', '#f2b84b', '#5be08a'];
+    let W = 0, H = 0, raf = 0, vis = true, t0 = performance.now(), parts = [], lines = [], core = { x: 0, y: 0, r: 0 }, narrow = false;
+    const dpr = Math.min(2, devicePixelRatio || 1);
+    const measure = () => {
+      const sr = stage.getBoundingClientRect(); W = sr.width; H = sr.height; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px';
+      narrow = W < 860; const ce = stage.querySelector('.hm-core'); if (!ce) return; const cr = ce.getBoundingClientRect();
+      core = { x: cr.left - sr.left + cr.width / 2, y: cr.top - sr.top + cr.height / 2, r: Math.min(cr.width, cr.height) / 2 };
+      lines = [];
+      if (!narrow) {
+        stage.querySelectorAll('.hm-src').forEach((el, i) => { const r = el.getBoundingClientRect(); lines.push({ x0: r.right - sr.left, y0: r.top - sr.top + r.height / 2, x1: core.x - core.r * 0.86, y1: core.y + (i - 1) * core.r * 0.16, c: COL[i % 3], k: 'in' }); });
+        stage.querySelectorAll('.hm-out').forEach((el, i, all) => { const r = el.getBoundingClientRect(); lines.push({ x0: core.x + core.r * 0.86, y0: core.y + (i - (all.length - 1) / 2) * core.r * 0.14, x1: r.left - sr.left, y1: r.top - sr.top + r.height / 2, c: COL[(i + 2) % 5], k: 'out' }); });
+      }
+      parts = []; lines.forEach((l, i) => { for (let j = 0; j < 4; j++) parts.push({ l: i, p: (j / 4 + i * 0.13) % 1, v: 0.0022 + ((i * 7 + j) % 5) * 0.0004 }); });
+    };
+    const bez = (l, u) => { const m = (l.x0 + l.x1) / 2, a = 1 - u; return [a * a * a * l.x0 + 3 * a * a * u * m + 3 * a * u * u * m + u * u * u * l.x1, a * a * a * l.y0 + 3 * a * a * u * l.y0 + 3 * a * u * u * l.y1 + u * u * u * l.y1]; };
+    const glow = (x, y, r, c, a) => { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, c + Math.round(a * 255).toString(16).padStart(2, '0')); g.addColorStop(1, c + '00'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); };
+    function frame(now) {
+      const t = reduce() ? 4 : (now - t0) / 1000; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H); const R = core.r; if (!R) return;
+      glow(core.x, core.y, R * 1.5, '#5df0d2', 0.16 + 0.04 * Math.sin(t * 1.3));
+      lines.forEach((l) => { ctx.beginPath(); ctx.moveTo(l.x0, l.y0); ctx.bezierCurveTo((l.x0 + l.x1) / 2, l.y0, (l.x0 + l.x1) / 2, l.y1, l.x1, l.y1); ctx.strokeStyle = l.c + '33'; ctx.lineWidth = 1.2; ctx.stroke(); });
+      ctx.globalCompositeOperation = 'lighter';
+      parts.forEach((q) => { if (!reduce()) { q.p += q.v; if (q.p > 1) q.p -= 1; } const l = lines[q.l], [x, y] = bez(l, q.p); glow(x, y, 7, l.c, Math.min(1, Math.sin(q.p * Math.PI) * 1.6) * 0.9); });
+      // three tilted rings with a bead each
+      [[1.0, 0.34, 0.3, 0], [0.82, 0.5, -0.5, 2], [1.18, 0.22, 0.9, 4]].forEach(([k, sq, rot, ci], i) => { ctx.save(); ctx.translate(core.x, core.y); ctx.rotate(rot + t * (0.07 + i * 0.03) * (i % 2 ? -1 : 1)); ctx.beginPath(); ctx.ellipse(0, 0, R * k, R * k * sq, 0, 0, 7); ctx.strokeStyle = COL[ci] + '55'; ctx.lineWidth = 1.2; ctx.stroke(); const a = t * (0.6 + i * 0.25); glow(Math.cos(a) * R * k, Math.sin(a) * R * k * sq, 8, COL[ci], 0.95); ctx.restore(); });
+      // vortex of record dots: spiral inward, brighter near the centre
+      dots.forEach((d) => { const u = reduce() ? d.r : (d.r - ((t * 0.05 * d.v) % 1) + 1) % 1, rr = R * 0.9 * u, an = d.a + (1 - u) * 5 + t * 0.35; const x = core.x + Math.cos(an) * rr, y = core.y + Math.sin(an) * rr * 0.62; ctx.globalAlpha = 0.25 + 0.7 * (1 - u); ctx.fillStyle = COL[d.c]; ctx.fillRect(x - 1, y - 1, 2.2, 2.2); });
+      ctx.globalAlpha = 1; glow(core.x, core.y, R * 0.34, '#ffffff', 0.5); glow(core.x, core.y, R * 0.22, '#5df0d2', 0.9); ctx.globalCompositeOperation = 'source-over';
+      // arc lettering above the core
+      ctx.save(); ctx.translate(core.x, core.y); ctx.font = `700 ${Math.max(11, Math.round(R * 0.13))}px Montserrat, Inter, sans-serif`; ctx.fillStyle = 'rgba(220,235,245,.82)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const span = 0.2 * word.length, rad = R * 1.12; [...word].forEach((ch, i) => { const a = -Math.PI / 2 - span / 2 + (i + 0.5) * (span / word.length); ctx.save(); ctx.rotate(a + Math.PI / 2); ctx.translate(0, -rad); ctx.fillText(ch, 0, 0); ctx.restore(); }); ctx.restore();
+    }
+    const loop = (now) => { raf = 0; if (!stage.isConnected) return off(); frame(now); if (vis && !reduce() && !document.hidden) raf = requestAnimationFrame(loop); };
+    const kick = () => { if (!raf && stage.isConnected) raf = requestAnimationFrame(loop); };
+    const ro = new ResizeObserver(() => { measure(); kick(); frame(performance.now()); }); ro.observe(stage);
+    const io = new IntersectionObserver((es) => { vis = es[0].isIntersecting; if (vis) kick(); }); io.observe(stage);
+    document.addEventListener('visibilitychange', kick);
+    const off = () => { ro.disconnect(); io.disconnect(); document.removeEventListener('visibilitychange', kick); cancelAnimationFrame(raf); };
+    measure(); kick();
+    return { destroy: off, redraw() { measure(); kick(); } };
+  }
+  window.PYTFX = { decorate, motif, MAP, hero };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

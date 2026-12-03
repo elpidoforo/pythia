@@ -1,0 +1,13 @@
+/* Cinematic Home hero (hero.js). The WebGL layer sits under the DOM cards; cards stay the source of every number. */
+.hm-hero.hm-gl{min-height:clamp(520px,62vh,620px);background:radial-gradient(ellipse at 50% 55%,rgba(93,240,210,.10),transparent 58%),radial-gradient(ellipse at 50% 100%,rgba(167,139,250,.10),transparent 60%),linear-gradient(180deg,#070d1a,#050a14)}
+.hm-glc{position:absolute;inset:0;pointer-events:none}
+.hm-hero.hm-gl .hm-cv{z-index:0}
+.hm-hero.hm-gl .hm-core{width:100%;aspect-ratio:auto;height:clamp(380px,50vh,500px)}
+.hm-hero.hm-gl .hm-core img{width:11%;opacity:.9;margin-top:-4%}
+.hm-hero.hm-gl .hm-card{backdrop-filter:blur(6px);background:linear-gradient(180deg,rgba(14,22,38,.72),rgba(8,14,26,.78));transition:transform .25s,box-shadow .25s,opacity .6s}
+.hm-hero.hm-pre .hm-card,.hm-hero.hm-pre .hm-cap,.hm-hero.hm-pre .hm-note{opacity:0}
+.hm-hero.hm-gl .hm-card{animation:hmin .8s .9s both cubic-bezier(.2,.8,.2,1)}
+.hm-hero.hm-gl .hm-r .hm-card{animation-delay:1.5s}
+@keyframes hmin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (max-width:860px){.hm-hero.hm-gl{min-height:0}.hm-hero.hm-gl .hm-core{height:min(62vw,300px)}}
+@media (prefers-reduced-motion:reduce){.hm-hero.hm-gl .hm-card{animation:none}}

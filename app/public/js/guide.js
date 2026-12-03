@@ -31,6 +31,7 @@
     fq1: ['What was confusing?', 'Τι ήταν μπερδεμένο;'], fq2: ['What is missing?', 'Τι λείπει;'], fq3: ['How useful was this, from 1 to 5?', 'Πόσο χρήσιμο ήταν, από 1 έως 5;'],
     thanks: ['Thank you. Your feedback is saved for the platform owner. Free text is stored as typed, so please do not type personal details.', 'Ευχαριστούμε. Τα σχόλιά σας αποθηκεύτηκαν για τον ιδιοκτήτη της πλατφόρμας. Το ελεύθερο κείμενο αποθηκεύεται όπως γράφτηκε, γι αυτό μην πληκτρολογείτε προσωπικά στοιχεία.'],
     skipq: ['Skip', 'Παράλειψη'], saved: ['Saved', 'Αποθηκεύτηκε'], done: ['That was the main flow. May I ask three short questions about it?', 'Αυτή ήταν η κύρια ροή. Μπορώ να σας κάνω τρεις σύντομες ερωτήσεις;'],
+    bub: ['Hello, I am Pythia Guide. Want a 1-minute tour?', 'Γεια σας, είμαι ο Pythia Guide. Θέλετε μια περιήγηση ενός λεπτού;'], bubStart: ['Start tour', 'Ξεκινήστε'], bubLater: ['Later', 'Αργότερα'],
     yes: ['Yes', 'Ναι'], handle: ['Guide', 'Οδηγός'],
     fberr: ['That could not be saved just now. The guide service is busy or offline. Try again later.', 'Δεν ήταν δυνατή η αποθήκευση αυτή τη στιγμή. Η υπηρεσία του οδηγού είναι απασχολημένη ή εκτός σύνδεσης. Δοκιμάστε ξανά αργότερα.'],
     voiceN: ['Voice: natural', 'Φωνή: φυσική'], voiceB: ['Voice: browser', 'Φωνή: προγράμματος περιήγησης'], tapPlay: ['Tap anywhere to hear the voice.', 'Πατήστε οπουδήποτε για να ακούσετε τη φωνή.'],
@@ -47,7 +48,7 @@
   const ROLE_STAGES = { director: ['brief', 'scouting', 'forecast', 'decisionpack'], coach: ['scouting', 'decisionpack', 'brief'], scout: ['scouting', 'brief'], other: ['brief', 'scouting', 'forecast', 'decisionpack'] };
 
   const st = { role: ls.get('pyg_role') || '', mute: ls.get('pyg_mute') === '1', sid: null, open: false, tour: null, ti: 0, explainOpens: 0, fb: null, stuckSent: {}, guides: null, rec: null, listening: false };
-  let root, cap, body, dot, waitT, speakTok = 0, audio = null, curRes = null;
+  let root, cap, body, dot, waitT, bubT, speakTok = 0, audio = null, curRes = null;
 
   /* ---------- API (defensive: worker C may be absent) ---------- */
   async function call(path, bodyObj) {
@@ -175,10 +176,12 @@
       <form class="pyg-ask" id="pyg-ask" autocomplete="off"><input id="pyg-q" type="text" maxlength="400"><button type="button" class="pyg-ib" id="pyg-talk"></button><button type="submit" class="pyg-send" id="pyg-send"></button></form>
       <footer class="pyg-f"><button type="button" class="pyg-lk" id="pyg-fb"></button><button type="button" class="pyg-lk" id="pyg-rep"></button></footer>
     </section>`;
+    const bub = document.createElement('div'); bub.className = 'pyg-bubble'; bub.id = 'pyg-bubble'; bub.hidden = true; bub.setAttribute('role', 'group'); bub.innerHTML = '<p id="pyg-bubt"></p><div class="pyg-bubb"><button type="button" class="pyg-b pri" id="pyg-bubgo"></button><button type="button" class="pyg-b" id="pyg-bubno"></button></div>'; root.insertBefore(bub, root.firstChild);
     document.body.appendChild(root);
     dot = document.createElement('div'); dot.className = 'pyg-dot'; dot.id = 'pyg-dot'; dot.hidden = true; dot.setAttribute('aria-hidden', 'true'); dot.innerHTML = '<i></i>'; document.body.appendChild(dot);
     cap = $('#pyg-cap'); body = $('#pyg-body');
     $('#pyg-fab').onclick = () => (st.open ? close() : open());
+    $('#pyg-bubgo').onclick = () => { hideBubble(); open(); startTour(); }; $('#pyg-bubno').onclick = () => { hideBubble(); ls.set('pyg_seen', '1'); };
     $('#pyg-min').onclick = () => close(); $('#pyg-handle').onclick = () => close();
     root.addEventListener('pointerdown', () => { st.touched = true; }, true); root.addEventListener('keydown', () => { st.touched = true; }, true);
     $('#pyg-mute').onclick = () => { st.mute = !st.mute; ls.set('pyg_mute', st.mute ? '1' : '0'); if (st.mute) stopVoice(); labels(); live(); };
@@ -200,18 +203,22 @@
     const m = $('#pyg-mute'); m.textContent = st.mute ? tx('unmute') : tx('mute'); m.setAttribute('aria-pressed', String(st.mute)); m.classList.add('pyg-txt');
     $('#pyg-q').placeholder = tx('ph'); $('#pyg-q').setAttribute('aria-label', tx('ask')); $('#pyg-send').textContent = tx('send');
     const t = $('#pyg-talk'); t.textContent = st.listening ? tx('listening') : tx('talk'); t.setAttribute('aria-label', tx('talk')); t.classList.add('pyg-txt');
+    { const bt = $('#pyg-bubt'); if (bt) { bt.textContent = tx('bub'); $('#pyg-bubgo').textContent = tx('bubStart'); $('#pyg-bubno').textContent = tx('bubLater'); } }
     $('#pyg-fb').textContent = tx('fb'); $('#pyg-rep').textContent = tx('report');
   }
   function btns(list) { body.innerHTML = list.map((b, i) => `<button type="button" class="pyg-b ${b.cls || ''}" data-i="${i}">${esc(b.label)}</button>`).join(''); body.querySelectorAll('.pyg-b').forEach(el => el.onclick = () => list[+el.dataset.i].on()); }
   function pad() { if (!root) return; const h = st.open && matchMedia('(max-width:720px)').matches ? $('#pyg-panel').offsetHeight : 0; document.documentElement.style.setProperty('--pyg-pad', h + 'px'); document.body.classList.toggle('pyg-open', st.open); }
+  const isLap = () => { try { return matchMedia('(min-width:900px)').matches; } catch { return false; } };
   const isPhone = () => { try { return matchMedia('(max-width:720px)').matches; } catch { return false; } };
   function voiceOn() { return !st.mute && (st.voice === 'natural' || 'speechSynthesis' in window); }
   function live() { if (cap) cap.setAttribute('aria-live', voiceOn() ? 'off' : 'polite'); } // the voice reads the caption; do not announce it twice
-  function open(focus = true) { build(); st.open = true; $('#pyg-panel').hidden = false; $('#pyg-fab').setAttribute('aria-expanded', 'true'); root.classList.add('is-open'); pad(); live(); if (focus) { const f = $('#pyg-panel').querySelector('.pyg-b, #pyg-q, #pyg-min'); if (f) try { f.focus({ preventScroll: true }); } catch { /* */ } } }
+  function hideBubble() { clearTimeout(bubT); const b = $('#pyg-bubble'); if (b) b.hidden = true; }
+  function open(focus = true) { build(); hideBubble(); st.open = true; $('#pyg-panel').hidden = false; $('#pyg-fab').setAttribute('aria-expanded', 'true'); root.classList.add('is-open'); pad(); live(); if (focus) { const f = $('#pyg-panel').querySelector('.pyg-b, #pyg-q, #pyg-min'); if (f) try { f.focus({ preventScroll: true }); } catch { /* */ } } }
   function close(focusFab = true) { if (!root) return; const had = root.contains(document.activeElement); st.open = false; stopVoice(); $('#pyg-panel').hidden = true; $('#pyg-fab').setAttribute('aria-expanded', 'false'); root.classList.remove('is-open'); pad(); ls.set('pyg_seen', '1'); if (focusFab && had) try { $('#pyg-fab').focus({ preventScroll: true }); } catch { /* */ } }
 
   /* ---------- scripted opening ---------- */
   async function intro() {
+    if (isLap()) { build(); const b = $('#pyg-bubble'); const show = () => { if (document.getElementById('welcome')) { bubT = setTimeout(show, 500); return; } if (st.open) return; b.hidden = false; speak(tx('bub')); bubT = setTimeout(() => { b.hidden = true; ls.set('pyg_seen', '1'); }, 10000); }; show(); return; } // the first-visit welcome window comes first
     open(false); const g = say(tx('greet')); roleStep(); await g;
     if (!isPhone()) setTimeout(() => { if (!st.touched && st.open && !st.fb && !st.tour) close(false); }, 12000); // desktop: fold to the small button so the page stays uncovered
   }
@@ -245,8 +252,9 @@
     return steps;
   }
   async function startTour() { st.tour = await buildSteps(); st.ti = 0; runStep(); }
-  function stopTour(finished) { st.tour = null; hideDot(); clearTimeout(waitT); if (finished) { say(tx('done')); btns([{ label: tx('yes'), cls: 'pri', on: startFeedback }, { label: tx('skip'), on: () => { cap.textContent = tx('scripted'); body.innerHTML = ''; } }]); } else { cap.textContent = tx('scripted'); body.innerHTML = ''; } }
+  function stopTour(finished) { st.tour = null; if (root) root.classList.remove('pyg-tour', 'is-right'); hideDot(); try { window.PYM && window.PYM.closeMenu(); } catch { /* */ } clearTimeout(waitT); if (finished) { say(tx('done')); btns([{ label: tx('yes'), cls: 'pri', on: startFeedback }, { label: tx('skip'), on: () => { cap.textContent = tx('scripted'); body.innerHTML = ''; } }]); } else { cap.textContent = tx('scripted'); body.innerHTML = ''; } }
   function runStep() {
+    if (root && isLap()) root.classList.add('pyg-tour');
     const s = st.tour && st.tour[st.ti]; if (!s) return stopTour(true);
     say(s.say + ' ' + tx('click'));
     btns([{ label: tx('next'), on: advance }, { label: tx('stop'), on: () => stopTour(false) }]);
@@ -255,16 +263,22 @@
   function advance() { if (!st.tour) return; st.ti++; hideDot(); runStep(); }
   function target(s) { let el = null; try { el = document.querySelector(s.sel); } catch { /* bad selector */ } if (!el || !el.getClientRects().length) { try { el = document.querySelector(`#navs a[href="#/${s.route}"]`); } catch { el = null; } } return el; }
   function seek(s, n) {
-    clearTimeout(waitT); const el = target(s);
+    clearTimeout(waitT); try { if (s.nav || /^#navs/.test(s.sel)) window.PYM && window.PYM.openMenu(); else window.PYM && window.PYM.closeMenu && window.PYM.closeMenu(); } catch { /* */ } const el = target(s);
     if (!el) { if (n < 12) waitT = setTimeout(() => seek(s, n + 1), 500); return; }
-    try { el.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' }); } catch { /* */ }
+    if (!st.cur || st.cur.s !== s) { try { el.scrollIntoView({ block: 'nearest', behavior: reduced() ? 'auto' : 'smooth' }); } catch { /* */ } }
     st.cur = { s, el }; place(); setTimeout(place, 350);
     const onClick = () => { el.removeEventListener('click', onClick, true); setTimeout(() => { if (st.tour && st.tour[st.ti] === s) advance(); }, 150); };
     el.addEventListener('click', onClick, true);
   }
-  function place() { if (!st.cur || !dot) return; const el = st.cur.el; if (!document.contains(el)) { st.cur.el = target(st.cur.s); if (!st.cur.el) return; } const r = st.cur.el.getBoundingClientRect(); if (!r.width && !r.height) return; dot.hidden = false; dot.style.transform = `translate(${Math.round(r.left + Math.min(r.width, 60) / 2 - 11)}px,${Math.round(r.top + r.height / 2 - 11)}px)`; }
+  function dodge() { if (!root || !st.cur || !root.classList.contains('pyg-tour') || !st.open) return; const pn = $('#pyg-panel'); const t = st.cur.el.getBoundingClientRect(); root.classList.remove('is-right'); let r = pn.getBoundingClientRect(); const hit = (a) => !(t.right < a.left - 8 || t.left > a.right + 8 || t.bottom < a.top - 8 || t.top > a.bottom + 8); if (hit(r)) { root.classList.add('is-right'); r = pn.getBoundingClientRect(); if (hit(r)) root.classList.remove('is-right'); } }
+  function place() { dodge(); if (!st.cur || !dot) return; const el = st.cur.el; if (!document.contains(el)) { st.cur.el = target(st.cur.s); if (!st.cur.el) return; } const r = st.cur.el.getBoundingClientRect(); if (!r.width && !r.height) return; dot.hidden = false; dot.style.transform = `translate(${Math.round(r.left + Math.min(r.width, 60) / 2 - 11)}px,${Math.round(r.top + r.height / 2 - 11)}px)`; }
   function hideDot() { if (dot) dot.hidden = true; st.cur = null; }
-  addEventListener('resize', () => { place(); pad(); }); addEventListener('scroll', () => place(), true);
+  let raf = 0, still = 0;
+  const follow = () => { if (!st.cur || !dot) return; dot.classList.add('is-follow'); clearTimeout(still); still = setTimeout(() => dot && dot.classList.remove('is-follow'), 160); if (raf) return; raf = requestAnimationFrame(() => { raf = 0; place(); }); };
+  addEventListener('resize', () => { follow(); pad(); }); addEventListener('scroll', follow, true);
+  // The page scrolls inside .main, which a fixed panel sits outside of: wheel over the guide hands the scroll on to the page once the panel itself has nothing left to scroll.
+  const fwd = (e) => { if (e.ctrlKey || !e.deltaY) return; const pn = e.target.closest && e.target.closest('.pyg-panel'); if (pn && pn.scrollHeight > pn.clientHeight + 1) { const top = pn.scrollTop <= 0 && e.deltaY < 0, bot = pn.scrollTop + pn.clientHeight >= pn.scrollHeight - 1 && e.deltaY > 0; if (!top && !bot) return; } const m = document.querySelector('.py-menu #pymenu .pymenu-in') || document.getElementById('main'); if (m) { m.scrollBy({ top: e.deltaY, behavior: 'auto' }); e.preventDefault(); } };
+  document.addEventListener('wheel', (e) => { if (e.target.closest && e.target.closest('#pyg')) fwd(e); }, { passive: false });
   addEventListener('hashchange', () => { setTimeout(place, 250); if (st.tour) { const s = st.tour[st.ti]; if (s && s.nav && route() === s.route) { setTimeout(() => { if (st.tour && st.tour[st.ti] === s) advance(); }, 200); } else if (s) seek(s, 0); } });
 
   /* ---------- questions ---------- */

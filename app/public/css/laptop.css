@@ -1,0 +1,105 @@
+/* Pythia laptop layer. Loaded LAST. Gives every page a centred reading canvas, one page-header pattern, calmer cards, readable tables and forms,
+   and steady vertical navigation (scroll margins, thin scrollbars, back-to-top). Dark-glass identity unchanged; no colours are invented here,
+   it reuses the tokens from screens.css. Screen only: print keeps its own rules. Native select / number / checkbox appearance belongs to ui.css. */
+@media screen {
+
+/* ---- the canvas: full width shell, centred content column ---- */
+#main { scroll-padding-top: 92px; overscroll-behavior-y: auto; outline: none; }
+#page { width: 100%; max-width: 1320px; margin-inline: auto; padding: 4px 32px 88px; gap: 20px; box-sizing: border-box; }
+@media (min-width: 1760px) { #page { max-width: 1440px; } }
+@media (max-width: 1100px) { #page { padding: 4px 20px 80px; } }
+@media (max-width: 720px) { #page { padding: 2px 12px 96px; gap: 14px; } }
+#page [id] { scroll-margin-top: 96px; }
+
+/* ---- thin, calm scrollbars everywhere (page and inner lists) ---- */
+* { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .24) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .20); border-radius: 99px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: rgba(52, 211, 181, .45); background-clip: padding-box; border: 2px solid transparent; }
+
+/* ---- one page header: title, one-line subtitle, actions on the right ---- */
+#page > .top { align-items: flex-end; padding: 26px 0 18px; border-bottom: 1px solid rgba(255, 255, 255, .08); position: relative; flex-wrap: wrap; row-gap: 10px; }
+#page > .top::after { content: ""; position: absolute; left: 0; bottom: -1px; width: 96px; height: 2px; background: linear-gradient(90deg, var(--teal), transparent); border-radius: 2px; }
+#page > .top h1 { font-size: 32px; line-height: 1.15; letter-spacing: -.01em; font-weight: 700; outline: none; }
+#page > .top .sub { font-size: 15px; line-height: 1.55; color: #A9B7CB; max-width: 82ch; margin-top: 8px; }
+#page > .top > :last-child:not(:first-child) { flex: 0 0 auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+#page > .pyx { margin: 4px 0 2px; }
+#page h2.sec, #page .sec { font-size: 19px; margin: 10px 0 4px; letter-spacing: -.005em; }
+#page .secsub { font-size: 14px; color: #A9B7CB; margin: 0 0 14px; max-width: 80ch; }
+
+/* ---- cards: one radius, one padding, one hover ---- */
+#page .card { padding: 20px 22px; border-radius: 18px; border: 1px solid rgba(255, 255, 255, .10);
+  background: linear-gradient(180deg, rgba(255, 255, 255, .058), rgba(255, 255, 255, .026)); box-shadow: 0 14px 40px rgba(0, 0, 0, .22);
+  transition: border-color .2s ease, box-shadow .2s ease; min-width: 0; }
+#page .card:hover { border-color: rgba(52, 211, 181, .30); }
+#page .card.kpi, #page .kpi.card { padding: 16px 20px; }
+#page .card .card { box-shadow: none; background: rgba(255, 255, 255, .035); padding: 14px 16px; border-radius: 14px; }
+#page .card h3 { font-size: 16px; font-weight: 650; margin: 0 0 12px; letter-spacing: -.003em; }
+#page .card > p, #page .card .small, #page .card small { line-height: 1.55; }
+#page .row { gap: 20px; align-items: stretch; }
+#page .row > .card { flex: 1 1 0; }
+
+/* ---- readable secondary text, and no micro type ---- */
+#page .mut, #page .sub { color: #A9B7CB; }
+#page .small, #page small { font-size: 12.5px; }
+#page .pill, #page .syn, #page .tag, #page .chip { font-size: 12px; }
+#page .pill { max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+#page th { font-size: 12px; }
+#page [style*="font-size:9px"], #page [style*="font-size:10px"], #page [style*="font-size:11px"] { font-size: 12px !important; }
+#page [style*="font-size: 9px"], #page [style*="font-size: 10px"], #page [style*="font-size: 11px"] { font-size: 12px !important; }
+
+/* ---- banners, warnings and errors: same box, easy to read ---- */
+#page .banner, #page .warn, #page .err { padding: 13px 18px; border-radius: 14px; font-size: 13.5px; line-height: 1.6; max-width: 100%; }
+
+/* ---- forms: a labelled grid, not one cramped wrapping row ---- */
+#page .form { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px 18px; align-items: end; }
+#page .form label { font-size: 12.5px; color: #B6C3D6; gap: 6px; line-height: 1.35; min-width: 0; }
+#page .form label > input:not([type="checkbox"]):not([type="radio"]), #page .form label > select, #page .form label > textarea { width: 100%; min-width: 0; }
+#page .form > button, #page .form > .btn, #page .form > a.btn { justify-self: start; align-self: end; }
+#page .form > label:has(> input[type="checkbox"]), #page .form > label:has(> input[type="radio"]) { flex-direction: row; align-items: center; gap: 10px; align-self: end; padding-bottom: 8px; }
+#page .form > .grow, #page .form > .wide, #page .form > textarea { grid-column: 1 / -1; }
+#page input, #page select, #page textarea { font-size: 14px; }
+#page textarea { min-height: 84px; line-height: 1.5; }
+#page .btn, #page button.btn { padding: 10px 18px; font-size: 13.5px; border-radius: 12px; cursor: pointer; border: 0; transition: transform .15s ease, filter .15s ease; }
+#page .btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+#page .btn.ghost { border: 1px solid var(--line); }
+#page .btn.ghost:hover { border-color: rgba(52, 211, 181, .5); }
+#page button:focus-visible, #page a:focus-visible, #page .btn:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+
+/* ---- tables: comfortable rows, zebra, hover, numbers aligned, scroll inside a wrapper ---- */
+#page :not(.dp-sheet) > table { border-collapse: separate; border-spacing: 0; font-size: 14px; }
+#page :not(.dp-sheet) > table th { padding: 12px 14px; text-align: left; color: #A9B7CB; font-weight: 650; letter-spacing: .05em;
+  background: rgba(12, 19, 32, .92); border-bottom: 1px solid rgba(255, 255, 255, .12); white-space: normal; vertical-align: bottom; }
+#page :not(.dp-sheet) > table td { padding: 12px 14px; border-bottom: 1px solid rgba(255, 255, 255, .06); vertical-align: top; line-height: 1.5; }
+#page :not(.dp-sheet) > table tbody tr:nth-child(even) td { background: rgba(255, 255, 255, .022); }
+#page :not(.dp-sheet) > table tbody tr:hover td { background: rgba(52, 211, 181, .075); }
+#page table td.num, #page table th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lt-wrap { max-width: 100%; overflow-x: auto; border-radius: 12px; }
+.lt-wrap.lt-tall { max-height: 70vh; overflow-y: auto; }
+.lt-wrap.lt-tall > table th { position: sticky; top: 0; z-index: 2; }
+
+/* ---- inner list panels: tall enough to be useful, they chain to the page when they reach their end ---- */
+#page .ct-list, #page .rt-scroll, #page .ta-card-scroll, #page .tb-lane { max-height: min(74vh, 780px) !important; overscroll-behavior-y: auto; }
+#page [style*="overflow:auto"][style*="max-height"], #page [style*="overflow: auto"][style*="max-height"] { max-height: min(74vh, 780px) !important; overscroll-behavior-y: auto; }
+
+/* ---- empty states ---- */
+#page .empty, #page .nodata { padding: 28px 22px; text-align: center; color: #A9B7CB; border: 1px dashed rgba(255, 255, 255, .16); border-radius: 16px; }
+
+/* ---- back to top ---- */
+#lt-top { position: fixed; right: 26px; bottom: 96px; z-index: 40; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center;
+  border: 1px solid var(--line); background: rgba(10, 16, 28, .86); color: var(--text); cursor: pointer; backdrop-filter: blur(14px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .4); opacity: 0; transform: translateY(10px); pointer-events: none; transition: opacity .22s ease, transform .22s ease, border-color .2s ease; }
+#lt-top.on { opacity: 1; transform: none; pointer-events: auto; }
+#lt-top:hover { border-color: var(--teal); color: var(--teal); }
+#lt-top:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+#lt-top svg { width: 18px; height: 18px; }
+@media (max-width: 720px) { #lt-top { right: 14px; bottom: 84px; } }
+@media (prefers-reduced-motion: reduce) { #lt-top, #page .card, #page .btn { transition: none; } }
+}
+
+@media print { #lt-top { display: none !important; } }
+
+#page h1:focus, #page h2:focus { outline: none; }
+.floatbar .syn, .floatbar .seg button, .floatbar .tbtn { white-space: nowrap; }
+.floatbar .seg { flex: none; }

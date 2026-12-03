@@ -4,7 +4,7 @@
 .pyg-fab:focus-visible,.pyg-b:focus-visible,.pyg-ib:focus-visible,.pyg-lk:focus-visible,.pyg-send:focus-visible,#pyg-q:focus-visible,.pyg-handle:focus-visible{outline:2px solid #6aa6ff;outline-offset:2px}
 .pyg-fab-t{font-weight:600}
 #pyg.is-open .pyg-fab{display:none}
-.pyg-panel{width:340px;max-height:min(70vh,520px);overflow:auto;border-radius:16px;border:1px solid var(--line,rgba(255,255,255,.18));background:var(--panel,#121a2b);box-shadow:0 12px 40px rgba(0,0,0,.45);padding:12px;display:flex;flex-direction:column;gap:8px}
+.pyg-panel{width:320px;max-height:min(56vh,460px);overscroll-behavior:contain;overflow:auto;border-radius:16px;border:1px solid var(--line,rgba(255,255,255,.18));background:var(--panel,#121a2b);box-shadow:0 12px 40px rgba(0,0,0,.45);padding:12px;display:flex;flex-direction:column;gap:8px}
 .pyg-panel[hidden]{display:none}
 .pyg-handle{display:none;border:0;background:none;padding:4px;margin:-6px auto 0;cursor:pointer}
 .pyg-handle i{display:block;width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.35)}
@@ -29,9 +29,20 @@
 .pyg-lk{border:0;background:none;color:#9cc2ff;text-decoration:underline;cursor:pointer;font:inherit;padding:4px 0}
 .pyg-dot{position:fixed;left:0;top:0;width:22px;height:22px;z-index:70;pointer-events:none;transition:transform .6s cubic-bezier(.2,.8,.2,1)}
 .pyg-dot[hidden]{display:none}
+.pyg-dot.is-follow{transition:none}
 .pyg-dot i{display:block;width:22px;height:22px;border-radius:50%;background:#e24b4a;border:2px solid #fff;box-sizing:border-box;animation:pygp 1.2s ease-in-out infinite}
 @keyframes pygp{0%,100%{box-shadow:0 0 0 0 rgba(226,75,74,.7)}50%{box-shadow:0 0 0 12px rgba(226,75,74,0)}}
 @media (prefers-reduced-motion:reduce){.pyg-dot{transition:none}.pyg-dot i{animation:none;box-shadow:0 0 0 6px rgba(226,75,74,.35)}}
+#pyg.pyg-tour{right:auto;left:16px}
+#pyg.pyg-tour.is-right{left:auto;right:16px}
+#pyg.pyg-tour .pyg-panel{width:300px}
+.pyg-bubble{position:absolute;right:0;bottom:calc(100% + 10px);width:280px;max-width:calc(100vw - 32px);padding:10px 12px;border-radius:14px;border:1px solid var(--line,rgba(255,255,255,.18));background:var(--panel,#121a2b);box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.pyg-bubble[hidden]{display:none}
+.pyg-bubble p{margin:0 0 8px;font-weight:600;line-height:1.35}
+.pyg-bubb{display:flex;gap:6px}
+.pyg-bubb .pyg-b{min-height:34px;padding:5px 12px}
+#pyg.is-open .pyg-bubble{display:none}
+@media (max-width:899px){.pyg-bubble{display:none!important}}
 @media (max-width:720px){
  #pyg{right:0;left:0;bottom:0}
  .pyg-fab{position:fixed;right:12px;bottom:12px}

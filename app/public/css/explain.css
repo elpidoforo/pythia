@@ -45,3 +45,9 @@
 @media (max-width:760px){.pyx-g{grid-template-columns:minmax(0,1fr)}.pyx-b{padding:10px 12px 10px 14px}.pyx-st{font-size:10px}.pyx-ask{flex-direction:column}.pyx-ask button{text-align:center;padding:10px}}
 @media (prefers-reduced-motion:reduce){.pyx,.pyx-p,.pyx-in,.pyx-ch{animation:none!important;transition:none!important}.pyx-flash{animation:none!important}}
 @media print{.pyx{display:none!important}}
+/* slim one-line bar: a quiet strip, no entrance animation, no second line */
+.pyx{margin:0 0 10px;border-radius:12px;animation:none;background:rgba(255,255,255,.03);backdrop-filter:none}
+.pyx::before{top:8px;bottom:8px}
+.pyx-b{padding:6px 12px 6px 14px;font-size:12.5px;border-radius:12px}
+.pyx-t small{display:none}
+.pyx-i{flex-basis:18px;height:18px;font-size:11px}

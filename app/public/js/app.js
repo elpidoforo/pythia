@@ -41,7 +41,7 @@ const reduced = () => { try { return matchMedia('(prefers-reduced-motion: reduce
 let lang = ls.get('pythia_lang') === 'el' ? 'el' : 'en';
 const I18N = {
   en: {
-    search: 'Search pages…', nomatch: 'No page matches', viewing: 'Viewing as', about: 'About', aboutTip: 'Mission and principles', synPill: 'Synthetic sample', foot: 'Concept build · synthetic demo data',
+    menu: 'Menu', search: 'Search pages…', nomatch: 'No page matches', viewing: 'Viewing as', about: 'About', aboutTip: 'Mission and principles', synPill: 'Synthetic sample', foot: 'Concept build · synthetic demo data',
     g_Start: 'Start', g_Recruit: 'Recruit', g_Decide: 'Decide', g_Data: 'Data', g_Agents: 'Agents', g_Prove: 'Prove', g_Pathways: 'Pathways', g_Evidence: 'Evidence', g_Other: 'More',
     w_eyebrow: 'Welcome to Pythia', w_title: 'Recruitment decisions you can check later', w_mission: 'Pythia helps a football club make recruitment decisions that can be reviewed afterwards: a locked brief, independent scouting, honest forecasts and a ledger that scores them.',
     w_p1t: 'Checkable decisions', w_p1: 'Briefs are locked and versioned, and every action is logged.',
@@ -66,7 +66,7 @@ const I18N = {
     k_records_v: 'dots in total', v_legend_note: 'Grey dots are not yet in any funnel stage.', f_scope: 'Funnel rows cover every position; the Vortex shows centre-backs only.', f_total: 'players in funnel'
   },
   el: {
-    search: 'Αναζήτηση σελίδων…', nomatch: 'Καμία σελίδα δεν ταιριάζει', viewing: 'Προβολή ως', about: 'Σχετικά', aboutTip: 'Αποστολή και αρχές', synPill: 'Συνθετικό δείγμα', foot: 'Πρότυπο έργο · συνθετικά δεδομένα επίδειξης',
+    menu: 'Μενού', search: 'Αναζήτηση σελίδων…', nomatch: 'Καμία σελίδα δεν ταιριάζει', viewing: 'Προβολή ως', about: 'Σχετικά', aboutTip: 'Αποστολή και αρχές', synPill: 'Συνθετικό δείγμα', foot: 'Πρότυπο έργο · συνθετικά δεδομένα επίδειξης',
     g_Start: 'Έναρξη', g_Recruit: 'Στρατολόγηση', g_Decide: 'Απόφαση', g_Data: 'Δεδομένα', g_Agents: 'Πράκτορες', g_Prove: 'Απόδειξη', g_Pathways: 'Διαδρομές', g_Evidence: 'Τεκμηρίωση', g_Other: 'Περισσότερα',
     w_eyebrow: 'Καλώς ήρθατε στην Pythia', w_title: 'Αποφάσεις στρατολόγησης που μπορούν να ελεγχθούν', w_mission: 'Η Pythia βοηθά μια ποδοσφαιρική ομάδα να παίρνει αποφάσεις στρατολόγησης που μπορούν να αξιολογηθούν εκ των υστέρων: κλειδωμένο brief, ανεξάρτητο σκάουτινγκ, ειλικρινείς προβλέψεις και ένα μητρώο που τις βαθμολογεί.',
     w_p1t: 'Ελέγξιμες αποφάσεις', w_p1: 'Τα brief κλειδώνουν και έχουν εκδόσεις, και κάθε ενέργεια καταγράφεται.',
@@ -160,7 +160,7 @@ const charts = {
     data = (data || []).filter(d => d && typeof d.value === 'number'); if (!data.length) return emptyChart(el);
     const rowH = 28, W = 560, lw = o.labelWidth || 170, rw = 56, H = data.length * rowH + 6, max = Math.max(...data.map(d => d.value), 1);
     const rows = data.map((d, i) => { const c = d.color || PAL[0], bw = Math.max(d.value > 0 ? 3 : 0, (W - lw - rw) * d.value / max), y = i * rowH + 4;
-      return `<g class="bar-row" data-tip="${esc(d.label)}: <b>${esc(fmtN(d.value))}${o.unit ? ' ' + esc(o.unit) : ''}</b>"><rect x="0" y="${y - 2}" width="${W}" height="${rowH - 2}" fill="transparent"/><text x="0" y="${y + 14}" class="ct">${esc(clip(d.label, 26))}</text><rect x="${lw}" y="${y + 3}" width="${W - lw - rw}" height="12" rx="6" class="ctrack"/><rect x="${lw}" y="${y + 3}" width="${bw}" height="12" rx="6" fill="${c}" class="cbar" style="animation-delay:${i * 50}ms"/><text x="${lw + bw + 8}" y="${y + 14}" class="ct cv">${esc(fmtN(d.value))}</text></g>`; }).join('');
+      return `<g class="bar-row" data-tip="${esc(esc(d.label))}: <b>${esc(fmtN(d.value))}${o.unit ? ' ' + esc(esc(o.unit)) : ''}</b>"><rect x="0" y="${y - 2}" width="${W}" height="${rowH - 2}" fill="transparent"/><text x="0" y="${y + 14}" class="ct">${esc(clip(d.label, 26))}</text><rect x="${lw}" y="${y + 3}" width="${W - lw - rw}" height="12" rx="6" class="ctrack"/><rect x="${lw}" y="${y + 3}" width="${bw}" height="12" rx="6" fill="${c}" class="cbar" style="animation-delay:${i * 50}ms"/><text x="${lw + bw + 8}" y="${y + 14}" class="ct cv">${esc(fmtN(d.value))}</text></g>`; }).join('');
     el.innerHTML = `<svg class="ch" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(o.label || 'bar chart')}">${rows}</svg>`; wireTips(el);
   },
   // series: [{name, values:[n|null], color?}], o.labels: x labels
@@ -184,7 +184,7 @@ const charts = {
   donut(el, data, o = {}) {
     data = (data || []).filter(d => d && typeof d.value === 'number' && d.value > 0); const tot = data.reduce((a, d) => a + d.value, 0); if (!tot) return emptyChart(el);
     const R = 52, C = 2 * Math.PI * R; let off = 0;
-    const segs = data.map((d, i) => { const len = C * d.value / tot, c = d.color || PAL[i % PAL.length], s = `<circle cx="70" cy="70" r="${R}" fill="none" stroke="${c}" stroke-width="18" stroke-dasharray="${Math.max(0, len - (data.length > 1 ? 2 : 0)).toFixed(2)} ${(C - len + (data.length > 1 ? 2 : 0)).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 70 70)" class="cseg" data-tip="${esc(d.label)}: <b>${esc(fmtN(d.value))}</b> (${Math.round(100 * d.value / tot)}%)"/>`; off += len; return s; }).join('');
+    const segs = data.map((d, i) => { const len = C * d.value / tot, c = d.color || PAL[i % PAL.length], s = `<circle cx="70" cy="70" r="${R}" fill="none" stroke="${c}" stroke-width="18" stroke-dasharray="${Math.max(0, len - (data.length > 1 ? 2 : 0)).toFixed(2)} ${(C - len + (data.length > 1 ? 2 : 0)).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 70 70)" class="cseg" data-tip="${esc(esc(d.label))}: <b>${esc(fmtN(d.value))}</b> (${Math.round(100 * d.value / tot)}%)"/>`; off += len; return s; }).join('');
     const leg = data.map((d, i) => `<div class="lgrow"><i style="background:${d.color || PAL[i % PAL.length]}"></i><span>${esc(clip(d.label, 24))}</span><b>${esc(fmtN(d.value))}</b></div>`).join('');
     el.innerHTML = `<div class="donut"><svg viewBox="0 0 140 140" width="140" height="140" role="img" aria-label="${esc(o.label || 'donut chart')}"><circle cx="70" cy="70" r="${R}" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="18"/>${segs}<text x="70" y="68" text-anchor="middle" class="cc">${esc(fmtN(tot))}</text><text x="70" y="84" text-anchor="middle" class="ct">${esc(o.center || '')}</text></svg><div class="dleg">${leg}</div></div>`; wireTips(el);
   },
@@ -192,7 +192,7 @@ const charts = {
     vals = (vals || []).filter(v => typeof v === 'number'); if (vals.length < 2) { el.innerHTML = ''; return; }
     const W = o.width || 120, H = o.height || 30, p = 3, lo = Math.min(...vals), hi = Math.max(...vals), c = o.color || PAL[0], x = (i) => p + (W - 2 * p) * i / (vals.length - 1), y = (v) => hi === lo ? H / 2 : H - p - (H - 2 * p) * (v - lo) / (hi - lo);
     const d = vals.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1)).join('');
-    el.innerHTML = `<svg class="spark" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(o.label || 'trend')}"><path d="${d}L${x(vals.length - 1)} ${H}L${x(0)} ${H}Z" fill="${c}" opacity=".13"/><path d="${d}" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>${vals.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="${i === vals.length - 1 ? 3 : 5}" fill="${i === vals.length - 1 ? c : 'transparent'}" data-tip="${esc((o.labels && o.labels[i]) || '#' + (i + 1))}: <b>${esc(fmtN(v))}</b>"/>`).join('')}</svg>`; wireTips(el);
+    el.innerHTML = `<svg class="spark" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(o.label || 'trend')}"><path d="${d}L${x(vals.length - 1)} ${H}L${x(0)} ${H}Z" fill="${c}" opacity=".13"/><path d="${d}" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>${vals.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="${i === vals.length - 1 ? 3 : 5}" fill="${i === vals.length - 1 ? c : 'transparent'}" data-tip="${esc(esc((o.labels && o.labels[i]) || '#' + (i + 1)))}: <b>${esc(fmtN(v))}</b>"/>`).join('')}</svg>`; wireTips(el);
   }
 };
 
@@ -216,20 +216,19 @@ function shell(route, inner) {
   const want = pages[hashRoute().r] ? hashRoute().r : 'home'; if (route !== want) return;
   const edits = loadSnap && loadSnap.route === route ? formFields().filter(el => loadSnap.vals.has(el.id) && loadSnap.vals.get(el.id) !== el.value).map(el => [el.id, el.value]) : [];
   shownRoute = route;
-  const groups = navGroups(), coll = collapsedSet();
-  const side = groups.map(([g, items]) => { const hasOn = items.some(n => n[0] === route), c = coll.has(g) && !hasOn;
-    return `<section class="grp ${c ? 'collapsed' : ''} gc-${GROUP_COL[g] || 'blue'}" data-g="${esc(g)}"><button class="gh" type="button" aria-expanded="${!c}"><span class="gt"><b>${esc(I18N[lang]['g_' + g] || g)}</b><small>${esc(PM.question(g))}</small></span><em></em></button><div class="gi">${items.map(([k, l]) => `<a class="nav ${k === route ? 'on' : ''}" href="#/${k}" data-k="${esc(k)}" data-n="${esc((navLabel(k, l) + ' ' + l).toLowerCase())}" title="${esc(navLabel(k, l))}">${PM.icon(k)}<span class="nt"><b>${esc(navLabel(k, l))}</b><small>${esc(PM.hint(k, TOOL_BLURBS[k]))}</small></span></a>`).join('')}</div></section>`; }).join('');
+  const groups = navGroups();
+  const side = groups.map(([g, items]) => { const hasOn = items.some(n => n[0] === route);
+    return `<section class="grp ${hasOn ? 'has-on' : ''} gc-${GROUP_COL[g] || 'blue'}" data-g="${esc(g)}"><div class="gh"><span class="gt"><b>${esc(I18N[lang]['g_' + g] || g)}</b><small>${esc(PM.question(g))}</small></span></div><div class="gi">${items.map(([k, l]) => `<a class="nav ${k === route ? 'on' : ''}" href="#/${k}" data-k="${esc(k)}" data-n="${esc((navLabel(k, l) + ' ' + l).toLowerCase())}" title="${esc(navLabel(k, l))}">${PM.icon(k)}<span class="nt"><b>${esc(navLabel(k, l))}</b><small>${esc(PM.hint(k, TOOL_BLURBS[k]))}</small></span></a>`).join('')}</div></section>`; }).join('');
   const roleOpts = USERS.map(([id, n]) => `<option value="${id}" ${id === me() ? 'selected' : ''}>${esc(lang === 'el' ? (USER_EL[n] || n) : n)}</option>`).join('');
-  $('#app').innerHTML = `<aside class="side">${logoHtml}<nav class="navs" id="navs">${side}<div class="nomatch" id="nomatch" hidden>${esc(t('nomatch'))}</div></nav><div class="sidefoot">${esc(t('foot'))}</div></aside>
-  <main class="main" id="main"><header class="floatbar"><label class="searchbox"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input id="navq" type="search" autocomplete="off" placeholder="${esc(t('search'))}" aria-label="${esc(t('search'))}"><kbd>/</kbd></label>
-  <span class="grow"></span><button class="tbtn legendbtn" id="legendbtn" type="button" aria-haspopup="dialog" aria-expanded="false" title="${esc(PM.s('legend_t'))}"><i>?</i><span>${esc(PM.s('legend'))}</span></button><button class="tbtn" id="about" type="button" title="${esc(t('aboutTip'))}">${esc(t('about'))}</button><label class="rolebox"><span>${esc(t('viewing'))}</span><select id="who" aria-label="${esc(t('viewing'))}">${roleOpts}</select></label>
-  <div class="seg" role="group" aria-label="Language"><button type="button" data-l="en" class="${lang === 'en' ? 'on' : ''}">EN</button><button type="button" data-l="el" class="${lang === 'el' ? 'on' : ''}">EL</button></div><span class="syn">${esc(t('synPill'))}</span></header><div class="page" id="page">${inner}</div></main>`;
+  $('#app').innerHTML = `<main class="main" id="main"><header class="floatbar">${logoHtml}<button class="tbtn menubtn" id="menubtn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="pymenu"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>${esc(t('menu'))}</span></button><label class="searchbox"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13 13l4.5 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><input id="navq" type="search" autocomplete="off" placeholder="${esc(t('search'))}" aria-label="${esc(t('search'))}"><kbd>/</kbd></label>
+  <span class="grow"></span><button class="tbtn legendbtn" id="legendbtn" type="button" aria-haspopup="dialog" aria-expanded="false" title="${esc(PM.s('legend_t'))}"><i>?</i><span>${esc(PM.s('legend'))}</span></button><button class="tbtn" id="about" type="button" title="${esc(t('aboutTip'))}">${esc(t('about'))}</button><label class="rolebox"><span>${esc(t('viewing'))}</span><select id="who" data-ui="pop" aria-label="${esc(t('viewing'))}">${roleOpts}</select></label>
+  <div class="seg" role="group" aria-label="Language"><button type="button" data-l="en" class="${lang === 'en' ? 'on' : ''}">EN</button><button type="button" data-l="el" class="${lang === 'el' ? 'on' : ''}">EL</button></div><span class="syn">${esc(t('synPill'))}</span></header><div class="page" id="page">${inner}</div></main>
+  <div class="pymenu" id="pymenu" hidden><div class="pymenu-bg" id="pymenubg"></div><div class="pymenu-in" role="dialog" aria-modal="true" aria-label="${esc(t('menu'))}"><nav class="navs" id="navs">${side}<div class="nomatch" id="nomatch" hidden>${esc(t('nomatch'))}</div></nav><div class="sidefoot">${esc(t('foot'))}</div></div></div>`;
   $('#who').onchange = (e) => { document.cookie = 'pythia_user=' + e.target.value + ';path=/'; render(); };
   document.querySelectorAll('.seg button').forEach(b => b.onclick = () => setLang(b.dataset.l));
   $('#about').onclick = () => openWelcome();
-  document.querySelectorAll('.gh').forEach(b => b.onclick = () => { const s = b.parentElement, g = s.dataset.g, set = collapsedSet(), c = !s.classList.contains('collapsed'); s.classList.toggle('collapsed', c); b.setAttribute('aria-expanded', String(!c)); c ? set.add(g) : set.delete(g); ls.set('pythia_nav_collapsed', JSON.stringify([...set])); });
   const q = $('#navq'), filt = () => { const v = q.value.trim().toLowerCase(); let any = false; document.querySelectorAll('#navs .grp').forEach(s => { let vis = 0; s.querySelectorAll('.nav').forEach(a => { const m = !v || a.dataset.n.includes(v); a.classList.toggle('hide', !m); if (m) vis++; }); s.classList.toggle('hide', !vis); s.classList.toggle('searching', !!v); if (vis) any = true; }); $('#nomatch').hidden = any; };
-  q.oninput = () => { filt(); PM.settle(); }; q.onkeydown = (e) => { if (e.key === 'Enter') { const a = document.querySelector('#navs .nav:not(.hide)'); if (a) { q.value = ''; location.hash = a.getAttribute('href'); } } else if (e.key === 'Escape') { q.value = ''; filt(); q.blur(); } };
+  q.oninput = () => { if (q.value.trim()) PM.openMenu(); filt(); PM.settle(); }; q.onkeydown = (e) => { if (e.key === 'Enter') { const a = document.querySelector('#navs .nav:not(.hide)'); if (a) { q.value = ''; filt(); PM.closeMenu(); location.hash = a.getAttribute('href'); } } else if (e.key === 'Escape') { q.value = ''; filt(); PM.closeMenu(); q.blur(); } };
   document.documentElement.lang = lang;
   for (const [id, v] of edits) { const el = $('#' + id); if (!el) continue; if (el.tagName === 'SELECT' && ![...(el.options || [])].some(o => o.value === v)) continue; el.value = v; }
   PM.after(route);
@@ -287,26 +286,79 @@ function heroFunnel(cv, v) {
   cv.onmousemove = (e) => { const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top; hover = dots.find(d => Math.hypot(d.x - mx, d.y - my) < 9) || null; if (hover) tip.show(`<b>${esc(hover.name)}</b><div>${esc(t('st_' + hover.stage))} · ${esc(hover.id)}</div>`, e.clientX, e.clientY); else tip.hide(); if (reduced()) draw(); };
   cv.onmouseleave = () => { hover = null; tip.hide(); if (reduced()) draw(); };
 }
-let heroHandle = null; // the reactor (if present) mounted in the Home hero; destroyed when we leave or redraw Home
+let heroHandle = null; // the hero animation handle (if any); destroyed when we leave or redraw Home
+const HOME_WINS = [
+  { k: 'sources', c: 'blue', en: ['Sources', 'Where the data comes from', 'The register of every source with its licence and what it may be used for.'], el: ['Πηγές', 'Από πού έρχονται τα δεδομένα', 'Το μητρώο όλων των πηγών με την άδεια και τι επιτρέπεται να γίνει με αυτές.'], keys: ['sources', 'feeds', 'catalogue', 'atlas'] },
+  { k: 'checks', c: 'teal', en: ['Checks', 'Is the record clean?', 'Collector agents propose; identities are linked and claims reconciled before anything is used.'], el: ['Έλεγχοι', 'Είναι καθαρή η εγγραφή;', 'Οι πράκτορες προτείνουν· οι ταυτότητες συνδέονται και οι ισχυρισμοί συμφωνούνται πριν χρησιμοποιηθεί οτιδήποτε.'], keys: ['agents', 'linkage', 'claimrec', 'leaguebridge'] },
+  { k: 'evidence', c: 'violet', en: ['Evidence', 'How much can we trust it?', 'Every number carries its evidence level and its uncertainty, including video and coach evidence.'], el: ['Τεκμήρια', 'Πόσο μπορούμε να το εμπιστευτούμε;', 'Κάθε αριθμός φέρει το επίπεδο τεκμηρίου και την αβεβαιότητά του, μαζί με βίντεο και στοιχεία προπονητών.'], keys: ['evidenceprofile', 'uncertainty', 'methods', 'observation', 'playback', 'coachevidence', 'cliptag'] },
+  { k: 'brief', c: 'gold', en: ['Brief', 'What do we need?', 'Describe the position, lock the brief with its versions and seal the club list.'], el: ['Brief', 'Τι χρειαζόμαστε;', 'Περιγράψτε τη θέση, κλειδώστε το brief με τις εκδόσεις του και σφραγίστε τη λίστα ομάδων.'], keys: ['roleprofiles', 'brief', 'sealedplayers', 'assignments', 'nominated'] },
+  { k: 'scout', c: 'blue', en: ['Scouting', 'Who should we look at?', 'Scouts score before they see the model; similar players, form and alerts help the search.'], el: ['Σκάουτινγκ', 'Ποιους να κοιτάξουμε;', 'Οι σκάουτ βαθμολογούν πριν δουν το μοντέλο· όμοιοι παίκτες, φόρμα και ειδοποιήσεις βοηθούν την αναζήτηση.'], keys: ['scouting', 'scoutai', 'ratings', 'similar', 'pitch', 'vortex', 'alerts'] },
+  { k: 'forecast', c: 'green', en: ['Forecast', 'What happens next?', 'Minutes and fee ranges that abstain when the evidence is thin; succession and availability.'], el: ['Πρόβλεψη', 'Τι θα συμβεί;', 'Λεπτά και εύρη τιμημάτων που απέχουν όταν τα στοιχεία είναι λίγα· διαδοχή και διαθεσιμότητα.'], keys: ['forecast', 'succession', 'availability', 'youthformat', 'cohortcoverage'] },
+  { k: 'decide', c: 'violet', en: ['Decision', 'What do we decide?', 'Move players through the funnel with an owner, argue it in the room, export the decision pack.'], el: ['Απόφαση', 'Τι αποφασίζουμε;', 'Μετακινήστε παίκτες στη χοάνη με υπεύθυνο, συζητήστε στην αίθουσα, εξάγετε το πακέτο απόφασης.'], keys: ['decisions', 'decisionroom', 'opposition', 'decisionpack'] },
+  { k: 'audit', c: 'rose', en: ['Audit', 'Can we prove it later?', 'Frozen forecasts scored when outcomes arrive, signed reports and a tamper-evident audit chain.'], el: ['Έλεγχος', 'Μπορούμε να το αποδείξουμε αργότερα;', 'Παγωμένες προβλέψεις που βαθμολογούνται όταν έρθουν τα αποτελέσματα, υπογεγραμμένες αναφορές και αλυσίδα ελέγχου.'], keys: ['ledger', 'signedreports', 'guidereport', 'bigpicture', 'chat'] },
+];
+const HOME_COL = { blue: '#6ea8ff', teal: '#5df0d2', violet: '#a78bfa', gold: '#f2b84b', green: '#5be08a', rose: '#ff7a9c' };
+const homeAgo = (iso) => { const m = iso ? Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000)) : NaN; if (!isFinite(m)) return lang === 'el' ? 'χωρίς εκτέλεση ακόμη' : 'no run yet'; if (m < 1) return lang === 'el' ? 'έτρεξε μόλις τώρα' : 'ran just now'; if (m < 90) return lang === 'el' ? `έτρεξε πριν ${m} λεπτά` : `ran ${m} min ago`; const h = Math.round(m / 60); if (h < 48) return lang === 'el' ? `έτρεξε πριν ${h} ώρες` : `ran ${h} h ago`; const d = Math.round(h / 24); return lang === 'el' ? `έτρεξε πριν ${d} ημέρες` : `ran ${d} d ago`; };
 pages.home = async () => {
+  const T = (en, el) => (lang === 'el' ? el : en);
   // Until the data is read the page shows a loading state: a dash for every figure and no audit verdict, never a zero or an Intact that was not checked.
-  if (shownRoute !== 'home') shell('home', `<section class="hero card" aria-busy="true"><div class="hero-txt"><div class="eyebrow">${esc(t('h_eyebrow'))}</div><h1>${esc(t('h_title'))}</h1><p>${esc(t('h_sub'))}</p></div></section>
-  <div class="kpis">${['k_briefs', 'k_pool', 'k_frozen', 'k_sources', 'k_audit', 'k_chain'].map(k => `<div class="card kpi tile"><b class="pending" aria-label="${esc(t('k_pending'))}">—</b><span>${esc(t(k))}</span></div>`).join('')}</div><div class="banner" role="status">${esc(t('loading'))} ${esc(t('loading_note'))}</div>`);
+  if (shownRoute !== 'home') shell('home', `<section class="hm-intro" aria-busy="true"><div class="eyebrow">${esc(t('h_eyebrow'))}</div><h1>${esc(t('h_title'))}</h1><p>${esc(t('h_sub'))}</p></section><div class="banner" role="status">${esc(t('loading'))} ${esc(t('loading_note'))}</div>`);
   const safe = (p) => api(p).catch((e) => { if (isStale(e)) throw e; return null; });
-  const [g, briefs, pl, a, v, led, src] = await Promise.all([safe('/guide'), safe('/briefs'), safe('/players'), safe('/audit'), safe('/vortex'), safe('/ledger'), safe('/sources')]);
-  const kp = (key, val, cls) => val == null ? '' : `<div class="card kpi tile ${cls || ''}"><b class="cu" data-to="${val}">${Number(val).toLocaleString()}</b><span>${esc(t(key))}</span></div>`;
-  const chain = a ? `<div class="card kpi tile"><b class="chain ${a.verify.ok ? 'ok2' : 'bad2'}">${esc(a.verify.ok ? t('k_intact') : t('k_broken'))}</b><span>${esc(t('k_chain'))}</span></div>` : '';
-  const total = v ? v.dots.length : 0, cnt = v ? Object.fromEntries(v.stages.map(s => [s, v.dots.filter(d => d.stage === s).length])) : {};
-  const reactor = !!(window.PY && PY.reactor && typeof PY.reactor.mount === 'function');
-  const hero = (v || reactor) ? `<section class="hero card"><div class="hero-txt"><div class="eyebrow">${esc(t('h_eyebrow'))}</div><h1>${esc(t('h_title'))}</h1><p>${esc(t('h_sub'))}</p><div class="chips">${(v ? v.stages : []).map(s => `<span class="chip" style="--c:${STAGES_COL[s]}"><i></i>${esc(t('st_' + s))} <b>${cnt[s]}</b></span>`).join('')}</div><a class="btn" href="#/vortex">${esc(t('h_open'))}</a></div><div class="hero-cv" id="hrx">${reactor ? '' : total ? '<canvas id="hv" aria-label="' + esc(t('h_title')) + '"></canvas>' : `<div class="sub chart-empty">${esc(t('h_empty'))}</div>`}</div></section>` : '';
+  const [g, briefs, pl, a, v, led, src, ag] = await Promise.all([safe('/guide'), safe('/briefs'), safe('/players'), safe('/audit'), safe('/vortex'), safe('/ledger'), safe('/sources'), safe('/agents')]);
+  const num = (x) => (x == null ? '—' : Number(x).toLocaleString());
+  const agList = ag && ag.agents ? ag.agents : null, lastRun = agList ? agList.map((x) => x.last_run).filter(Boolean).sort().pop() : null;
+  const agOn = agList ? agList.filter((x) => x.enabled).length : null;
+  const intact = a ? (a.verify.ok ? t('k_intact') : t('k_broken')) : '—';
+  // the presentation path: the real flow of the platform, one step per window
+  const path = HOME_WINS.map((w, i) => `<a class="hm-step" href="#/${esc(w.keys[0])}" style="--c:${HOME_COL[w.c]}"><i>${i + 1}</i><span>${esc(w[lang][0])}</span></a>`).join('<u aria-hidden="true"></u>');
+  const labels = [['built', 'blue'], ['data', 'gold'], ['script', 'violet'], ['unknown', 'rose']].map(([s, c]) => `<span class="hm-badge" style="--c:${HOME_COL[c]}"><i></i>${esc(t('s_' + s))}</span>`).join('') + `<span class="hm-badge" style="--c:${HOME_COL.green}"><i></i>${esc(T('Human decides', 'Αποφασίζει άνθρωπος'))}</span><span class="hm-badge" style="--c:${HOME_COL.teal}"><i></i>${esc(T('Audited', 'Με έλεγχο'))}</span>`;
+  const sc = (cls, col, big, name, sub, href) => `<${href ? 'a href="' + href + '"' : 'div'} class="hm-card ${cls}" style="--c:${col}"><span class="hm-led" aria-hidden="true"></span><b class="hm-n${big.length > 3 ? ' wd' : ''}">${esc(big)}</b><strong>${esc(name)}</strong><small>${esc(sub)}</small></${href ? 'a' : 'div'}>`;
+  const left = [
+    sc('hm-src', HOME_COL.blue, num(src && src.length), T('Registered sources', 'Καταχωρημένες πηγές'), T('with licence and rights', 'με άδεια και δικαιώματα'), '#/sources'),
+    sc('hm-src', HOME_COL.violet, num(agList && agList.length), T('Collector agents', 'Πράκτορες συλλογής'), agList ? `${agOn} ${T('switched on', 'ενεργοί')} · ${homeAgo(lastRun)}` : T('not available to this role', 'μη διαθέσιμο σε αυτόν τον ρόλο'), '#/agents'),
+    sc('hm-src', HOME_COL.teal, num(pl && pl.length), T('Player records', 'Εγγραφές παικτών'), T('in the pool', 'στη δεξαμενή'), '#/vortex'),
+  ].join('');
+  const right = [
+    sc('hm-out', HOME_COL.gold, num(briefs && briefs.length), T('Brief', 'Brief'), T('locked or draft', 'κλειδωμένα ή πρόχειρα'), '#/brief'),
+    sc('hm-out', HOME_COL.blue, '→', T('Scouting', 'Σκάουτινγκ'), T('scores before the model', 'βαθμολογία πριν το μοντέλο'), '#/scouting'),
+    sc('hm-out', HOME_COL.green, num(led && led.frozen), T('Forecast', 'Πρόβλεψη'), T('frozen forecasts', 'παγωμένες προβλέψεις'), '#/forecast'),
+    sc('hm-out', HOME_COL.violet, '→', T('Decision Pack', 'Πακέτο απόφασης'), T('what the board sees', 'τι βλέπει το διοικητικό'), '#/decisionpack'),
+    sc('hm-out', HOME_COL.rose, intact, T('Audit chain', 'Αλυσίδα ελέγχου'), `${num(a && a.events.length)} ${T('recent events', 'πρόσφατα συμβάντα')}`, '#/ledger'),
+  ].join('');
+  const hero = `<section class="hm-hero" id="hmstage" aria-label="${esc(T('Platform at a glance: sources, the Pythia core, outputs', 'Η πλατφόρμα με μια ματιά: πηγές, ο πυρήνας Pythia, έξοδοι'))}"><canvas class="hm-cv" aria-hidden="true"></canvas>
+    <div class="hm-col hm-l"><h2 class="hm-cap">${esc(T('Comes in', 'Μπαίνουν'))}</h2>${left}</div>
+    <div class="hm-mid"><div class="hm-core" aria-hidden="true"><img src="/mark.svg" alt=""></div><p class="hm-note">${esc(T('Decorative animation. Every number is on a card.', 'Διακοσμητική κίνηση. Κάθε αριθμός είναι σε κάρτα.'))}</p></div>
+    <div class="hm-col hm-r"><h2 class="hm-cap">${esc(T('Goes out', 'Βγαίνουν'))}</h2>${right}</div></section>`;
+  const known = new Set(NAV.map((n) => n[0])), used = new Set();
+  const wins = HOME_WINS.map((w, i) => {
+    const keys = w.keys.filter((k) => known.has(k) && k !== 'home'); keys.forEach((k) => used.add(k));
+    if (i === HOME_WINS.length - 1) NAV.forEach((n) => { if (n[0] !== 'home' && !used.has(n[0]) && !keys.includes(n[0])) keys.push(n[0]); });
+    const lab = (k) => navLabel(k, (NAV.find((n) => n[0] === k) || [])[1] || k);
+    const cnt = {}; keys.forEach((k) => { const s = (TOOL_BLURBS[k] || {}).s || 'unknown'; cnt[s] = (cnt[s] || 0) + 1; });
+    const chips = Object.keys(cnt).map((s) => `<span class="hm-badge sm"><i></i>${esc(t('s_' + s))} ${cnt[s]}</span>`).join('');
+    const tiles = keys.map((k) => { const b = TOOL_BLURBS[k] || {}, s = b.s || 'unknown'; return `<a class="hm-tile st-${s}" href="#/${esc(k)}"><b>${esc(lab(k))}</b><small>${esc(b[lang] || b.en || '')}</small><em>${esc(t('s_' + s))}</em></a>`; }).join('');
+    return `<article class="hm-win" style="--c:${HOME_COL[w.c]}"><header><span class="hm-num">${i + 1}</span><div><h3>${esc(w[lang][0])}</h3><p class="hm-q">${esc(w[lang][1])}</p></div></header><p class="hm-d">${esc(w[lang][2])}</p><div class="hm-chips">${chips}</div><div class="hm-tl">${tiles}</div></article>`;
+  }).join('');
+  const kp = (key, val) => { const n = Number(String(val).replace(/,/g, '')); return `<div class="card kpi tile">${val !== '—' && isFinite(n) ? `<b class="cu" data-to="${n}">${esc(val)}</b>` : `<b>${esc(val)}</b>`}<span>${esc(t(key))}</span></div>`; };
   const roleName = g ? (lang === 'el' ? (ROLE_EL[g.role] || g.role) : g.role.replace('_', ' ')) : '';
   const miss = g ? `<section><h2 class="sec">${esc(t('m_title'))} <span class="pill p-blue">${esc(roleName)}</span></h2><div class="missions">${g.missions.map((m, i) => `<a class="card mission" href="${esc(m.href)}"><span class="n">${i + 1}</span>${esc(lang === 'el' ? (MISSION_EL[m.title] || m.title) : m.title)}</a>`).join('') || `<span class="sub">${esc(t('m_none'))}</span>`}</div></section>` : '';
-  shell('home', `${hero}<div class="kpis">${kp('k_briefs', briefs && briefs.length)}${kp('k_pool', pl && pl.length)}${kp('k_frozen', led && led.frozen)}${kp('k_sources', src && src.length)}${kp('k_audit', a && a.events.length)}${chain}</div>
-  <section><h2 class="sec">${esc(t('map_title'))}</h2><div class="sub secsub">${esc(t('map_sub'))}</div><div class="fboxes" id="pyboxes"></div></section>${miss}<div class="banner">${esc(t('notice'))}</div>`);
-  const hx = $('#hrx'); let mounted = false;
-  if (reactor && hx) { try { const h = PY.reactor.mount(hx, { lang }); if (h && typeof h.destroy === 'function') heroHandle = h; mounted = true; } catch (e) { console.warn('reactor mount failed, using the funnel', e); } }
-  if (!mounted && hx && v) { hx.innerHTML = total ? '<canvas id="hv" aria-label="' + esc(t('h_title')) + '"></canvas>' : `<div class="sub chart-empty">${esc(t('h_empty'))}</div>`; }
-  const cv = $('#hv'); if (cv && v && !mounted) heroFunnel(cv, v); countUp($('#page'));
+  if (heroHandle && heroHandle.destroy) { try { heroHandle.destroy(); } catch (e) { /* already gone */ } heroHandle = null; }
+  shell('home', `<section class="hm-intro"><div class="eyebrow">${esc(T('Pythia, the whole platform at a glance', 'Η Pythia, ολόκληρη η πλατφόρμα με μια ματιά'))}</div>
+    <h1>${esc(T('Eight steps,', 'Οκτώ βήματα,'))} <span>${esc(T('one loop you can audit', 'ένας κύκλος που ελέγχεται'))}</span></h1>
+    <p>${esc(T('Sources are checked, weighed as evidence, turned into a brief, scouted, forecast and decided by a person, and every step is written to the audit chain. Each tile below opens one tool.', 'Οι πηγές ελέγχονται, σταθμίζονται ως τεκμήρια, γίνονται brief, σκάουτινγκ, πρόβλεψη και απόφαση από άνθρωπο, και κάθε βήμα καταγράφεται στην αλυσίδα ελέγχου. Κάθε πλακίδιο παρακάτω ανοίγει ένα εργαλείο.'))}</p>
+    <div class="hm-badges" aria-label="${esc(T('Status labels', 'Ετικέτες κατάστασης'))}">${labels}</div>
+    <nav class="hm-path" aria-label="${esc(T('Presentation path', 'Διαδρομή παρουσίασης'))}">${path}<button class="btn hm-go" type="button" id="hmtour">${esc(T('Start the tour', 'Ξεκινήστε την ξενάγηση'))}</button></nav></section>
+    ${hero}
+    <div class="kpis">${kp('k_briefs', num(briefs && briefs.length))}${kp('k_pool', num(pl && pl.length))}${kp('k_frozen', num(led && led.frozen))}${kp('k_sources', num(src && src.length))}${kp('k_audit', num(a && a.events.length))}${kp('k_chain', intact)}</div>
+    <section><h2 class="sec">${esc(T('The eight windows', 'Τα οκτώ παράθυρα'))}</h2><div class="sub secsub">${esc(T('Pick a window, then a tool. Status labels are honest: Built works now; Needs real data waits for a real feed.', 'Διαλέξτε παράθυρο και μετά εργαλείο. Οι ετικέτες είναι ειλικρινείς: το Έτοιμο λειτουργεί τώρα· το Χρειάζεται πραγματικά δεδομένα περιμένει πραγματική τροφοδοσία.'))}</div><div class="hm-wins" id="pyboxes-home">${wins}</div></section>${miss}<div class="banner">${esc(t('notice'))}</div>`);
+  const st = $('#hmstage');
+  if (st) {
+    const counts = [{ n: pl ? pl.length : null, label: T('player records', 'εγγραφές παικτών') }, { n: src ? src.length : null, label: T('sources', 'πηγές') }, { n: a && a.events ? a.events.length : null, label: T('audit events', 'συμβάντα ελέγχου') }];
+    try { heroHandle = window.PYHERO ? PYHERO.mount(st, { word: 'PYTHIA', counts }) : null; } catch (e) { console.warn('hero failed', e); heroHandle = null; }
+    if (!heroHandle && window.PYTFX && PYTFX.hero) { try { heroHandle = PYTFX.hero(st, { dots: v ? v.dots.length : 120, word: 'PYTHIA' }); } catch (e) { console.warn('hero animation failed', e); } }
+  }
+  const tb = $('#hmtour'); if (tb) tb.onclick = () => { if (window.PYG && PYG.tour) PYG.tour(); else location.hash = '#/' + HOME_WINS[0].keys[0]; };
+  countUp($('#page'));
 };
 pages.brief = async () => {
   const [briefs, targets, clubs] = await Promise.all([api('/briefs'), api('/targets'), api('/clubs')]);
